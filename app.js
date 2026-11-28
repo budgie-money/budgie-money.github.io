@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.10";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.11";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -1243,7 +1243,7 @@
   // ----- Settings
   SCREENS.settings = function () {
     var w = cap(potWord(true)), todo = checkList(), groups = [
-      ["You", [["list:income", "Pay and money coming in", "Paydays, pay rises, one-offs"], ["account", "Your account", (person().name || "") + " · " + (person().bank || "")], ["bank", "Bank connection", bankLabel()], ["emailset", "Emails", /^true$/i.test(String(getSetting("email.sunday", ""))) ? "Sunday email on: to " + getSetting("email.to", "") : "Sunday round-up and pot reminders"]]],
+      ["You", [["list:income", "Pay and money coming in", "Paydays, pay rises, one-offs"], ["account", "Your account", (person().name || "") + " · " + (person().bank || "")], ["bank", "Bank connection", bankLabel()], ["emailset", "Emails", /^true$/i.test(String(getSetting("email.sunday", ""))) ? "Sunday email on: to " + getSetting("email.to", "") : "Sunday round-up and To do reminders"]]],
       ["Your money", [["bills", "Bills and subscriptions", "Add, change or stop a bill"], ["list:budgets", "Budgets", "Food, fun and the rest"], ["list:accounts", w, "What each one is for"], ["goals", "Goals", "House, car, holidays"], ["gifts", "Gifts", "Ideas and spending"]]],
       ["Together", [["sharing", "Partner and sharing", "What " + (person(partner()).name || "your partner") + " can see"], ["list:splits", "How you split things", "For example 2 parts to 1"], ["list:transfers", "Regular payments to " + (person(partner()).name || "partner"), "Like your rent share"], ["debts", "Money owed between you", "Furniture and the like"]]],
       ["Linked apps", [["linked", "Peckish and Caledonite", "Food shops both ways; paydays and bills in your calendar"]]],
@@ -1379,7 +1379,7 @@
   SCREENS.emailset = function () {
     var on = /^true$/i.test(String(getSetting("email.sunday", ""))), to = getSetting("email.to", "");
     return '<p class="small muted" style="margin:0 4px 10px">Every Sunday evening: your week, what\'s left until payday, bills coming up and anything to sort. Only what you\'d see in the app.</p>' +
-      card('<label class="li check"><span class="grow"><span class="what">Send me the Sunday email</span></span><input type="checkbox" data-c="emailon"' + (on ? " checked" : "") + '></label><label class="li check"><span class="grow"><span class="what">Pot top-up reminders</span><span class="why">When a pot needs money moved across</span></span><input type="checkbox" data-c="emailpots"' + (!/^(off|false|no|0)$/i.test(String(getSetting("email.pots", ""))) ? " checked" : "") + '></label><label class="f">Your email address<input type="email" id="emailTo" inputmode="email" autocomplete="email" value="' + esc(to) + '" placeholder="you@example.com"></label><button type="button" class="btn wide" style="margin-top:12px" data-a="emailsave">Save</button>');
+      card('<label class="li check"><span class="grow"><span class="what">Send me the Sunday email</span></span><input type="checkbox" data-c="emailon"' + (on ? " checked" : "") + '></label><label class="li check"><span class="grow"><span class="what">To do reminders</span><span class="why">An email when something new is in To do</span></span><input type="checkbox" data-c="emailpots"' + (!/^(off|false|no|0)$/i.test(String(getSetting("email.pots", ""))) ? " checked" : "") + '></label><label class="f">Your email address<input type="email" id="emailTo" inputmode="email" autocomplete="email" value="' + esc(to) + '" placeholder="you@example.com"></label><button type="button" class="btn wide" style="margin-top:12px" data-a="emailsave">Save</button>');
   };
   SCREENS.sharing = function () {
     var keys = [["balance", "Current-account balance", "Share your last checked balance without sharing individual payments"], ["bills", "Bill breakdown", "Names, dates and planned amounts for this pay period"], ["totals", "How much is left", "Your can-spend-today and what you're saving"], ["cats", "Your budgets", "Food, fun and the rest, against plan"], ["goals", "Your own goals", "Progress on goals that are just yours"], ["payments", "Each payment", "Every payment you log with its note, plus your pay, bills, budgets and balances"]];

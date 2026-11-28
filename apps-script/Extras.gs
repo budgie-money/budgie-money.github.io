@@ -22,7 +22,7 @@ var EXTRAS_TRIGGERS_ = [
   {fn: "sendSundayEmails", what: "the Sunday money email, Sundays between 6 and 7pm", make: function (b) { return b.onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(18); }},
   {fn: "backupNow", what: "a backup of the sheet, Sundays between 3 and 4am", make: function (b) { return b.onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3); }},
   {fn: "yearReviewCheck", what: "the tax-year round-up check, every day between 9 and 10am", make: function (b) { return b.everyDays(1).atHour(9); }},
-  {fn: "sendPotReminders", what: "a heads-up when a pot needs money moved across, every day between 8 and 9am", make: function (b) { return b.everyDays(1).atHour(8); }}
+  {fn: "sendPotReminders", what: "an email when something new is in To do, every day between 8 and 9am", make: function (b) { return b.everyDays(1).atHour(8); }}
 ];
 
 // ---------- setup ----------
@@ -179,7 +179,17 @@ function exSundayModel_(db, p, today) {
   // to do, counted as Today counts it: the payday moves are one thing, and so are new bank payments to check
   var todo = t.todo || [], n = todo.filter(function (x) { return !x.payday; }).length + (todo.some(function (x) { return x.payday; }) ? 1 : 0) +
     (db.transactions.some(function (x) { return x.person === p && exOn_(x.review); }) ? 1 : 0);
-  sections.push({title: "To do", rows: [], note: n ? exPlural_(n, "thing is", "things are") + " waiting in To do in Budgie." : "Nothing waiting in To do. All sorted."});
+  var mine = exTodoItems_(db, p, today), have = {};
+  mine.forEach(function (x) { have[x.sendKey] = true; });
+  sections.push({title: "To do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + Budgie.nice(x.due) : "", bad: x.type === "warn"}; }),
+    note: n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in To do in Budgie, including payments to check." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted."});
+  // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
+  var ahead = [];
+  for (var dd = 1; dd <= 7; dd++) {
+    var day = Budgie.addDays(today, dd);
+    try { exTodoItems_(db, p, day).forEach(function (x) { if (x.type === "move" && (x.hold || x.payday) && !have[x.sendKey]) { have[x.sendKey] = true; ahead.push({label: x.what, sub: (x.hold && x.due ? "Due by " + Budgie.nice(x.due) + ". " : "") + (x.why || ""), value: Budgie.nice(day)}); } }); } catch (e) {}
+  }
+  if (ahead.length) sections.push({title: "Moves coming up this week", rows: ahead, note: "To do asks for each one on the day shown, and you'll get an email then too."});
   // LISA
   db.accounts.filter(function (a) { return a.owner === p && /lisa/.test(String(a.kind)); }).forEach(function (a) {
     var L = Budgie.lisa(db, a.id, today), bonus = L.expectedBonusTotal !== undefined ? L.expectedBonusTotal : L.bonusThisYear;
@@ -233,10 +243,11 @@ function previewSundayEmail(personId, date) {
   return {subject: m.subject, html: html, text: exText_(m)};
 }
 
-// ---------- 1b. a heads-up when a pot needs money moved across ----------
-// A pot that keeps its money in another (a savings pot earning interest) until a few days before it pays out: on the
-// day To do asks for the move, an email says how much and by when. Sent once for each move (again if the amount
-// changes). For anyone with an email address in Budgie, unless they turned these off (email.pots = off).
+// ---------- 1b. a heads-up when something new is in To do ----------
+// Every morning, anything new in To do since the last email: a move to make (pay day, money put back after something
+// was paid from the wrong pot, a pot that needs filling or its money moved across before a bill), money to pay your
+// partner, or a warning that something will be short. Each is sent once (again only if its amount changes). For anyone
+// with an email address in Budgie, unless they turned these off (email.pots = off).
 function exPotRecipients_() {
   var set = Object.create(null);
   readTable_("settings").rows.forEach(function (r) {
@@ -252,15 +263,35 @@ function exPotRecipients_() {
   });
   return out;
 }
-function exPotModel_(r, items) {
-  var total = items.reduce(function (t, x) { return t + x.amount; }, 0), first = items.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
+// what in To do is something for this person to do (a move waiting for the pay to land isn't yet, and money your
+// partner owes you is theirs to do), each with a key that stays the same from day to day
+function exTodoItems_(db, p, today) {
+  return Budgie.todo(db, p, today).filter(function (x) {
+    if (!(x.amount > 0.004)) return false;
+    if (x.type === "move") return !x.waiting;
+    if (x.type === "loan") return x.borrower === p;
+    if (x.type === "settle") return x.from === p;
+    return x.type === "warn";
+  }).map(function (x) {
+    // (a pot to fill or a shortfall is the same thing to do while its amount stays the same, even as the day it's for moves on)
+    var k = x.type === "settle" ? "split" : /^(fill|short):/.test(String(x.key)) ? String(x.key).replace(/:\d{4}-\d{2}-\d{2}/, "") : String(x.key);
+    return Object.assign({}, x, {sendKey: k});
+  });
+}
+// (a short, steady name for a key in Script Properties: some keys are long)
+function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
+function exTodoModel_(r, items) {
+  var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
+  var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + Budgie.nice(items[0].due) : "")
+    : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + Budgie.nice(hold.due) : "Budgie: " + items.length + " new things in To do";
   return {
-    subject: "Budgie: move " + exMoney_(total) + " to " + first.toName + " by " + Budgie.nice(first.due),
-    preheader: first.why,
+    subject: subject,
+    preheader: items[0].why || items[0].what,
     hello: "Hi " + r.name + ",",
-    intro: "A payment is coming out soon, so it's time to move its money across.",
-    sections: [{title: "To move", rows: items.map(function (x) { return {label: x.what, value: "by " + Budgie.nice(x.due), sub: x.why}; }), note: "Tick it off in To do once it's moved, or let the bank check see it."}],
-    why: "You get this when a pot that keeps its money in another needs it moved across. Turn these off in Budgie's settings."
+    intro: items.length === 1 ? "There's something new in To do." : "There are " + items.length + " new things in To do.",
+    sections: [{title: "To do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + Budgie.nice(x.due) : "", sub: x.why || "", bad: x.type === "warn"}; }),
+      note: "Tick each one off in To do once it's done, or let the bank check see it."}],
+    why: "You get this when something new is in To do in Budgie. Turn these off in Budgie's settings, under Emails."
   };
 }
 function exSendPots_(today) {
@@ -270,17 +301,26 @@ function exSendPots_(today) {
   var snap = snapshot_();
   list.forEach(function (r) {
     try {
-      var items = Budgie.todo(exViewOf_(r.id, today, snap), r.id, today).filter(function (x) { return x.hold && x.type === "move" && x.amount > 0.004; });
-      var fresh = items.filter(function (x) { return props.getProperty("POT_SENT_" + r.id + "_" + x.key) !== String(x.amount); });
+      var items = exTodoItems_(exViewOf_(r.id, today, snap), r.id, today);
+      // (a pot heads-up sent before To do emails came in counts as sent)
+      var fresh = items.filter(function (x) { return props.getProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey)) !== String(x.amount) && !(x.hold && props.getProperty("POT_SENT_" + r.id + "_" + x.key) === String(x.amount)); });
       if (!fresh.length) return;
-      exSend_(r, exPotModel_(r, fresh));
-      fresh.forEach(function (x) { props.setProperty("POT_SENT_" + r.id + "_" + x.key, String(x.amount)); });
-      sent.push(r.id); Logger.log("Pot heads-up sent to " + r.name + ".");
-    } catch (e) { Logger.log("Couldn't send " + r.name + "'s pot heads-up: " + (e && e.message || e)); }
+      exSend_(r, exTodoModel_(r, fresh));
+      fresh.forEach(function (x) { props.setProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey), String(x.amount)); });
+      sent.push(r.id); Logger.log("To do email sent to " + r.name + ".");
+    } catch (e) { Logger.log("Couldn't send " + r.name + "'s To do email: " + (e && e.message || e)); }
   });
   return sent;
 }
-/** A heads-up email when a pot needs money moved across from the pot keeping it. Runs daily once installExtras has been run. */
+/** Writes the To do email for one person to the log, without sending it or marking anything sent. */
+function previewTodoEmail(personId, date) {
+  CACHE_ = {};
+  var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), items = exTodoItems_(exViewOf_(r.id, today), r.id, today);
+  if (!items.length) { Logger.log("Nothing in " + r.name + "'s To do."); return null; }
+  var m = exTodoModel_(r, items); Logger.log("Subject: " + m.subject); Logger.log(exText_(m));
+  return {subject: m.subject, html: exHtml_(m, exColour_(r.colour, r.id)), text: exText_(m)};
+}
+/** The To do email: anything new in To do, every morning. Runs daily once installExtras has been run. */
 function sendPotReminders() { return exSendPots_(exTodayIso_()); }
 
 // ---------- 2. weekly backup ----------

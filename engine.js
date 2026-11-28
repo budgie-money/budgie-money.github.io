@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.10";
+  var VERSION = "1.7.11";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -421,6 +421,23 @@
     var last = function (a) { var d = "", u = 0, any = false; db.valuations.forEach(function (v) { if (v.account !== a || !/^bk-/.test(String(v.id || ""))) return; any = true; if (v.date > d || (v.date === d && (+v.updated || 0) > u)) { d = v.date; u = +v.updated || 0; } }); return any ? {d: d, u: u} : null; };
     var lf = last(from), lt = last(to); if (!lf && !lt) return 0;
     var t = 0; (db.moveTicks[p + "|" + key] || []).forEach(function (m) { if (m.virtual) return; var ok = [lf, lt].every(function (r) { return !r || m.date > r.d || (m.date === r.d && (+m.updated || 0) >= r.u); }); if (ok) t += +m.amount || 0; });
+    return round(t);
+  }
+  // what was ticked into a pot after the bank's latest read of it, but dated on or before that read, so the balance
+  // doesn't count it yet (a payday move ticked the morning after payday, say): the bank shows it at its next read. A pot
+  // isn't asked to be filled for money that's on its way like that.
+  function ticksIntoUnread(db, p, to) {
+    var last = function (a) { var d = "", u = 0, any = false; db.valuations.forEach(function (v) { if (v.account !== a || !/^bk-/.test(String(v.id || ""))) return; any = true; if (v.date > d || (v.date === d && (+v.updated || 0) > u)) { d = v.date; u = +v.updated || 0; } }); return any ? {d: d, u: u} : null; };
+    var g = holdGroup(db, to), reads = dict(), t = 0;
+    var read = function (a) { if (!(a in reads)) reads[a] = last(a); return reads[a]; };
+    db.moves.forEach(function (m) {
+      var k = String(m.key || "");
+      if (m.dup || m.person !== p || !k || /^bank:/.test(k) || g.indexOf(m.to) < 0 || g.indexOf(m.from) >= 0) return;
+      var rt = read(m.to); if (!rt || m.date > rt.d) return;
+      // (on the read's own day it's counted already, unless the bank read both accounts that day)
+      var rf = read(m.from); if (m.date === rt.d && !(rf && rf.d === rt.d)) return;
+      if ((+m.updated || 0) > rt.u) t += +m.amount || 0;
+    });
     return round(t);
   }
   // the same, counting only moves dated before a day (the ones a balance at the end of the day before includes)
@@ -1433,7 +1450,7 @@
       else if (!(extra && extra.fill) && ticked(db, p, key)) return;
       // (one you've said you've made since the bank last read both accounts: done, until the bank reads them again and
       // shows whether it was)
-      if (extra && (extra.fill || extra.hold)) { var late = tickedSinceRead(db, p, key, from, to); if (late > 0.004) { amount = round(amount - late); if (!(amount > 0.004)) return; what = "Move " + money(amount) + " from " + accName(db, from) + " to " + accName(db, to); } }
+      if (extra && (extra.fill || extra.hold)) { var late = Math.max(tickedSinceRead(db, p, key, from, to), ticksIntoUnread(db, p, to)); if (late > 0.004) { amount = round(amount - late); if (!(amount > 0.004)) return; what = "Move " + money(amount) + " from " + accName(db, from) + " to " + accName(db, to); } }
       // keys: what ticking it saves (a move added after the grouping below, like one to fill a pot, is ticked by its own key)
       var it = {key: key, type: "move", from: from, to: to, fromName: accName(db, from), toName: accName(db, to), amount: amount, what: what, why: why, short: false, keys: [{key: key, amount: amount}]};
       for (var k in extra) it[k] = extra[k];
@@ -1467,8 +1484,13 @@
         // (with the bank read, a payment from your partner or other money in has to have been seen arriving too)
         // (only the payer's bank marks a payment from your partner as seen: when theirs isn't read, it's on its day)
         if (!(m.occs || []).every(function (x) { var it = db.byId[x.id]; if (!it) return false; var tr = db.transfers.indexOf(it) >= 0, f = tr ? bankFrom(db, it.from) : (bankFed(db, p) ? "0000" : ""); if (!f || x.date < f) return true; return occurrencesAll(db, it, addDays(x.date, -10), addDays(today, 1)).some(function (o) { return o.key === x.occ && (o.paid || (tr && shareKeyed(db, it, o) && db.settlements.filter(function (z) { return z.key === "share:" + it.id + "@" + (o.orig || o.date); }).reduce(function (n, z) { return n + (+z.amount || 0); }, 0) >= o.amount - 0.005)); }); })) return;
-        if (takeLoose(db, p, bankTaken, m.from, m.to, m.amount - ticked(db, p, m.key), pk.start, today)) return;
-        plan(m.key, m.from, m.to, m.amount, "", m.names.join(" and ") + (m.date > pk.start ? " came in after payday" : " came in") + ", so its part of what's left goes to " + accName(db, m.to) + " now.", {partial: true, later: true});
+        // (money already moved there that week beyond what payday itself asked for, as an earlier plan asked for more on
+        // payday, or moved there early by hand, is part of it: only the rest is asked for)
+        var ownPd = (payday(db, p, pk).moves.filter(function (x) { return x.to === m.to; })[0] || {}).amount || 0;
+        var early = round(Math.max(0, payMadeFor(db, p, m.from, m.to, pk.start, null, bankTaken) - ownPd)), lateAmt = round(m.amount - early);
+        if (!(lateAmt > 0.004)) return;
+        if (takeLoose(db, p, bankTaken, m.from, m.to, lateAmt - ticked(db, p, m.key), pk.start, today)) return;
+        plan(m.key, m.from, m.to, lateAmt, "", m.names.join(" and ") + (m.date > pk.start ? " came in after payday" : " came in") + ", so its part of what's left goes to " + accName(db, m.to) + " now.", {partial: true, later: true});
       });
     });
     // 1c. one-off money in and repayments paid back to you, for a goal set to take them straight away: moved on once they've landed

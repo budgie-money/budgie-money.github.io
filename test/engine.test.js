@@ -531,7 +531,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.10");
+  eq("compat: version", B.VERSION, "1.7.11");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)
@@ -830,6 +830,18 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   const before = isaNext(t);
   t.moves.push({id: "m-p4l", date: "2026-12-28", person: "ethan", from: "e-main", to: "e-isa", amount: 200, key: "late:2026-12-24:e-isa"});
   eq("P4: and it's counted once: ticking it doesn't change next month's Cash ISA", [later("2026-12-29"), isaNext(t)], [[], before]);
+}
+// P4b: some of that money was already moved there on payday (an earlier plan asked for more, or it went early by
+// hand): only the rest is asked for once the repayment is in, so the pay account isn't left short
+{
+  const t = fixture(); ["2026-10-29", "2026-11-26"].forEach(d => tickPay11(t, "ethan", d));
+  const d = "2026-12-24", L = B.load(t, d), pd = B.payday(L, "ethan", B.periodAt(L, "ethan", d));
+  pd.moves.forEach((m, i) => t.moves.push({id: "m-p4b" + i, date: d, person: "ethan", from: m.from, to: m.to, amount: B.round(m.amount + (m.to === "e-isa" ? 50 : 0)), key: "pay:" + d + ":" + m.to}));
+  t.settlements.push({id: "s-p4b", date: "2026-12-28", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2026-12-28"});
+  const later = dd => B.todo(B.load(t, dd), "ethan", dd).filter(x => x.later).map(x => [x.from, x.to, x.amount]);
+  eq("P4b: £50 went to the Cash ISA early, so only £150 more is asked for", later("2026-12-28"), [["e-main", "e-isa", 150]]);
+  t.moves.push({id: "m-p4bl", date: "2026-12-28", person: "ethan", from: "e-main", to: "e-isa", amount: 150, key: "late:2026-12-24:e-isa"});
+  eq("P4b: and once that's ticked, nothing more", later("2026-12-29"), []);
 }
 // P5: last month's move ticked on payday morning isn't in the balance the day before, so it's still counted as done:
 // ticking it doesn't change this month's plan (or ask for a catch-up the payday moves already made)
@@ -1796,6 +1808,22 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   eq("daily guide has nothing to spend when the money isn't there", a.available, 0);
   eq("and each category's share adds up to it", a.parts.reduce((n, x) => n + x.cash, 0), 0);
   eq("the bigger bill later is warned about, not just the first one", B.todo(db, "sophie", D).some(x => x.type === "warn" && /^short:s-pb:/.test(x.key) && x.amount >= 190), true);
+}
+
+// 1.7.11: a payday move ticked the morning after payday, after the bank's read that day, isn't in that read yet: the
+// pot isn't asked to be filled a second time for money that's on its way
+{
+  const T = fixture(), D = "2026-11-28";
+  T.accounts.push({id: "s-pb", owner: "sophie", name: "Personal bills Space", kind: "pot", order: 3});
+  T.bills.push({id: "s-phone", person: "sophie", name: "Phone", amount: 40, account: "s-pb", unit: "month", on: "29", start: "2026-11-01"});
+  T.valuations.push({id: "bk-sm-" + D, account: "s-main", date: D, amount: 2400, updated: 1000}, {id: "bk-spb-" + D, account: "s-pb", date: D, amount: 0, updated: 1000});
+  const L0 = B.load(T, D), per = B.periodAt(L0, "sophie", D), pm = B.payday(L0, "sophie", per).moves.filter(m => m.to === "s-pb")[0];
+  eq("payday asks for the phone money in the Personal bills Space", !!pm && pm.amount >= 40, true);
+  T.moves.push({id: "m-tick", date: per.start, person: "sophie", from: pm.from, to: "s-pb", amount: pm.amount, key: "pay:" + per.start + ":s-pb", updated: 2000});
+  const fills = t => B.todo(B.load(t, D), "sophie", D).filter(x => x.type === "move" && x.to === "s-pb").map(x => [x.from, x.amount]);
+  eq("ticked after the bank's read: no second move into the Space", fills(T), []);
+  T.valuations.push({id: "bk-spb2-" + D, account: "s-pb", date: D, amount: pm.amount, updated: 3000}, {id: "bk-sm2-" + D, account: "s-main", date: D, amount: B.round(2400 - pm.amount), updated: 3000});
+  eq("and once the bank shows it, still nothing", fills(T), []);
 }
 
 // 1.7.7: two bank pots brought into one Budgie pot add up

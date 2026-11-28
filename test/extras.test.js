@@ -76,12 +76,16 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
       {id: "sophie:email.to", person: "sophie", key: "email.to", value: "sophie@example.com"}, {id: "sophie:email.pots", person: "sophie", key: "email.pots", value: "off"});
     fx.moves.push({id: "bk-h1", person: "ethan", from: "e-main", to: "e-hold", amount: 2000, date: "2026-10-29", key: "pay:2026-10-29:e-hold"});
   });
-  const early = c.exSendPots_("2026-11-06");
-  ok("POTS: nothing while the rent is more than 3 days off", early.length === 0 && env.mail.length === 0, {early, logs: env.logs});
+  const early = c.exSendPots_("2026-11-06"), e0 = env.mail[0] || {};
+  ok("TODO: Ethan hears what's in To do; Sophie turned these off", JSON.stringify(early) === JSON.stringify(["ethan"]) && env.mail.length === 1 && e0.to === "ethan@example.com", {early, logs: env.logs});
+  ok("TODO: nothing about the rent pot while the rent is more than 3 days off", !/Rent savings pot to Bills/.test(all(e0)), e0.body);
+  ok("TODO: each thing in it is listed", c.exTodoItems_(c.exViewOf_("ethan", "2026-11-06"), "ethan", "2026-11-06").every(x => e0.body.includes(x.what)), e0.body);
+  ok("TODO: not sent again the same day", c.exSendPots_("2026-11-06").length === 0 && env.mail.length === 1);
   const sent = c.exSendPots_("2026-11-13");
-  const m = env.mail[0] || {};
-  ok("POTS: 3 days before the rent, Ethan hears how much to move across", JSON.stringify(sent) === JSON.stringify(["ethan"]) && m.to === "ethan@example.com" && /Rent savings pot/.test(all(m)) && /Bills & Rent pot/.test(m.subject), {sent, subject: m.subject});
-  ok("POTS: once, not every day", c.exSendPots_("2026-11-13").length === 0 && env.mail.length === 1);
+  const m = env.mail[1] || {};
+  ok("TODO: 3 days before the rent, Ethan hears how much to move across", JSON.stringify(sent) === JSON.stringify(["ethan"]) && m.to === "ethan@example.com" && /Rent savings pot/.test(all(m)) && /Bills & Rent pot/.test(m.subject), {sent, subject: m.subject});
+  ok("TODO: only what's new: the earlier things aren't sent again", c.exTodoItems_(c.exViewOf_("ethan", "2026-11-06"), "ethan", "2026-11-06").every(x => !m.body.includes(x.what) || c.exTodoItems_(c.exViewOf_("ethan", "2026-11-13"), "ethan", "2026-11-13").some(y => y.sendKey === x.sendKey && y.amount !== x.amount)), m.body);
+  ok("TODO: once, not every day", c.exSendPots_("2026-11-13").length === 0 && env.mail.length === 2);
 }
 
 // ================= 1. Sunday email =================
@@ -103,10 +107,12 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
   // his food: £42.10 of his own plus his £30 half of Sophie's split shop
   ok("Ethan: food this week counts his half of the split shop", e.body.includes("£72.10 spent this week"), e.body);
   ok("Ethan: fun this week", e.body.includes("£12.50 spent this week"));
-  ok("Ethan: next 7 days", e.body.includes("COMING UP THIS WEEK") && e.body.includes("- Phone: £20.00 (Thu 5 Nov") && !e.body.includes("Household bills"), e.body);
+  const coming = (e.body.split("COMING UP THIS WEEK")[1] || "").split("\n\n")[1] === undefined ? "" : (e.body.split("COMING UP THIS WEEK")[1] || "").split("\n\n")[0];
+  ok("Ethan: next 7 days", e.body.includes("COMING UP THIS WEEK") && coming.includes("- Phone: £20.00 (Thu 5 Nov") && !coming.includes("Household bills"), e.body);
   // counted as Today counts it: the payday moves are one thing to do
   const nTodo = t.todo.filter(x => !x.payday).length + (t.todo.some(x => x.payday) ? 1 : 0);
-  ok("Ethan: to do count, as Today counts it", t.todo.some(x => x.payday) && t.todo.length > nTodo && e.body.includes(nTodo + " thing" + (nTodo === 1 ? " is" : "s are") + " waiting in To do"), {n: nTodo, body: e.body});
+  const listed = c.exTodoItems_(view, "ethan", SUNDAY);
+  ok("Ethan: to do, each thing listed", t.todo.some(x => x.payday) && listed.length >= nTodo - 1 && listed.every(x => e.body.includes(x.what)) && /TO DO\n- /.test(e.body), {n: nTodo, body: e.body});
   ok("Ethan: LISA value", e.body.includes("LIFETIME ISA") && e.body.includes("Worth about: " + B.money(B.lisa(view, "e-lisa", SUNDAY).balance)), e.body);
   ok("Ethan: goals", e.body.includes("- House deposit: 17% (£10,000.00 of £60,000.00)"), e.body);
   ok("Ethan: a goal doesn't look new in the first week", !/up £10,000/.test(e.body));
