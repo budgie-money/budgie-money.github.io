@@ -337,13 +337,14 @@ Five reviewers (money, a week as each of you, partner bank feeds, screens agains
 
 A shared pooled bill can be set so what's left of each bills month stays in its pot instead of going back between you (`bills.leftover = "keep"`, schema 8; the bill form's "What's left each month"). `poolMonth` then moves `back` into `keep`, recorded months included, so `between()` owes nothing for it. Going over is still shared.
 
-## To do emails, the Sunday list, and money on its way (1.7.11)
+## To do emails, the Sunday list, and money on its way (1.7.11, 1.7.12)
 - **Money that comes in after payday** (`todo` 1b): the part of what's left it pays for is asked for less anything
   already moved to the same place that payday week beyond what payday itself asked for (`payMadeFor` minus the payday
   move). A plan that changed after payday no longer asks for that money twice.
 - **Ticked after the bank's read** (`ticksIntoUnread`): a move ticked into a pot after the bank's latest read of it,
   but dated on or before that read (a payday move ticked the next morning), isn't in the balance yet. Fills and
-  hold moves into that pot take it off, so the pot isn't asked to be filled again for money that's on its way.
+  hold moves into that very pot take it off (not money ticked into the savings pot that holds it), so the pot isn't
+  asked to be filled again for money that's on its way.
 - **To do emails** (`Extras.gs`, `sendPotReminders`, daily 8 to 9am): everything new in To do (moves, money to pay
   your partner, warnings), once per item and again only if its amount changes. Keys that carry a date (fills,
   shortfalls) are compared without it, so a shortfall that rolls on a day isn't sent daily. Hold-pot heads-ups sent

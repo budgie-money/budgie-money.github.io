@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.11";
+  var VERSION = "1.7.12";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -428,11 +428,12 @@
   // isn't asked to be filled for money that's on its way like that.
   function ticksIntoUnread(db, p, to) {
     var last = function (a) { var d = "", u = 0, any = false; db.valuations.forEach(function (v) { if (v.account !== a || !/^bk-/.test(String(v.id || ""))) return; any = true; if (v.date > d || (v.date === d && (+v.updated || 0) > u)) { d = v.date; u = +v.updated || 0; } }); return any ? {d: d, u: u} : null; };
-    var g = holdGroup(db, to), reads = dict(), t = 0;
+    // (only money ticked into that very pot: money ticked into the savings pot that holds it still has to be moved across)
+    var reads = dict(), t = 0;
     var read = function (a) { if (!(a in reads)) reads[a] = last(a); return reads[a]; };
     db.moves.forEach(function (m) {
       var k = String(m.key || "");
-      if (m.dup || m.person !== p || !k || /^bank:/.test(k) || g.indexOf(m.to) < 0 || g.indexOf(m.from) >= 0) return;
+      if (m.dup || m.person !== p || !k || /^bank:/.test(k) || m.to !== to || m.from === to) return;
       var rt = read(m.to); if (!rt || m.date > rt.d) return;
       // (on the read's own day it's counted already, unless the bank read both accounts that day)
       var rf = read(m.from); if (m.date === rt.d && !(rf && rf.d === rt.d)) return;

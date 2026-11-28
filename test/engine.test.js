@@ -531,7 +531,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.11");
+  eq("compat: version", B.VERSION, "1.7.12");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)
@@ -1764,6 +1764,13 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   const hi = near3.filter(x => /^hold:e-bills:/.test(x.key))[0] || {};
   eq("hold: 3 days before the rent, move it across from the savings pot", [hi.from, hi.to, hi.amount > 0], ["e-hold", "e-bills", true]);
   eq("hold: the bills pot isn't called short while the savings pot has its money", near3.some(x => /^short:e-bills/.test(x.key) || (/^fill:e-bills/.test(x.key) && x.from !== "e-hold")), false);
+  // 1.7.11: payday's move into the savings pot, ticked after the bank's read, isn't money already in the bills pot
+  const h2 = withHold(t => {
+    t.moves.push({id: "tk-h2", person: "ethan", from: "e-main", to: "e-hold", amount: amt, date: "2026-10-29", key: "pay:2026-10-29:e-hold", updated: 2000});
+    t.valuations.push({id: "bk-h2a", account: "e-hold", date: "2026-11-13", amount: amt, updated: 1000}, {id: "bk-h2b", account: "e-bills", date: "2026-11-13", amount: 0, updated: 1000}, {id: "bk-h2c", account: "e-main", date: "2026-11-13", amount: 500, updated: 1000});
+  });
+  const hi2 = B.todo(h2, "ethan", "2026-11-13").filter(x => /^hold:e-bills:/.test(x.key))[0] || {};
+  eq("hold: a payday tick into the savings pot doesn't stand in for the move across", [hi2.from, hi2.to, hi2.amount > 0], ["e-hold", "e-bills", true]);
   // payday's move made in two parts, a few days late, still counts
   const plainAmt = plain.amount;
   const sp = db(t => { t.moves.push({id: "bk-s1", person: "ethan", from: "e-main", to: "e-bills", amount: 200, date: "2026-10-31", key: "bank:s1"}, {id: "bk-s2", person: "ethan", from: "e-main", to: "e-bills", amount: B.round(plainAmt - 200), date: "2026-11-02", key: "bank:s2"}); });
