@@ -362,3 +362,14 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - **A payment between you already logged** ("I've paid" on a phone, or a loan repayment ticked in To do): a bank
   payment for exactly that amount within 2 days is that one, before the guesses about a regular payment paid
   differently or late (`settleUp`, `logged0`), so it isn't left to check as spending.
+
+## How a To do move was worked out, and reading the bank when Budgie opens (1.7.14)
+- **`working(db, p, today, item)`**: the rows behind a To do item, adding up to it: the payments a money-back move
+  is made of (and what's already been moved back, ticked or seen by the bank, and any part over budget), a budget's
+  overspend, the bills a pot pays by a date (including one due but not taken yet, and regular payments to your
+  partner) less what's in it, payday's lines for a pot less what's moved, a loan repayment. Shown so it adds up to the
+  move; anything that doesn't is listed as "Other adjustments" rather than hidden. In the app it's the folded
+  "How it's worked out" in a move's sheet (`clarity.js`, `workingHtml`).
+- **Quiet bank check** (`app.js`, `quietBankCheck`): opening Budgie, or bringing it back to the front, reads your bank
+  first when this phone hasn't in 10 minutes, so a move made in the bank app shows as done instead of waiting for the
+  15-minute read. The server's own lock and 30-second guard still apply.

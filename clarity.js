@@ -144,7 +144,7 @@
           })
           .concat(B.spareMoney(db(), me(), now()).moves)
           .forEach(function (item) {
-            var it = Object.assign({}, item);
+            var it = Object.assign({}, item, { full: item.amount, fullKeys: item.keys });
             if (it.type === "move") {
               if (it.waiting) return;
               if (available[it.from] === undefined)
@@ -242,6 +242,18 @@
         S.ui.cAll = !S.ui.cAll;
         render();
       };
+      // the working behind a move, folded away until it's wanted: what it's made of, adding up to the amount
+      function workingHtml(it) {
+        var w;
+        try { w = B.working(db(), me(), now(), { key: it.key, keys: it.fullKeys, amount: it.full || it.amount, from: it.from, to: it.to, what: it.what }); } catch (e) { return ""; }
+        if (!w || !w.rows.length) return "";
+        var signed = function (a) { return (a < 0 ? "−" : "") + M(Math.abs(a)); };
+        var html = w.rows.map(function (r) { return A.li(E(A.MT(r.label)), E(A.MT(r.sub || "")), signed(r.amount)); }).join("") +
+          A.li("Move", "", "<b>" + M(w.total) + "</b>");
+        if (it.full && it.amount < it.full - 0.004) html += A.li("Only " + M(it.amount) + " can move now", E(A.MT("That's what's in " + B.accName(db(), it.from) + " at the moment")), "");
+        return '<details class="c-working"><summary>How it’s worked out</summary><div class="list">' + html + "</div>" +
+          (w.notes.length ? '<p class="small muted">' + E(A.MT(w.notes.join(" "))) + "</p>" : "") + "</details>";
+      }
       ACT.cAction = function (v) {
         var it = (S.ui.cActions || [])[+v];
         if (!it) return;
@@ -259,7 +271,7 @@
             A.li("To", "", E(B.accName(db(), it.to))) +
             '</div><p class="small">' +
             E(A.MT(it.why || "This keeps your pots in line with the budget.")) +
-            '</p><p class="small muted">Make this move in ' +
+            "</p>" + workingHtml(it) + '<p class="small muted">Make this move in ' +
             E(A.bankName()) +
             ", then confirm here.</p>" +
             button("I’ve moved it", "cMoved", undefined, "wide") +

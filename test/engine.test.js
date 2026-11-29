@@ -531,7 +531,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.13");
+  eq("compat: version", B.VERSION, "1.7.14");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)
@@ -1850,6 +1850,26 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   eq("split: parts adding up to more than the payment are left alone", [spent(bad, "e-fun"), bad.transactions.some(x => x.partOf)], [spent(whole, "e-fun"), false]);
   const t2 = JSON.parse(JSON.stringify(T)); t2.transactions.push({id: "t-sh", person: "ethan", date: "2026-11-10", amount: 40, budget: "e-food-b", account: "e-main", split: "half", parts: JSON.stringify([{budget: "e-fun", amount: 5}])});
   eq("split: a payment shared with your partner isn't split across budgets", B.load(t2, D).transactions.some(x => x.partOf === "t-sh"), false);
+}
+
+// 1.7.14: the working behind a To do item adds up to it, and names what it's made of
+{
+  const T = fixture(), D = "2026-11-12";
+  T.transactions.push({id: "t-wk1", person: "ethan", date: "2026-11-05", amount: 18.4, budget: "e-food-b", account: "e-main", note: "Corner shop"},
+    {id: "t-wk2", person: "ethan", date: "2026-11-09", amount: 11.6, budget: "e-food-b", account: "e-main", note: "Bakery"});
+  const db = B.load(T, D), it = B.todo(db, "ethan", D).filter(x => /^back:e-food-b:/.test(x.key) || (x.keys || []).some(k => /^back:e-food-b:/.test(k.key)))[0];
+  eq("working: there's a move back for food paid from Main", !!it, true);
+  if (it) {
+    const w = B.working(db, "ethan", D, it), sum = B.round(w.rows.reduce((n, r) => n + r.amount, 0));
+    eq("working: it lists the two food payments", ["Corner shop", "Bakery"].every(n => w.rows.some(r => r.label === n)), true);
+    eq("working: the rows add up to the move", Math.abs(Math.abs(sum) - it.amount) < 0.011, true);
+    eq("working: nothing left unexplained", w.rows.some(r => r.label === "Other adjustments"), false);
+    eq("working: it says why in words", w.notes.length > 0, true);
+  }
+  // every To do item in the example data can be explained, and adds up
+  let bad = [];
+  ["2026-10-30", "2026-11-06", "2026-11-13", "2026-11-27"].forEach(d => ["ethan", "sophie"].forEach(p => { const dd = B.load(fixture(), d); B.todo(dd, p, d).forEach(x => { const w = B.working(dd, p, d, x); if (!w.rows.length || w.rows.some(r => r.label === "Other adjustments")) bad.push(d + " " + p + " " + x.key); }); }));
+  eq("working: every To do item in the example data is explained in full", bad, []);
 }
 
 // 1.7.7: two bank pots brought into one Budgie pot add up

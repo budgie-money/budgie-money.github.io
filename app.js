@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.13";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.14";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -1298,6 +1298,14 @@
     return j;
   }
   function bankRefresh() { if (S.bankRefreshing) return S.bankRefreshing; S.bankRefreshing = bankCall("bank.status").then(function (j) { S.bank = j.bank || {}; S.bank.at = Date.now(); render(true); return S.bank; }, function (e) { S.bank = Object.assign(S.bank || {}, {err: e.message}); render(true); }).finally(function () { S.bankRefreshing = null; }); return S.bankRefreshing; }
+  // Opening Budgie reads your bank first (at most every 10 minutes on this phone), so a move you've just made in your
+  // bank app is in To do as done, rather than waiting for the 15-minute read. Quiet: it only redraws if something changed.
+  function quietBankCheck() {
+    if (demoOn() || !S.cfg || S.bankSyncing || S.quietBank || (S.bank && (S.bank.needsReconnect || S.bank.provider === ""))) return;
+    var last = +LS.get("budgie.bankAuto", 0) || 0; if (Date.now() - last < 10 * 60000) return;
+    LS.set("budgie.bankAuto", Date.now());
+    S.quietBank = bankCall("bank.syncNow", {}).then(function (j) { if (j && (j.added || j.updated)) return sync(false); }, function () {}).then(function () { S.quietBank = null; render(true); });
+  }
   function bankName() { var b = (S.bank && S.bank.provider) || (/starling/i.test(person().bank || "") ? "starling" : "monzo"); return b === "starling" ? "Starling" : "Monzo"; }
   function bankLabel() { var b = S.bank; if (demoOn()) return "Not used in Show and tell"; if (!b || !b.provider) return "Payments and balances from " + (person().bank || "your bank") + ", read-only"; if (b.needsReconnect) return bankName() + ": needs reconnecting"; return bankName() + (b.connected ? ": connected" + (b.lastSync ? ", checked " + ago(b.lastSync) : "") : ": not finished setting up"); }
   function reviewRows() { var p = me(); return (tables().transactions || []).filter(function (x) { return x.person === p && !x.deleted && (x.review === true || /^true$/i.test(String(x.review))); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }); }
@@ -2361,7 +2369,8 @@
     if (S.prefs.demo) setDemo(true);
     if (lockOn()) { lockNow(); unlock(); }
     setInterval(function () { if (document.visibilityState === "visible") sync(false); }, 60000);
-    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { sync(false); render(true); } });
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { sync(false); render(true); quietBankCheck(); } });
+    setTimeout(quietBankCheck, 4000);
     window.addEventListener("online", function () { sync(false); });
     if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
