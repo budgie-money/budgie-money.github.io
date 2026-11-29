@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.13";
+  var VERSION = "1.7.14";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -1457,6 +1457,80 @@
 
   // ---------- To do ----------
   // returns pending moves and reminders for a person today
+  // ---------- the working behind a To do item: what it's made of, so the amount can be checked ----------
+  // Rows are {label, sub, amount} (amount signed: what adds to the move, and what takes from it), then the total.
+  function working(db, p, today, item) {
+    var rows = [], notes = [], main = mainOf(db, p), fb = fallbackOf(db, p);
+    var row = function (label, amount, sub) { rows.push({label: label, amount: round(amount), sub: sub || ""}); };
+    var shown = function (x) { return x.note || (db.byId[x.budget] || {}).name || "Payment"; };
+    var explainKey = function (key, amount, from, to) {
+      var k = String(key || ""), m;
+      if ((m = /^(back|cover|refund|lent):([^:]+):(\d{4}-\d{2}-\d{2}):(.+)$/.exec(k))) {
+        var kind = m[1], b = db.byId[m[2]] || {name: m[2]}, per = periodAt(db, p, m[3]), acc = m[4], home = b.account || main;
+        var txs = db.transactions.filter(function (x) { return !x.isBillPayment && x.budget === b.id && x.person === p && x.date >= per.start && x.date < per.next && x.date <= today; })
+          .sort(function (a, c) { return a.date < c.date ? -1 : a.date > c.date ? 1 : 0; });
+        var payer = function (x) { return x.account || main; };
+        if (kind === "back" || kind === "refund") {
+          var those = txs.filter(function (x) { return payer(x) === acc || (kind === "back" && acc !== home && payer(x) !== home && (db.byId[payer(x)] || {}).kind === "credit" && to === acc); });
+          if (!those.length) those = txs.filter(function (x) { return payer(x) !== home; });
+          var sum = 0;
+          those.forEach(function (x) { var a = myShare(db, p, x); sum += a; row(shown(x), kind === "refund" ? -a : a, nice(x.date) + " · paid from " + accName(db, payer(x)) + (x.split ? " · your share" : "")); });
+          notes.push(kind === "refund" ? "A refund for " + b.name.toLowerCase() + " landed in " + accName(db, acc) + ", so it goes back to " + accName(db, home) + "." : "These " + b.name.toLowerCase() + " payments came out of " + accName(db, acc) + ", not " + accName(db, home) + ", so " + accName(db, home) + " pays it back.");
+          var done = ticked(db, p, k); if (done > 0.004) row("Already moved", -done, "ticked off before");
+          var gap = round(Math.abs(sum) - done - amount); if (gap > 0.004) row("Over your " + b.name.toLowerCase() + " budget", -gap, fb ? "that part comes from " + accName(db, fb) + " instead" : "more than the budget had left");
+          return;
+        }
+        if (kind === "cover") {
+          var amt = budgetAmount(db, b, per), carry = ((budgetState(db, p, per)[b.id] || {}).carryIn) || 0, spent = 0;
+          txs.forEach(function (x) { spent += myShare(db, p, x); });
+          row("Your " + b.name.toLowerCase() + " budget", -(amt + carry), carry ? "including " + money(carry) + " carried over" : "");
+          row("Spent on " + b.name.toLowerCase(), spent, txs.length + (txs.length === 1 ? " payment" : " payments") + " since payday");
+          notes.push("You went over, so " + accName(db, from) + " covers the difference and your next pay tops it back up.");
+          var done2 = ticked(db, p, k); if (done2 > 0.004) row("Already moved", -done2, "ticked off before");
+          return;
+        }
+        // lent: your partner's share of something split, paid from a pot, comes back to it
+        txs.filter(function (x) { return x.split && payer(x) === acc; }).forEach(function (x) { row(shown(x), round((+x.amount || 0) - myShare(db, p, x)), nice(x.date) + " · " + person(db, partnerOf(db, p)).name + "'s share"); });
+        return;
+      }
+      if ((m = /^(fill|hold|short):([^:]+):(\d{4}-\d{2}-\d{2})/.exec(k))) {
+        var a2 = m[2], by = m[3], bal = (balances(db, today)[a2] || 0), run = bal, low = bal;
+        row("In " + accName(db, a2) + " now", bal, "");
+        flows(db, today, by).filter(function (f) { return f.account === a2; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }).forEach(function (f) {
+          run = round(run + f.amount); if (run < low) low = run;
+          row(f.what || "Payment", f.amount, nice(f.date));
+        });
+        notes.push(m[1] === "hold" ? accName(db, a2) + " needs this before " + nice(by) + ". It's kept in " + accName(db, from) + " until then." : "At its lowest by " + nice(by) + ", " + accName(db, a2) + " would be " + money(low) + ". The move keeps it from going below zero.");
+        return;
+      }
+      if ((m = /^pay:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(k))) {
+        var per2 = periodAt(db, p, m[1]), pl = planFor(db, p, per2), target = m[2], need = 0;
+        pl.lines.forEach(function (l) { if (l.kind === "in" || (holdOf(db, l.account) || l.account) !== target || l.account === main) return; need += l.amount; row(l.name, l.amount, l.date ? nice(l.date) : "for the month"); });
+        pl.lines.forEach(function (l) { if (l.kind === "in" && l.account === target) { need -= l.amount; row(l.name, -l.amount, "already there"); } });
+        var made = round(need - amount); if (made > 0.004) row("Already moved", -made, "since payday");
+        notes.push("Payday sorts this month's money for " + accName(db, target) + ".");
+        return;
+      }
+      if (/^net:/.test(k)) {
+        var parts = []; try { parts = JSON.parse(k.slice(4)).parts || []; } catch (e) {}
+        parts.forEach(function (pt) { var before = rows.length; explainKey(pt.key, pt.amount, pt.reverse ? to : from, pt.reverse ? from : to); if (pt.reverse) for (var i = before; i < rows.length; i++) rows[i].amount = -rows[i].amount; });
+        notes.unshift("Two moves between the same places, the opposite way round, are made as one: the difference.");
+        return;
+      }
+      if (/^late:/.test(k)) { row("Money that came in after payday", amount, ""); notes.push("Payday couldn't move this yet because it hadn't arrived. Now it has, its part of what's left goes on."); return; }
+      if ((m = /^loan:([^:]+):/.exec(k))) {
+        var l = db.byId[m[1]] || {}, lp = loanPlan(db, l), left = lp.filter(function (r) { return !r.paid; }).reduce(function (n, r) { return n + (+r.left || +r.amount || 0); }, 0);
+        row(l.name || "Loan", amount, "this repayment"); notes.push("Still to pay back after this: " + money(Math.max(0, left - amount)) + ".");
+        return;
+      }
+      row(item.what || "This", amount, "");
+    };
+    (item.keys && item.keys.length ? item.keys : [{key: item.key, amount: item.amount}]).forEach(function (kk) { explainKey(kk.key, kk.amount, kk.from || item.from, kk.to || item.to); });
+    var sum = round(rows.reduce(function (n, r) { return n + r.amount; }, 0));
+    // (anything the parts don't add up to: said plainly rather than hidden)
+    if (rows.length && Math.abs(Math.abs(sum) - item.amount) > 0.01 && !/^(fill|hold|short):/.test(String(item.key))) row("Other adjustments", round(item.amount - Math.abs(sum)) * (sum < 0 ? -1 : 1), "money moved or covered another way");
+    return {rows: rows, notes: notes, total: round(item.amount)};
+  }
   function todo(db, p, today) {
     var per = periodAt(db, p, today), main = mainOf(db, p), fb = fallbackOf(db, p), st = startOf(db, p);
     // (a shortfall you've said "Got it" to isn't shown again, but it's still short: today() keeps counting it)
@@ -3077,7 +3151,7 @@
 
   return {
     VERSION: VERSION, TABLES: TABLES, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
-    load: load, partsOf: partsOf, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
+    load: load, partsOf: partsOf, working: working, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
