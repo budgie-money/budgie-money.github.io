@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.12";
+  var VERSION = "1.7.13";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -203,6 +203,17 @@
   }
   var TABLES = ["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "loanItems", "goals", "valuations", "amounts", "exceptions", "settings", "gifts", "cooldown", "prices", "meta"];
   // today (optional): money already in pots only counts for periods that have started
+  // the parts of a purchase split across budgets, when they make sense: a payment out (not one shared with your
+  // partner, matched to a bill, part of an IOU or a payment plan, or a refund), each part for a budget with an amount,
+  // together no more than the payment. Anything else and it counts in its own budget as it is.
+  function partsOf(x) {
+    if (!x || !x.parts || !(+x.amount > 0) || x.split || x.billId || x.loanItem || x.planId || x.refundOf) return [];
+    var pp; try { pp = typeof x.parts === "string" ? JSON.parse(x.parts) : x.parts; } catch (e) { return []; }
+    if (!Array.isArray(pp)) return [];
+    pp = pp.map(function (pt) { return {budget: String((pt && pt.budget) || ""), amount: round(+(pt && pt.amount) || 0)}; });
+    if (pp.some(function (pt) { return !pt.budget || !(pt.amount > 0); })) return [];
+    return pp.reduce(function (n, pt) { return n + pt.amount; }, 0) > +x.amount + 0.005 ? [] : pp;
+  }
   function load(tables, today) {
     // (lookups by id have no built-in keys, so an id like "constructor" or "__proto__" is only ever that row)
     var db = {byItem: {amounts: Object.create(null), exceptions: Object.create(null)}, byId: Object.create(null), _c: {}, today: today || ""};
@@ -225,6 +236,19 @@
       x.refundDate = original.date;
     });
     db.transactions.forEach(function (x) { var original = txById[x.refundOf] || x; x.iouActive = db.loanItems.some(function (item) { return item.id === original.loanItem && db.loans.some(function (loan) { return loan.id === item.loan && loan.lender === original.person; }); }); });
+    // A purchase split across budgets (parts: [{budget, amount}], set on the phone): each part counts in its own budget,
+    // and the purchase keeps what's left for its own. The money still leaves the account once, on the purchase's day,
+    // as one payment of the full amount (the parts are made here, never stored as rows of their own).
+    var partRows = [];
+    db.transactions.forEach(function (x) {
+      var pp = partsOf(x); if (!pp.length) return;
+      var tot = round(pp.reduce(function (n, pt) { return n + pt.amount; }, 0));
+      x.fullAmount = +x.amount; x.amount = round(x.amount - tot);
+      pp.forEach(function (pt, i) {
+        partRows.push({id: x.id + "~" + (i + 1), partOf: x.id, date: x.date, person: x.person, amount: pt.amount, budget: pt.budget, account: x.account, observedAccount: x.observedAccount, creditAccount: x.creditAccount, split: "", note: x.note, source: x.source, review: false, updated: x.updated, by: x.by});
+      });
+    });
+    db.transactions = db.transactions.concat(partRows);
     db.loanItems.forEach(function (item) {
       var baseShare = +item.share || 0; item.originalShare = baseShare;
       item.share = round(baseShare - (+item.refundCredit || 0));
@@ -3053,7 +3077,7 @@
 
   return {
     VERSION: VERSION, TABLES: TABLES, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
-    load: load, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
+    load: load, partsOf: partsOf, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,

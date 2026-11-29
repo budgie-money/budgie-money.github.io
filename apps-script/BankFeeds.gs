@@ -1390,10 +1390,14 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // true when it's been dealt with as settling up; false to carry on as a payment (one you'd said what it was for)
     var settleUp = function (t, mine) {
       if (!partnerId) return false;
-      if (nearPlanned(t.amount > 0 ? p : partnerId, t.amount > 0 ? partnerId : p, Math.abs(t.amount), t.date)) return false;
+      // (one already logged between you for exactly this, within 2 days ("I've paid" on a phone), is this one: the
+      // guesses below about a regular payment paid differently or late don't come into it)
+      var f0 = t.amount > 0 ? p : partnerId, t0 = t.amount > 0 ? partnerId : p, a0 = Math.round(Math.abs(t.amount) * 100) / 100;
+      var logged0 = setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && near(+s.amount, a0) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
+      if (!logged0 && nearPlanned(f0, t0, a0, t.date)) return false;
       // (a late regular payment, unless that much is owed between you for something else: then it's settling that)
       var net0 = D.between(db, p, t.date).net, owes0 = t.amount > 0 ? Math.max(0, -net0) : Math.max(0, net0);
-      if (owes0 < Math.abs(t.amount) - 0.0105 && latePlanned(t.amount > 0 ? p : partnerId, t.amount > 0 ? partnerId : p, Math.abs(t.amount), t.date)) return false;
+      if (!logged0 && owes0 < Math.abs(t.amount) - 0.0105 && latePlanned(f0, t0, Math.abs(t.amount), t.date)) return false;
       if (mine) {
         if (mine.person !== p) return false;
         // dismissed on your phone: it stays as it is

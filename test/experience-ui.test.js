@@ -38,6 +38,20 @@ function problems(){
   await seed(p,'transactions',{id:'ex-credit-buy',person:'ethan',date:'2026-11-02',amount:10,budget:'e-fun',account:'e-main',note:'Example credit purchase'});
   await openPayment(p,'ex-credit-buy');await p.locator('[data-a="exdetails"]').click();await p.locator('#peCredit').selectOption('ex-credit');await p.locator('[data-a="pesave"]').click();await settled(p);
   ok('credit funding can be corrected in payment details',await p.evaluate(()=>window.BudgieApp.db().transactions.find(x=>x.id==='ex-credit-buy').account==='ex-credit'));
+  // 1.7.13: one purchase split across budgets, from its details
+  await seed(p,'transactions',{id:'ex-split-buy',person:'ethan',date:'2026-11-02',amount:42.35,budget:'e-food-b',account:'e-main',note:'Example shop'});
+  await openPayment(p,'ex-split-buy');await p.locator('[data-a="exdetails"]').click();
+  await p.locator('[data-a="pepart"][data-v="add"]').click();
+  const fit=await p.evaluate(()=>{const bs=[...document.querySelectorAll('#pePartBtns button')];return bs.length===2&&bs.every(b=>b.scrollWidth<=b.clientWidth+1)&&bs[0].getBoundingClientRect().top===bs[1].getBoundingClientRect().top;});
+  ok('split: Add another and Remove last sit side by side and fit',fit);
+  await p.locator('#peParts .pe-pa').last().fill('5');await p.locator('#peParts .pe-pb').last().selectOption('e-fun');
+  await p.locator('[data-a="pesave"]').click();await settled(p);
+  const sp=await p.evaluate(()=>{const d=window.BudgieApp.db();return {main:d.transactions.find(x=>x.id==='ex-split-buy'),part:d.transactions.find(x=>x.partOf==='ex-split-buy')};});
+  ok('split: £5 goes to Fun and the purchase keeps the rest for Food',sp.part&&sp.part.amount===5&&sp.part.budget==='e-fun'&&sp.main.amount===37.35&&sp.main.fullAmount===42.35,sp);
+  await openPayment(p,'ex-split-buy~1');await p.locator('[data-a="exdetails"]').click();
+  ok('split: tapping the £5 part opens the whole purchase with its part',await p.locator('#peParts .pe-part').count()===1&&await p.locator('#peAmt').inputValue()==='42.35');
+  await p.locator('[data-a="pepart"][data-v="drop"]').click();await p.locator('[data-a="pesave"]').click();await settled(p);
+  ok('split: taking the part off puts it all back in Food',await p.evaluate(()=>!window.BudgieApp.db().transactions.some(x=>x.partOf==='ex-split-buy')));
   await go(p,'debts');await p.locator('[data-a="cCredit"][data-v="ex-credit"]').click();await p.locator('#cCreditOwed').fill('400');await p.locator('[data-a="cCreditSave"]').click();await settled(p);
   ok('positive amount owed saves a negative credit balance',await p.evaluate(()=>window.Budgie.balances(window.BudgieApp.db(),'2026-11-02')['ex-credit']===-400));
   await go(p,'bills');await p.getByRole('button',{name:'Add a bill',exact:true}).click();await p.locator('[data-f="name"]').fill('Example daily saving');await p.locator('[data-f="amount"]').fill('1.23');await p.locator('[data-f="how"]').selectOption('day');await p.locator('[data-f="start"]').fill('2026-11-02');await p.locator('[data-f="end"]').fill('2026-11-05');await p.locator('[data-f="dailyIncrease"]').fill('0.01');await p.locator('[data-f="toAccount"]').selectOption('e-isa');await p.getByRole('button',{name:'Save',exact:true}).click();await settled(p);

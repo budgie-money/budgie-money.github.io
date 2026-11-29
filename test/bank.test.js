@@ -2437,6 +2437,11 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   G = bankEnv();
   readS(G, [{id: "sfi-billshare2", date: "2026-11-02", amount: 145, name: "Ethan Example"}]); readE(G, [{id: "tx_billshare2", date: "2026-11-02", amount: -145, name: "SOPHIE EXAMPLE"}]);
   ok("SET planned: £145 the day after a planned £140 bills share isn't a settlement too (it's left to check, as before)", sets(G).length === 0 && liveTx(G).some(r => r.bankId === "sfi-billshare2"), {sets: sets(G), tx: liveTx(G)});
+  // but one already logged on a phone for exactly that amount is that one (a loan repayment ticked in To do, say)
+  G = bankEnv();
+  G.call({key: G.kS, ops: [{op: "put", table: "settlements", row: {id: "set-145", date: "2026-11-02", from: "sophie", to: "ethan", amount: 145, key: "", note: "Paid back"}}]});
+  readS(G, [{id: "sfi-145", date: "2026-11-02", amount: 145, name: "Ethan Example"}]);
+  ok("SET logged: £145 logged on a phone is matched to her bank's £145, even near a planned £140 share", sets(G).length === 1 && sets(G)[0].id === "set-145" && tags(sets(G)[0]) === "sophie:sfi-145" && !liveTx(G).some(r => r.bankId === "sfi-145"), {sets: sets(G), tx: liveTx(G)});
   // a payment that doesn't name your partner isn't taken for one between you
   G = bankEnv(); readS(G, [{id: "sfi-other", date: "2026-11-08", amount: 23.5, name: "E Smith"}]);
   ok("SET names: a payment that doesn't name your partner stays a payment", sets(G).length === 0 && liveTx(G).some(r => r.bankId === "sfi-other"));

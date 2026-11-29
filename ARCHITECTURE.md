@@ -351,3 +351,14 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   before 1.7.11 count as sent. Off with `email.pots = off` ("To do reminders" in Settings, Emails).
 - **Sunday email**: the To do section lists each item, and "Moves coming up this week" lists the payday and hold moves
   To do will ask for in the next 7 days.
+
+## One purchase split across budgets, and payments you've already logged (1.7.13)
+- **Parts** (`transactions.parts`, schema 9): a JSON list of `{budget, amount}` set from a payment's details ("Split
+  across budgets"). `load` keeps the purchase as one payment of the full amount for the account (`fullAmount`), counts
+  each part in its own budget as a made row `<id>~<n>` with `partOf`, and leaves the purchase's own budget what's
+  left. Never stored as rows. Only for a payment out that isn't shared, matched to a bill, part of an IOU, a payment
+  plan or a refund (`partsOf`), and only when the parts add up to no more than the payment; the server checks the
+  same. Tapping a part opens the purchase.
+- **A payment between you already logged** ("I've paid" on a phone, or a loan repayment ticked in To do): a bank
+  payment for exactly that amount within 2 days is that one, before the guesses about a regular payment paid
+  differently or late (`settleUp`, `logged0`), so it isn't left to check as spending.

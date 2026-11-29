@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.12";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.7.13";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -812,6 +812,8 @@
     return html;
   };
   function paymentSheet(id) {
+    // (a part of a purchase split across budgets opens the purchase itself)
+    var part = db().transactions.filter(function (r) { return r.id === id && r.partOf; })[0]; if (part) id = part.partOf;
     var x = (tables().transactions || []).filter(function (r) { return r.id === id; })[0], d = db(), p = me(); if (!x) return;
     S.ui.payEdit = id;
     var buds = d.budgets.filter(function (b) { return b.person === p && b.mode !== "saving"; });
@@ -826,6 +828,7 @@
     openSheet("<h2>" + (inn ? "Money in" : "Change this payment") + "</h2>" + (bk ? '<p class="small muted" style="margin:4px 0 0">From ' + esc(bankName()) + ": the amount, date and account come from your bank.</p>" : "") +
       '<label class="f">Amount<input type="text" inputmode="decimal" id="peAmt" value="' + esc(inn ? -x.amount : x.amount) + '"' + lock + "></label>" +
       '<label class="f">What for<select id="peBud">' + (inn || !x.budget ? '<option value=""' + (x.budget ? "" : " selected") + ">" + (inn ? "Not for a budget" : "Nothing yet") + "</option>" : "") + buds.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === x.budget ? " selected" : "") + ">" + esc(b.name.replace(/ \(what's left\)/, "")) + "</option>"; }).join("") + "</select></label>" +
+      (canParts(x) ? partsBlock(x, d, p) : "") +
       '<label class="f">' + (inn ? "Paid into" : "Paid from") + '<select id="peAcc"' + lock + ">" + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === x.account ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select></label>" +
       '<label class="f">Paid using credit (optional)<select id="peCredit"><option value="">Use the recorded account</option>' + accs.filter(function (a) { return a.kind === "credit"; }).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === x.creditAccount ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></label>' +
       '<div class="two"><label class="f">Date<input type="date" id="peDate" value="' + esc(x.date) + '"' + lock + '></label><label class="f">Note<input type="text" id="peNote" value="' + esc(x.note || "") + '"></label></div>' +
@@ -833,6 +836,23 @@
       '<button type="button" class="btn wide" style="margin-top:14px" data-a="pesave">Save</button><button type="button" class="btn danger wide" style="margin-top:10px" data-a="pedel">Delete this ' + (inn ? "one" : "payment") + "</button>");
   }
   function isBankTx(x) { return !!x && (!!x.bankId || /^bk-/.test(String(x.id || ""))); }
+  // ----- one purchase split across budgets: £5 of chocolates for fun and the rest for Christmas, say. The parts sit
+  // under "What for", which keeps whatever's left.
+  function canParts(x) { return !!x && +x.amount > 0 && !x.split && !x.billId && !x.loanItem && !x.planId && !x.refundOf && !isPoolBill(x.budget); }
+  function partBudgets(d, p) { return d.budgets.filter(function (b) { return b.person === p && b.mode !== "saving"; }); }
+  function partRow(pt, d, p) {
+    return '<div class="two pe-part"><label class="f">Amount<input type="text" inputmode="decimal" class="pe-pa" value="' + esc(pt.amount === undefined ? "" : pt.amount) + '"></label><label class="f">For<select class="pe-pb"><option value="">Choose</option>' +
+      partBudgets(d, p).map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === pt.budget ? " selected" : "") + ">" + esc(b.name.replace(/ \(what's left\)/, "")) + "</option>"; }).join("") + "</select></label></div>";
+  }
+  function partButtons(n) {
+    return n ? '<div class="two fit"><button type="button" class="btn ghost" data-a="pepart" data-v="add">Add another</button><button type="button" class="btn ghost" data-a="pepart" data-v="drop">Remove last</button></div><p class="small muted" style="margin:6px 0 0">The rest counts in What for.</p>'
+      : '<button type="button" class="btn ghost wide" data-a="pepart" data-v="add">Split across budgets</button>';
+  }
+  function partsBlock(x, d, p) {
+    var pp = B.partsOf(x);
+    return '<div id="peParts">' + pp.map(function (pt) { return partRow(pt, d, p); }).join("") + '</div><div id="pePartBtns" style="margin-top:6px">' + partButtons(pp.length) + "</div>";
+  }
+  function readParts() { var out = []; document.querySelectorAll("#peParts .pe-part").forEach(function (el) { var a = String(el.querySelector(".pe-pa").value || "").replace(/[£,\s]/g, ""), b = el.querySelector(".pe-pb").value; if (a !== "" || b) out.push({budget: b, amount: a === "" ? NaN : B.round(+a)}); }); return out; }
 
   // ----- Pots
   SCREENS.pots = function () {
@@ -1857,10 +1877,25 @@
       var nb = $("#peBud").value, poolSwap = isPoolBill(nb) !== isPoolBill(x.budget);
       if (poolSwap && isBankTx(x) && x.note) setting("bank.rule." + merchantKey(x.note), nb);
       var sp = $("#peSplit") ? {split: $("#peSplit").value} : {};
-      if (isBankTx(x)) { put("transactions", Object.assign({}, x, {budget: nb, note: $("#peNote").value, creditAccount: $("#peCredit").value}, sp, isPoolBill(nb) ? {split: ""} : {}), true); closeSheet(); toast("Payment changed"); render(); return; }
+      // (split across budgets: each part needs a budget and an amount, and together no more than the payment)
+      var parts = $("#peParts") ? readParts() : null, total = isBankTx(x) ? +x.amount : +String(($("#peAmt") || {}).value || "").replace(/[£,\s]/g, "");
+      if (parts && parts.length) {
+        if (parts.some(function (pt) { return !pt.budget || !(pt.amount > 0); })) { toast("Give each part an amount and a budget"); return; }
+        if (parts.reduce(function (n, pt) { return n + pt.amount; }, 0) > total + 0.005) { toast("The parts add up to more than " + M(total)); return; }
+        if (sp.split) { toast("A shared payment can't be split across budgets too"); return; }
+      }
+      if (parts) sp.parts = parts.length ? JSON.stringify(parts.map(function (pt) { return {budget: pt.budget, amount: pt.amount}; })) : "";
+      var done = parts && parts.length ? "Split across " + (parts.length + 1) + " budgets" : "Payment changed";
+      if (isBankTx(x)) { put("transactions", Object.assign({}, x, {budget: nb, note: $("#peNote").value, creditAccount: $("#peCredit").value}, sp, isPoolBill(nb) ? {split: "", parts: ""} : {}), true); closeSheet(); toast(done); render(); return; }
       var a = +String(($("#peAmt") || {}).value || "").replace(/[£,\s]/g, ""); if (!(a > 0)) { toast("Type the amount first"); return; }
-      put("transactions", Object.assign({}, x, {amount: B.round(+x.amount < 0 ? -a : a), budget: nb, account: $("#peAcc").value, date: $("#peDate").value || x.date, note: $("#peNote").value, creditAccount: $("#peCredit").value}, sp, isPoolBill(nb) ? {split: ""} : {}), true);
-      closeSheet(); toast("Payment changed"); render();
+      put("transactions", Object.assign({}, x, {amount: B.round(+x.amount < 0 ? -a : a), budget: nb, account: $("#peAcc").value, date: $("#peDate").value || x.date, note: $("#peNote").value, creditAccount: $("#peCredit").value}, sp, isPoolBill(nb) ? {split: "", parts: ""} : {}), true);
+      closeSheet(); toast(done); render();
+    },
+    pepart: function (v) {
+      var box = $("#peParts"), d = db(), p = me(); if (!box) return;
+      if (v === "add") box.insertAdjacentHTML("beforeend", partRow({budget: ""}, d, p)); else if (box.lastElementChild) box.removeChild(box.lastElementChild);
+      $("#pePartBtns").innerHTML = partButtons(box.children.length);
+      if (v === "add") { var ins = box.querySelectorAll(".pe-pa"); if (ins.length) ins[ins.length - 1].focus(); }
     },
     pedel: function () { var id = S.ui.payEdit; del("transactions", id, true); closeSheet(); toast("Payment deleted", {t: "transactions", ids: [id], restore: true}); render(); },
     settle: function (v) {

@@ -24,7 +24,7 @@ var NO_URL_ = "Add a Script Property WEB_APP_URL (Project Settings > Script Prop
 var APP_URL = "https://budgie-money.github.io/";
 // 4: credit funding, daily saving transfers and move-confirmation batches. Raised whenever a table or column is added: the sheet gets it by itself (ensureSchema_)
 // 6: cooldown (things parked before buying)
-var SCHEMA_VERSION = 8;
+var SCHEMA_VERSION = 9;
 var COMMON = ["deleted", "updated", "by"];
 var SCHEMA = {
   people: ["id", "name", "bank", "potWord", "partner", "colour"],
@@ -34,7 +34,7 @@ var SCHEMA = {
   budgets: ["id", "person", "name", "amount", "mode", "account", "carry", "start", "end", "notes"],
   splits: ["id", "name", "shares", "notes"],
   transfers: ["id", "from", "to", "name", "amount", "fromAccount", "toAccount", "purpose", "unit", "every", "on", "shift", "start", "end", "dates", "notes", "towards"],
-  transactions: ["id", "date", "person", "amount", "budget", "account", "split", "note", "source", "bankId", "review", "splitHint", "refundOf", "loanItem", "purchaseTotal", "iouShare", "planId", "billId", "billDate", "creditAccount"],
+  transactions: ["id", "date", "person", "amount", "budget", "account", "split", "note", "source", "bankId", "review", "splitHint", "refundOf", "loanItem", "purchaseTotal", "iouShare", "planId", "billId", "billDate", "creditAccount", "parts"],
   moves: ["id", "date", "person", "from", "to", "amount", "key", "note", "review", "batch"],
   settlements: ["id", "date", "from", "to", "amount", "fromAccount", "toAccount", "loan", "key", "note", "bankId"],
   loans: ["id", "lender", "borrower", "name", "amount", "date", "account", "repay", "repayFrom", "repayDay", "notes"],
@@ -579,6 +579,14 @@ function applyOne_(me, op, now, by, opts) {
       if (refunded > (+original.purchaseTotal || +original.amount) + 0.005) throw refuse_("Those refunds add up to more than the purchase");
     }
     if (row.loanItem && (!existing || String(existing.loanItem) !== String(row.loanItem))) { var li = byId_("loanItems", String(row.loanItem)), ln = li && byId_("loans", String(li.loan)); if (!li || toBoolCell_(li.deleted) || !ln || ln.lender !== me || !(+row.amount > 0)) throw refuse_("Choose an item from an IOU owed to you"); }
+    if (row.parts) {
+      var pp; try { pp = JSON.parse(String(row.parts)); } catch (e) { throw refuse_("Those parts couldn't be read"); }
+      if (!Array.isArray(pp) || pp.length > 12) throw refuse_("Split it into no more than 12 parts");
+      var partsTot = 0;
+      pp.forEach(function (pt) { var pb = byId_("budgets", String(pt && pt.budget || "")); if (!pb || pb.person !== me || toBoolCell_(pb.deleted) || !(+pt.amount > 0)) throw refuse_("Choose one of your own budgets and an amount for each part"); partsTot += +pt.amount; });
+      if (!(+row.amount > 0) || partsTot > +row.amount + 0.005) throw refuse_("The parts add up to more than the payment");
+      if (row.split || row.billId || row.loanItem || row.planId || row.refundOf) throw refuse_("A payment shared, matched to a bill or an IOU can't be split across budgets too");
+    }
     if (row.iouShare !== undefined && (!isFinite(+row.iouShare) || +row.iouShare < 0 || +row.iouShare > Math.abs(+row.amount))) throw refuse_("The shared amount must fit within this payment");
   }
   // people are set up in the sheet; you can change your own name or colour, never who your partner is

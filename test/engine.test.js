@@ -531,7 +531,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.12");
+  eq("compat: version", B.VERSION, "1.7.13");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)
@@ -1831,6 +1831,25 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   eq("ticked after the bank's read: no second move into the Space", fills(T), []);
   T.valuations.push({id: "bk-spb2-" + D, account: "s-pb", date: D, amount: pm.amount, updated: 3000}, {id: "bk-sm2-" + D, account: "s-main", date: D, amount: B.round(2400 - pm.amount), updated: 3000});
   eq("and once the bank shows it, still nothing", fills(T), []);
+}
+
+// 1.7.13: one purchase split across budgets (£5 of chocolates for fun, the rest food): each part counts in its own
+// budget, the money leaves the account once, and parts that don't make sense are left alone
+{
+  const T = fixture(), D = "2026-11-14";
+  const base = (parts) => { const t = JSON.parse(JSON.stringify(T)); t.transactions.push({id: "t-jl", person: "ethan", date: "2026-11-10", amount: 42.35, budget: "e-food-b", account: "e-main", note: "John Lewis", parts: parts}); return B.load(t, D); };
+  const spent = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.round(db.transactions.filter(x => x.person === "ethan" && x.budget === id && x.date >= per.start && x.date < per.next).reduce((n, x) => n + x.amount, 0)); };
+  const whole = base(""), split = base(JSON.stringify([{budget: "e-fun", amount: 5}]));
+  eq("split: £5 counts in Fun", B.round(spent(split, "e-fun") - spent(whole, "e-fun")), 5);
+  eq("split: the rest, £37.35, counts in Food", B.round(spent(whole, "e-food-b") - spent(split, "e-food-b")), 5);
+  eq("split: the account pays it once, the full £42.35", B.balances(split, D)["e-main"], B.balances(whole, D)["e-main"]);
+  eq("split: the purchase keeps its full amount to show", (split.transactions.filter(x => x.id === "t-jl")[0] || {}).fullAmount, 42.35);
+  eq("split: the part points back to the purchase", (split.transactions.filter(x => x.partOf === "t-jl")[0] || {}).id, "t-jl~1");
+  eq("split: Fun's budget shows the £5", B.today(split, "ethan", D).tiles.filter(x => x.id === "e-fun")[0].spent - B.today(whole, "ethan", D).tiles.filter(x => x.id === "e-fun")[0].spent, 5);
+  const bad = base(JSON.stringify([{budget: "e-fun", amount: 50}]));
+  eq("split: parts adding up to more than the payment are left alone", [spent(bad, "e-fun"), bad.transactions.some(x => x.partOf)], [spent(whole, "e-fun"), false]);
+  const t2 = JSON.parse(JSON.stringify(T)); t2.transactions.push({id: "t-sh", person: "ethan", date: "2026-11-10", amount: 40, budget: "e-food-b", account: "e-main", split: "half", parts: JSON.stringify([{budget: "e-fun", amount: 5}])});
+  eq("split: a payment shared with your partner isn't split across budgets", B.load(t2, D).transactions.some(x => x.partOf === "t-sh"), false);
 }
 
 // 1.7.7: two bank pots brought into one Budgie pot add up
