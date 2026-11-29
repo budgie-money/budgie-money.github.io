@@ -1477,6 +1477,10 @@
           those.forEach(function (x) { var a = myShare(db, p, x); sum += a; row(shown(x), kind === "refund" ? -a : a, nice(x.date) + " · paid from " + accName(db, payer(x)) + (x.split ? " · your share" : "")); });
           notes.push(kind === "refund" ? "A refund for " + b.name.toLowerCase() + " landed in " + accName(db, acc) + ", so it goes back to " + accName(db, home) + "." : "These " + b.name.toLowerCase() + " payments came out of " + accName(db, acc) + ", not " + accName(db, home) + ", so " + accName(db, home) + " pays it back.");
           var done = ticked(db, p, k); if (done > 0.004) row("Already moved", -done, "ticked off before");
+          // (moves the bank has seen between the same two places since payday count too)
+          var seen = round(db.moves.filter(function (mv) { return !mv.dup && mv.person === p && /^bank:/.test(String(mv.key || "")) && mv.from === from && mv.to === to && mv.date >= per.start && mv.date <= today; }).reduce(function (n, mv) { return n + (+mv.amount || 0); }, 0));
+          var seenUse = Math.min(seen, Math.max(0, round(Math.abs(sum) - done - amount)));
+          if (seenUse > 0.004) { row("Already moved", -seenUse, "seen by your bank"); done += seenUse; }
           var gap = round(Math.abs(sum) - done - amount); if (gap > 0.004) row("Over your " + b.name.toLowerCase() + " budget", -gap, fb ? "that part comes from " + accName(db, fb) + " instead" : "more than the budget had left");
           return;
         }
@@ -1487,6 +1491,8 @@
           row("Spent on " + b.name.toLowerCase(), spent, txs.length + (txs.length === 1 ? " payment" : " payments") + " since payday");
           notes.push("You went over, so " + accName(db, from) + " covers the difference and your next pay tops it back up.");
           var done2 = ticked(db, p, k); if (done2 > 0.004) row("Already moved", -done2, "ticked off before");
+          var rest = round(spent - amt - carry - done2 - amount);
+          if (rest > 0.004) row("The rest of the overspend", -rest, "paid from other accounts: its own step, or already sorted");
           return;
         }
         // lent: your partner's share of something split, paid from a pot, comes back to it
@@ -1494,13 +1500,27 @@
         return;
       }
       if ((m = /^(fill|hold|short):([^:]+):(\d{4}-\d{2}-\d{2})/.exec(k))) {
-        var a2 = m[2], by = m[3], bal = (balances(db, today)[a2] || 0), run = bal, low = bal;
-        row("In " + accName(db, a2) + " now", bal, "");
-        flows(db, today, by).filter(function (f) { return f.account === a2; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; }).forEach(function (f) {
-          run = round(run + f.amount); if (run < low) low = run;
-          row(f.what || "Payment", f.amount, nice(f.date));
-        });
-        notes.push(m[1] === "hold" ? accName(db, a2) + " needs this before " + nice(by) + ". It's kept in " + accName(db, from) + " until then." : "At its lowest by " + nice(by) + ", " + accName(db, a2) + " would be " + money(low) + ". The move keeps it from going below zero.");
+        var a2 = m[2], by = m[3], bal = round(balances(db, today)[a2] || 0);
+        if (a2 !== main) {
+          // a pot: the bills it pays by then (one due already but not taken yet too), less what's in it
+          var since = periodAt(db, p, today).start, due = 0;
+          var dueRow = function (name, o) { if (o.paid || o.skipped || o.date > by || !(o.amount > 0)) return; due += o.amount; row(name, o.amount, nice(o.date) + (o.date < today ? " · not taken yet" : "")); };
+          db.bills.forEach(function (bl) { if (bl.person !== p || (bl.account || main) !== a2 || bl.toAccount) return; occurrences(db, bl, since, addDays(by, 1)).forEach(function (o) { dueRow(bl.name, o); }); });
+          // (and regular payments to your partner from it: a rent share, say)
+          db.transfers.forEach(function (tr) { if (tr.from !== p || (tr.fromAccount || main) !== a2) return; occurrencesAll(db, tr, today, addDays(by, 1)).forEach(function (o) { dueRow((tr.name || tr.purpose || "Payment") + " to " + person(db, tr.to).name, o); }); });
+          if (bal > 0.004) row("Already in " + accName(db, a2), -bal, "");
+          else if (bal < -0.004) row(accName(db, a2) + " is already below zero", -bal, "");
+          var tk = round(due - bal - amount);
+          if (tk > 0.004) row(m[1] === "short" ? "Covered by your other To do moves" : "Already on its way", -tk, m[1] === "short" ? "" : "moved since your bank last checked");
+          else if (tk < -0.004) row("Also kept in it for later", -tk, "set aside in " + accName(db, a2));
+          notes.push(m[1] === "hold" ? accName(db, a2) + " pays these by " + nice(by) + ". The money waits in " + accName(db, from) + " until a few days before." : accName(db, a2) + " pays these by " + nice(by) + ". The move tops it up to cover them.");
+          return;
+        }
+        // the main account: what comes in and goes out by then, and what's kept for the budgets paid from it
+        var run = bal; row("In " + accName(db, a2) + " now", bal, "");
+        flows(db, today, by).filter(function (f) { return f.account === a2; }).forEach(function (f) { run = round(run + f.amount); row(f.what || "Payment", f.amount, nice(f.date)); });
+        var kept = round(run + amount); if (kept > 0.004) row("Kept for what's left of your budgets", -kept, "spending paid from " + accName(db, a2));
+        notes.push(accName(db, a2) + " would be short of what it still needs this month, so " + accName(db, from) + " tops it up and your next pay puts it back.");
         return;
       }
       if ((m = /^pay:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(k))) {
@@ -1514,7 +1534,7 @@
       if (/^net:/.test(k)) {
         var parts = []; try { parts = JSON.parse(k.slice(4)).parts || []; } catch (e) {}
         parts.forEach(function (pt) { var before = rows.length; explainKey(pt.key, pt.amount, pt.reverse ? to : from, pt.reverse ? from : to); if (pt.reverse) for (var i = before; i < rows.length; i++) rows[i].amount = -rows[i].amount; });
-        notes.unshift("Two moves between the same places, the opposite way round, are made as one: the difference.");
+        if (parts.length > 1) notes.unshift("Two moves between the same places, the opposite way round, are made as one: the difference.");
         return;
       }
       if (/^late:/.test(k)) { row("Money that came in after payday", amount, ""); notes.push("Payday couldn't move this yet because it hadn't arrived. Now it has, its part of what's left goes on."); return; }
@@ -1528,7 +1548,7 @@
     (item.keys && item.keys.length ? item.keys : [{key: item.key, amount: item.amount}]).forEach(function (kk) { explainKey(kk.key, kk.amount, kk.from || item.from, kk.to || item.to); });
     var sum = round(rows.reduce(function (n, r) { return n + r.amount; }, 0));
     // (anything the parts don't add up to: said plainly rather than hidden)
-    if (rows.length && Math.abs(Math.abs(sum) - item.amount) > 0.01 && !/^(fill|hold|short):/.test(String(item.key))) row("Other adjustments", round(item.amount - Math.abs(sum)) * (sum < 0 ? -1 : 1), "money moved or covered another way");
+    if (rows.length && Math.abs(Math.abs(sum) - item.amount) > 0.01) row("Other adjustments", round(item.amount - Math.abs(sum)) * (sum < 0 ? -1 : 1), "money moved or covered another way");
     return {rows: rows, notes: notes, total: round(item.amount)};
   }
   function todo(db, p, today) {
