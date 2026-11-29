@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.14";
+  var VERSION = "1.7.15";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -201,7 +201,7 @@
     });
     return r;
   }
-  var TABLES = ["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "loanItems", "goals", "valuations", "amounts", "exceptions", "settings", "gifts", "cooldown", "prices", "meta"];
+  var TABLES = ["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "loanItems", "goals", "valuations", "amounts", "exceptions", "settings", "gifts", "cooldown", "challenges", "prices", "meta"];
   // today (optional): money already in pots only counts for periods that have started
   // the parts of a purchase split across budgets, when they make sense: a payment out (not one shared with your
   // partner, matched to a bill, part of an IOU or a payment plan, or a refund), each part for a budget with an amount,

@@ -373,3 +373,13 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - **Quiet bank check** (`app.js`, `quietBankCheck`): opening Budgie, or bringing it back to the front, reads your bank
   first when this phone hasn't in 10 minutes, so a move made in the bank app shows as done instead of waiting for the
   15-minute read. The server's own lock and 30-second guard still apply.
+
+## Challenging a To do breakdown (1.7.15)
+- **`challenges` table** (schema 10): `id, person, date, key, amount, from, to, working, note, status, reply`. Only its
+  person sees and changes it. `working` is a JSON copy of `working()` as it was when flagged (rows, notes, total), so a
+  later review sees what was shown even after the numbers move on.
+- In a move's "How it's worked out", **This doesn't look right** asks what looks wrong and saves a row with status
+  `open`. While one is open for that To do key the fold-out says so instead of offering the button again; once it's
+  been looked at (status `done`, with `reply`) the reply shows and it can be flagged again.
+- **Settings → Flagged breakdowns** lists them (waiting first), each opening the saved working, what was said and the
+  reply. Status and reply are written in review sessions, straight into the sheet.

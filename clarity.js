@@ -251,9 +251,55 @@
         var html = w.rows.map(function (r) { return A.li(E(A.MT(r.label)), E(A.MT(r.sub || "")), signed(r.amount)); }).join("") +
           A.li("Move", "", "<b>" + M(w.total) + "</b>");
         if (it.full && it.amount < it.full - 0.004) html += A.li("Only " + M(it.amount) + " can move now", E(A.MT("That's what's in " + B.accName(db(), it.from) + " at the moment")), "");
+        S.ui.cWorking = { it: it, w: w };
+        var ch = challengeOf(it.key), open = ch && ch.status !== "done";
         return '<details class="c-working"><summary>How it’s worked out</summary><div class="list">' + html + "</div>" +
-          (w.notes.length ? '<p class="small muted">' + E(A.MT(w.notes.join(" "))) + "</p>" : "") + "</details>";
+          (w.notes.length ? '<p class="small muted">' + E(A.MT(w.notes.join(" "))) + "</p>" : "") +
+          (ch ? '<p class="small c-flag">' + (open ? "You flagged this: “" + E(ch.note) + "”. It’s waiting for a look." : "Looked at: " + E(ch.reply || "this has been checked.")) + "</p>" : "") +
+          (open ? "" : button("This doesn’t look right", "cChallenge", undefined, "ghost wide")) + "</details>";
       }
+
+      // ----- Challenging a breakdown: a flag on a To do move's working, kept (with a copy of the working as it was
+      // and what you think is wrong) in the challenges table for the next review session; status and reply are
+      // filled in when it's been looked at.
+      function challenges() { return (db().challenges || []).filter(function (c) { return c.person === me(); }); }
+      function challengeOf(key) { return challenges().filter(function (c) { return c.key === key; }).sort(function (a, b) { return String(b.date) < String(a.date) ? -1 : 1; })[0]; }
+      function moveWords(c) { return "Move " + M(+c.amount || 0) + " from " + B.accName(db(), c.from) + " to " + B.accName(db(), c.to); }
+      ACT.cChallenge = function () {
+        var cw = S.ui.cWorking; if (!cw) return;
+        A.openSheet('<h2>What looks wrong?</h2><p class="small muted">' + E(moveWords({ amount: cw.it.full || cw.it.amount, from: cw.it.from, to: cw.it.to })) +
+          '. Say what you expected or which line you disagree with. It’s kept with a copy of this working so we can go through it together.</p>' +
+          '<label class="f">What you think<textarea id="chNote" rows="4"></textarea></label>' +
+          '<div class="two fit">' + button("Cancel", "sheetclose", undefined, "ghost") + button("Flag it", "cChallengeSave") + "</div>");
+        var t = document.getElementById("chNote"); if (t) t.focus();
+      };
+      ACT.cChallengeSave = function () {
+        var cw = S.ui.cWorking, t = document.getElementById("chNote"), note = t ? t.value.trim() : "";
+        if (!cw) return;
+        if (!note) { A.toast("Say what looks wrong first"); if (t) t.focus(); return; }
+        A.put("challenges", { id: A.newId("chl"), person: me(), date: now(), key: cw.it.key, amount: B.round(cw.it.full || cw.it.amount), from: cw.it.from, to: cw.it.to,
+          working: JSON.stringify({ rows: cw.w.rows, notes: cw.w.notes, total: cw.w.total }), note: note, status: "open", reply: "" }, true);
+        A.closeSheet(); A.toast("Flagged for your next review"); render();
+      };
+      A.TITLES.challenges = function () { return ["Flagged breakdowns", "Settings"]; };
+      V.challenges = function () {
+        var list = challenges().slice().sort(function (a, b) { return (a.status === "done") - (b.status === "done") || (String(b.date) < String(a.date) ? -1 : 1); });
+        if (!list.length) return card('<p>Nothing flagged.</p><p class="small muted">Open a move in To do, tap How it’s worked out, then This doesn’t look right.</p>');
+        return card('<div class="list">' + list.map(function (c) {
+          return A.li(E(moveWords(c)), E(B.nice(c.date) + " · " + (c.status === "done" ? "Looked at" : "Waiting for a look")), "", "cChallengeOpen", c.id);
+        }).join("") + "</div>", "flush");
+      };
+      ACT.cChallengeOpen = function (id) {
+        var c = challenges().filter(function (x) { return x.id === id; })[0]; if (!c) return;
+        var w = {}; try { w = JSON.parse(c.working || "{}"); } catch (e) { w = {}; }
+        var signed = function (a) { return (a < 0 ? "−" : "") + M(Math.abs(a)); };
+        A.openSheet("<h2>" + E(moveWords(c)) + '</h2><p class="small muted">Flagged ' + E(B.nice(c.date)) + "</p>" +
+          '<div class="list">' + (w.rows || []).map(function (r) { return A.li(E(A.MT(r.label)), E(A.MT(r.sub || "")), signed(+r.amount || 0)); }).join("") + "</div>" +
+          '<p><b>What you said</b><br>' + E(c.note) + "</p>" +
+          (c.status === "done" ? "<p><b>What we found</b><br>" + E(c.reply || "Checked.") + "</p>" : '<p class="small muted">Waiting for a look.</p>') +
+          '<div class="two fit">' + button("Remove", "cChallengeDel", c.id, "ghost") + button("Close", "sheetclose") + "</div>");
+      };
+      ACT.cChallengeDel = function (id) { A.closeSheet(); A.del("challenges", id, true); A.toast("Removed"); render(); };
       ACT.cAction = function (v) {
         var it = (S.ui.cActions || [])[+v];
         if (!it) return;
