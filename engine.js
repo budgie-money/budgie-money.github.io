@@ -1328,13 +1328,15 @@
         var giveMain = 0;
         payers.forEach(function (payer) {
           var a = round(byPayer[payer]); if (!(a > 0.004)) return;
+          var payTo = payer;
           // A funded statement already covers this card. Otherwise reserve the budget's share in its repayment pot.
           if ((db.byId[payer] || {}).kind === "credit") {
             var linked = db.bills.filter(function (bill) { return bill.person === p && bill.creditAccount === payer; });
             var statement = linked.map(function (bill) { var o = nextOcc(db, bill, today); return o ? {bill: bill, occ: o} : null; }).filter(Boolean).sort(function (x, y) { return x.occ.date < y.occ.date ? -1 : 1; })[0];
-            // a statement whose amount isn't known yet (a variable one left at £0): its pot still saves for the card, as
-            // far as what's owed on it now, so the money goes to the pot you'd really move it to, never to the card itself
-            if (!statement && linked.length) statement = {bill: linked[0], occ: {date: "", amount: round(Math.max(0, -(balances(db, today)[payer] || 0)))}};
+            // a statement whose amount isn't known yet (a variable one left at £0) doesn't cap anything, but the money
+            // still goes where you'd really move it: the statement's pot, never the card itself. The move keeps the card in
+            // its key, so moves ticked off before count the same, and a bank move into the pot ticks it off.
+            if (!statement && linked.length && linked[0].account && linked[0].account !== home) payTo = linked[0].account;
             // The budget's share goes to the statement's pot (the Flex pot), as far as the statement still needs it. What's
             // still needed is shared out across every budget and pay period in To do (stmt), so they can't fill it twice.
             if (statement) {
@@ -1348,8 +1350,8 @@
           }
           var give = Math.min(a, left); left -= give;
           if (payer === main && home !== main) giveMain = give;
-          else bump("back:" + b.id + ":" + pk.start + ":" + payer, home, payer, give, "back", payerDate[payer], via[payer]);
-          if (fb && payer !== fb) bump("cover:" + b.id + ":" + pk.start + ":" + payer, fb, payer, a - give, "over", payerDate[payer]);
+          else bump("back:" + b.id + ":" + pk.start + ":" + payer, home, payTo, give, "back", payerDate[payer], via[payer]);
+          if (fb && payer !== fb && payTo !== fb) bump("cover:" + b.id + ":" + pk.start + ":" + payer, fb, payTo, a - give, "over", payerDate[payer]);
         });
         // what goes between the budget's pot and the main account both ways (my share of what my partner paid, and their
         // share of what the pot paid) is one move: the difference, after what's been ticked off either way
