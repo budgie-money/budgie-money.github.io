@@ -124,6 +124,15 @@ sd = stmt(t => t.moves.push({id: "csm", date: "2026-11-01", person: "ethan", fro
 near("credit statement: after Food's £30 is ticked, only £20 more is asked", toFlex(sd).reduce((a, x) => a + x.amount, 0), 20);
 sd = stmt(t => t.valuations.push({id: "vfp2", account: "e-flexpot", date: "2026-11-01", amount: 50}));
 eq("credit statement: a Flex pot that already holds the statement asks for nothing", toFlex(sd), []);
+// 1.7.16: a statement left at £0 (amount not known yet) still sends the money to its pot, for what's owed on the card
+sd = stmt(t => { const b = t.bills.find(x => x.id === "e-flexstmt"); b.amount = 0; });
+si = toFlex(sd);
+eq("1.7.16: a £0 statement still sends budgets to the Flex pot, not the card", si.length > 0 && si.every(x => x.to === "e-flexpot"), true);
+near("1.7.16: as far as what's owed on the card (£65)", si.reduce((a, x) => a + x.amount, 0), 65);
+sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.push({id: "bk-monzo-tx_examplepot", date: "2026-11-01", person: "ethan", from: "e-food", to: "e-flexpot", amount: 30, key: "bank:tx_examplepot"}); });
+near("1.7.16: a bank move from Food into the Flex pot counts as Food's move", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
+sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.valuations.push({id: "vfp3", account: "e-flexpot", date: "2026-11-01", amount: 80}); });
+eq("1.7.16: a Flex pot already holding more than the card owes asks for nothing", toFlex(sd), []);
 const cover = td.find(x => x.over);
 eq("A budget overspend does not move emergency cash into funded Main", !!cover, false);
 const dec = B.planFor(m, "ethan", B.periodAt(m, "ethan", "2026-12-01"));
@@ -531,7 +540,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.15");
+  eq("compat: version", B.VERSION, "1.7.16");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)

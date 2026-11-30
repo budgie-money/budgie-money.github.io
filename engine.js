@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.15";
+  var VERSION = "1.7.16";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -1330,7 +1330,11 @@
           var a = round(byPayer[payer]); if (!(a > 0.004)) return;
           // A funded statement already covers this card. Otherwise reserve the budget's share in its repayment pot.
           if ((db.byId[payer] || {}).kind === "credit") {
-            var statement = db.bills.filter(function (bill) { return bill.person === p && bill.creditAccount === payer; }).map(function (bill) { var o = nextOcc(db, bill, today); return o ? {bill: bill, occ: o} : null; }).filter(Boolean).sort(function (x, y) { return x.occ.date < y.occ.date ? -1 : 1; })[0];
+            var linked = db.bills.filter(function (bill) { return bill.person === p && bill.creditAccount === payer; });
+            var statement = linked.map(function (bill) { var o = nextOcc(db, bill, today); return o ? {bill: bill, occ: o} : null; }).filter(Boolean).sort(function (x, y) { return x.occ.date < y.occ.date ? -1 : 1; })[0];
+            // a statement whose amount isn't known yet (a variable one left at £0): its pot still saves for the card, as
+            // far as what's owed on it now, so the money goes to the pot you'd really move it to, never to the card itself
+            if (!statement && linked.length) statement = {bill: linked[0], occ: {date: "", amount: round(Math.max(0, -(balances(db, today)[payer] || 0)))}};
             // The budget's share goes to the statement's pot (the Flex pot), as far as the statement still needs it. What's
             // still needed is shared out across every budget and pay period in To do (stmt), so they can't fill it twice.
             if (statement) {

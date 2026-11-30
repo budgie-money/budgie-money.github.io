@@ -383,3 +383,10 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   been looked at (status `done`, with `reply`) the reply shows and it can be flagged again.
 - **Settings → Flagged breakdowns** lists them (waiting first), each opening the saved working, what was said and the
   reply. Status and reply are written in review sessions, straight into the sheet.
+
+## A card's statement pot when the statement is £0 (1.7.16)
+- A budget's share of a credit-card buy goes to the pot of the card's statement bill (`creditAccount`), as far as
+  that statement needs. A statement left at £0 because its amount isn't known yet (Monzo Flex, paid as you go) used to
+  have no next occurrence, so the move went to the card itself, which no bank move can ever match. Now such a statement
+  still names its pot, and what the pot needs is what's owed on the card now, less what's in the pot. A bank move from
+  the budget's pot into the statement pot ticks it off by itself.
