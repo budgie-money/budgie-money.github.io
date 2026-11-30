@@ -390,3 +390,11 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   have no next occurrence, so the move went to the card itself, which no bank move can ever match. Now such a statement
   still names its pot, and what the pot needs is what's owed on the card now, less what's in the pot. A bank move from
   the budget's pot into the statement pot ticks it off by itself.
+
+## The card's pot without changing the keys (1.7.17, replaces 1.7.16's approach)
+- 1.7.16 treated a £0 statement as a statement owed in full, which moved card buys onto the statement path: new
+  keys (so moves ticked against the card stopped counting), shares capped by what the pot lacked, and no cover for
+  an overspend. December then planned catch-ups for pots that were fine.
+- Now a £0 statement keeps the ordinary path (each budget's whole share, the overspend covered from its fallback)
+  and only changes where the move goes: `payTo` is the statement's pot. Keys still name the card, so earlier ticks
+  count, and a bank move from the budget's pot into the statement pot ticks it off.
