@@ -1342,7 +1342,7 @@
               if (target === home || !(give0 > 0.004)) return;
               var bk = "back:" + b.id + ":" + pk.start + ":" + target;
               bump(bk, home, target, give0, "back", payerDate[payer]);
-              agg[bk].stmt = {bill: statement.bill.id, credit: payer, target: target, need: round(Math.max(0, statement.occ.amount - (balances(db, today)[target] || 0)))};
+              agg[bk].stmt = {bill: statement.bill.id, credit: payer, target: target, need: round(Math.max(0, statement.occ.amount - (balances(db, today)[target] || 0))), cardKey: "back:" + b.id + ":" + pk.start + ":" + payer};
               return;
             }
           }
@@ -1659,7 +1659,8 @@
           var amtB = g.amount;
           if (g.stmt) {
             if (stmtLeft[g.stmt.bill] === undefined) stmtLeft[g.stmt.bill] = g.stmt.need;
-            var tkB = ticked(db, p, g.key), askB = round(Math.min(Math.max(0, g.amount - tkB), stmtLeft[g.stmt.bill]));
+            // (a move ticked off against the card itself, before it had its pot, counts the same)
+            var tkB = ticked(db, p, g.key), tkC = g.stmt.cardKey ? ticked(db, p, g.stmt.cardKey) : 0, askB = round(Math.min(Math.max(0, g.amount - tkB - tkC), stmtLeft[g.stmt.bill]));
             stmtLeft[g.stmt.bill] = round(stmtLeft[g.stmt.bill] - askB); amtB = round(tkB + askB);
           }
           plan(g.key, g.from, g.to, amtB, "", backWhy(g.name, g.to, g.theirs, g.mine, g.from, g.stmt && g.stmt.credit), {partial: true, names: [g.name], theirs: !!g.theirs, mine: !!g.mine, viaCredit: g.stmt ? g.stmt.credit : ""});

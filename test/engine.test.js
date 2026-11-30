@@ -133,6 +133,9 @@ sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.pu
 near("1.7.16: a bank move from Food into the Flex pot counts as Food's move", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
 sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.valuations.push({id: "vfp3", account: "e-flexpot", date: "2026-11-01", amount: 80}); });
 eq("1.7.16: a Flex pot already holding more than the card owes asks for nothing", toFlex(sd), []);
+// 1.7.17: a move ticked off against the card (from before the statement pot was used) still counts for the pot
+sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.push({id: "csk", date: "2026-11-01", person: "ethan", from: "e-food", to: "e-flexcard", amount: 30, key: "back:e-food-b:2026-10-29:e-flexcard"}); });
+near("1.7.17: Food's £30 ticked against the card isn't asked again for the pot", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
 const cover = td.find(x => x.over);
 eq("A budget overspend does not move emergency cash into funded Main", !!cover, false);
 const dec = B.planFor(m, "ethan", B.periodAt(m, "ethan", "2026-12-01"));
