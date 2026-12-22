@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.7.17";
+  var VERSION = "1.7.18";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -440,6 +440,10 @@
   // what one person has ticked off under a key (a move is always its own person's, so the other one's moves never
   // tick off something of yours, whatever key they carry)
   function ticked(db, p, key) { return db.moveKeysBy[p + "|" + key] || 0; }
+  // a card buy's move back has two names: the card (no statement due) or the statement's pot (one due), and which one
+  // depends on the day it's worked out for. It's one move, so what was ticked under either name counts (alt: the other)
+  function tickedG(db, p, g) { return ticked(db, p, g.key) + (g.alt ? ticked(db, p, g.alt) : 0); }
+  function tickedBeforeG(db, p, g, date) { return tickedBefore(db, p, g.key, date) + (g.alt ? tickedBefore(db, p, g.alt, date) : 0); }
   // what of a move was ticked after the bank's latest read of either account (only for accounts the bank reads)
   function tickedSinceRead(db, p, key, from, to) {
     var last = function (a) { var d = "", u = 0, any = false; db.valuations.forEach(function (v) { if (v.account !== a || !/^bk-/.test(String(v.id || ""))) return; any = true; if (v.date > d || (v.date === d && (+v.updated || 0) > u)) { d = v.date; u = +v.updated || 0; } }); return any ? {d: d, u: u} : null; };
@@ -1055,7 +1059,7 @@
           pdk.later.forEach(function (m) { var left = round(m.amount - tickedBefore(db, p, m.key, from)); if (left > 0.004 && !takeLoose(db, p, tkn, m.from, m.to, left, pk.start, dayBefore)) pendMove(m.from, m.to, left, m.date, true); });
         }
         rbk.forEach(function (g) {
-          var left=round(g.amount-tickedBefore(db,p,g.key,from)-(g.bank||0));
+          var left=round(g.amount-tickedBeforeG(db,p,g,from)-(g.bank||0));
           // An unresolved refund belongs after the opening snapshot, even when its
           // purchase was on that snapshot's day. A balance is not evidence it was repaid.
           // Don't invent fallback cash for an overspend that Main already funds.
@@ -1344,13 +1348,14 @@
               if (target === home || !(give0 > 0.004)) return;
               var bk = "back:" + b.id + ":" + pk.start + ":" + target;
               bump(bk, home, target, give0, "back", payerDate[payer]);
+              agg[bk].alt = "back:" + b.id + ":" + pk.start + ":" + payer;
               agg[bk].stmt = {bill: statement.bill.id, credit: payer, target: target, need: round(Math.max(0, statement.occ.amount - (balances(db, today)[target] || 0)))};
               return;
             }
           }
           var give = Math.min(a, left); left -= give;
           if (payer === main && home !== main) giveMain = give;
-          else bump("back:" + b.id + ":" + pk.start + ":" + payer, home, payTo, give, "back", payerDate[payer], via[payer]);
+          else { var ck = "back:" + b.id + ":" + pk.start + ":" + payer; bump(ck, home, payTo, give, "back", payerDate[payer], via[payer]); if (agg[ck] && payTo !== payer) agg[ck].alt = "back:" + b.id + ":" + pk.start + ":" + payTo; }
           if (fb && payer !== fb && payTo !== fb) bump("cover:" + b.id + ":" + pk.start + ":" + payer, fb, payTo, a - give, "over", payerDate[payer]);
         });
         // what goes between the budget's pot and the main account both ways (my share of what my partner paid, and their
@@ -1397,7 +1402,7 @@
       if (looseBank(db, p).length) {
         var taken = dict(), rest = [];
         out.forEach(function (g) {
-          var left = round(g.amount - ticked(db, p, g.key)), m = left > 0.004 ? takeLoose(db, p, taken, g.from, g.to, left, pk.start, today) : null;
+          var left = round(g.amount - tickedG(db, p, g)), m = left > 0.004 ? takeLoose(db, p, taken, g.from, g.to, left, pk.start, today) : null;
           if (m) { g.bank = left; g.bankIds = [m.id]; } else if (left > 0.004) rest.push({g: g, left: left});
         });
         var way = dict(); rest.forEach(function (x) { var k = x.g.from + ">" + x.g.to + x.g.kind; (way[k] = way[k] || []).push(x); });
@@ -1658,11 +1663,12 @@
         var netted=journey&&journey.netted[g0.key]||0;
         var g = g0.bank||netted ? Object.assign({}, g0, {amount: round(g0.amount - (g0.bank||0)-netted)}) : g0;
         if (g.kind === "back") {
-          var amtB = g.amount;
+          // (plan takes off what's ticked under the key itself; what's ticked under its other name comes off here)
+          var tA = g.alt ? ticked(db, p, g.alt) : 0, amtB = round(g.amount - tA);
           if (g.stmt) {
             if (stmtLeft[g.stmt.bill] === undefined) stmtLeft[g.stmt.bill] = g.stmt.need;
-            var tkB = ticked(db, p, g.key), askB = round(Math.min(Math.max(0, g.amount - tkB), stmtLeft[g.stmt.bill]));
-            stmtLeft[g.stmt.bill] = round(stmtLeft[g.stmt.bill] - askB); amtB = round(tkB + askB);
+            var tK = ticked(db, p, g.key), askB = round(Math.min(Math.max(0, g.amount - tK - tA), stmtLeft[g.stmt.bill]));
+            stmtLeft[g.stmt.bill] = round(stmtLeft[g.stmt.bill] - askB); amtB = round(tK + askB);
           }
           plan(g.key, g.from, g.to, amtB, "", backWhy(g.name, g.to, g.theirs, g.mine, g.from, g.stmt && g.stmt.credit), {partial: true, names: [g.name], theirs: !!g.theirs, mine: !!g.mine, viaCredit: g.stmt ? g.stmt.credit : ""});
         }

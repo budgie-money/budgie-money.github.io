@@ -134,6 +134,12 @@ sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.pu
 near("1.7.17: a bank move from Food into the Flex pot ticks off Food's move", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
 sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.push({id: "csk", date: "2026-11-01", person: "ethan", from: "e-food", to: "e-flexcard", amount: 30, key: "back:e-food-b:2026-10-29:e-flexcard"}); });
 near("1.7.17: and so does a move ticked off against the card", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
+// 1.7.18: with a statement due the move is named by its pot, but a move ticked off against the card is the same move
+sd = stmt(t => t.moves.push({id: "csk2", date: "2026-11-01", person: "ethan", from: "e-food", to: "e-flexcard", amount: 30, key: "back:e-food-b:2026-10-29:e-flexcard"}));
+near("1.7.18: a statement due still counts Food's move ticked against the card", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
+eq("1.7.18: the pot-named move knows its card name", (B.reimbursements(sd, "ethan", B.periodAt(sd, "ethan", "2026-10-31"), "2026-11-02").find(g => g.key === "back:e-food-b:2026-10-29:e-flexpot") || {}).alt, "back:e-food-b:2026-10-29:e-flexcard");
+sd = stmt(t => { t.bills.find(x => x.id === "e-flexstmt").amount = 0; t.moves.push({id: "csk3", date: "2026-11-01", person: "ethan", from: "e-food", to: "e-flexpot", amount: 30, key: "back:e-food-b:2026-10-29:e-flexpot"}); });
+near("1.7.18: and with a £0 statement, a move ticked against the pot counts too", toFlex(sd).filter(x => x.from === "e-food").reduce((a, x) => a + x.amount, 0), 0);
 const cover = td.find(x => x.over);
 eq("A budget overspend does not move emergency cash into funded Main", !!cover, false);
 const dec = B.planFor(m, "ethan", B.periodAt(m, "ethan", "2026-12-01"));
@@ -541,7 +547,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
   const bs = B.budgetState(c, me, per);
   eq("compat: budgetState(db, me, per)", ["amount", "spent", "left", "avail", "carryIn", "carryOut", "over"].every(k => k in bs["e-fun"]) && bs["e-fun"].period.start === per.start, true);
   eq("compat: still exported", ["load", "coming", "periodAt", "planFor", "budgetState", "today", "checks", "lisa", "yearly", "yearReview"].every(k => typeof B[k] === "function"), true);
-  eq("compat: version", B.VERSION, "1.7.17");
+  eq("compat: version", B.VERSION, "1.7.18");
 })();
 
 // C3: a payday move ticked in the app and by the bank feed counts once (the latest)

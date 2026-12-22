@@ -398,3 +398,12 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - Now a £0 statement keeps the ordinary path (each budget's whole share, the overspend covered from its fallback)
   and only changes where the move goes: `payTo` is the statement's pot. Keys still name the card, so earlier ticks
   count, and a bank move from the budget's pot into the statement pot ticks it off.
+
+## One card move, two names (1.7.18)
+- A budget's share of a card buy is keyed by the card when no statement is due, and by the statement's pot when one
+  is. Which applies depends on the day a pay period is worked out for, so an old period could be keyed by the pot in
+  the plan but by the card in To do. Moves ticked under the other name didn't count, and the plan asked for them again
+  as a catch-up for a pot that was already square.
+- Each such move now carries `alt`, its other name. To do, the plan's still-to-come moves and the bank's loose-move
+  matching count what's ticked under either name (`tickedG`, `tickedBeforeG`).
+
