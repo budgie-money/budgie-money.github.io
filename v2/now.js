@@ -33,6 +33,18 @@
       var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };
       var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n.replace(/ (pot|Space)$/i, ""); };
       var partnerName = function () { var q = A.partner(); return q ? (A.person(q).name || "your partner") : ""; };
+      // something that goes every day (the 1p challenge) is one line, not thirty: "1p saving challenge, 35 days"
+      var collapse = function (lines) {
+        var by = {}, out = [];
+        lines.forEach(function (n) { var k = n.what + "|" + (n.kind || "") + "|" + (n.amount < 0 ? "-" : "+"); (by[k] = by[k] || []).push(n); });
+        lines.forEach(function (n) {
+          var k = n.what + "|" + (n.kind || "") + "|" + (n.amount < 0 ? "-" : "+"), g = by[k]; if (!g) return; delete by[k];
+          if (g.length < 4) { out.push.apply(out, g); return; }
+          var dates = g.map(function (x) { return x.date || ""; }).sort();
+          out.push(Object.assign({}, g[0], {what: g[0].what + ", " + g.length + " days", amount: B.round(g.reduce(function (t, x) { return t + x.amount; }, 0)), date: dates[0], until: dates[dates.length - 1], many: true}));
+        });
+        return out;
+      };
       var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
 
       var css = document.createElement("style");
@@ -44,7 +56,7 @@
         ".n-tag b{font-family:var(--display);font-weight:700}.n-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}",
         ".n-ok .n-dot{background:var(--good)}.n-act .n-dot{background:var(--accent)}.n-bad .n-dot{background:var(--bad)}",
         // the shelf: every pot as a jar, filled to what's in it, with a line at what it needs
-        ".n-shelf{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scrollbar-width:none}.n-shelf::-webkit-scrollbar{display:none}",
+        ".n-shelf{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scroll-padding-left:16px;scrollbar-width:none}.n-shelf::-webkit-scrollbar{display:none}",
         ".n-jar{flex:none;width:78px;border:0;background:none;padding:0;text-align:center;color:inherit;scroll-snap-align:start}",
         ".n-glass{display:block;position:relative;height:112px;border-radius:14px 14px 18px 18px;border:2px solid var(--line);background:var(--card);overflow:hidden}",
         ".n-fill{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--good);opacity:.9}.n-jar.short .n-fill{background:var(--bad)}.n-jar.extra .n-fill{background:var(--accent)}.n-jar.none .n-fill{background:var(--muted);opacity:.45}",
@@ -222,12 +234,12 @@
       V.checkin = function () {
         var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = pc ? pc.moves.filter(function (m) { return !done(m); }) : [];
         var end = B.addDays(today(), 7), bills = [];
-        if (pc) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.kind === "bill" && n.date && n.date < end && n.date >= today()) bills.push(n); }); });
-        bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) bills.push({what: r.name, amount: +r.amount, date: r.date}); });
+        bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
         var steps = [
           {ok: !rv.length, t: rv.length ? "Check " + rv.length + (rv.length === 1 ? " new payment" : " new payments") : "New payments: all checked", d: rv.length ? "Say what each one was for, so the budgets are right." : "Everything from your bank has a budget.", b: rv.length ? btn("Check them", "go", "review", "") : ""},
           {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every pot has what it needs.", b: moves.length ? btn("See the moves", "tab", "today", "") : ""},
-          {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + " " + when(n.date); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
+          {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + (n.many ? "" : " " + when(n.date)); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
         ];
         var html = '<ol class="n-steps">' + steps.map(function (s, i) { return '<li class="' + (s.ok ? "done" : "") + '"><span class="ck">' + (s.ok ? "✓" : i + 1) + '</span><div><div class="t">' + E(s.t) + '</div><div class="d">' + E(s.d) + "</div>" + s.b + "</div></li>"; }).join("") + "</ol>";
         return A.card(html) + '<div class="two fit" style="margin:14px 0">' + btn("Done for this week", "nCheckinDone", "", "") + "</div>";
@@ -282,14 +294,18 @@
         else if (r.need > 0) say = "Has what it needs";
         else if (r.role === "main") say = "Nothing it has to cover";
         if (r.role === "main" && cls === "ok" && r.diff < -PC_MIN0) cls = "extra";
-        var top = Math.max(r.has, r.need, 1), bar = (r.role === "elsewhere" || r.role === "credit" || (r.role === "saving" && !(r.need > 0))) ? "" :
-          '<div class="n-bar ' + cls + '"><i style="width:' + (Math.max(0, Math.min(1, r.has / top)) * 100).toFixed(1) + '%"></i>' + (r.need > 0 ? '<b style="left:calc(' + (Math.min(1, r.need / top) * 100).toFixed(1) + '% - 1px)"></b>' : "") + "</div>";
-        var needs = r.needs.length ? '<details><summary>Needs ' + M(r.need) + " until payday</summary>" + ledger(r) + "</details>" : "";
+        // (a pot and the pot keeping its money: the bar is the two together)
+        var pair = (r.holds || r.holder) && pc.accounts.filter(function (y) { return y.id === (r.holds || r.holder); })[0];
+        var has = pair ? B.round(r.has + pair.has) : r.has, need = pair ? B.round(r.need + pair.need) : r.need;
+        var top = Math.max(has, need, 1), bar = (r.role === "elsewhere" || r.role === "credit" || (r.role === "saving" && !(r.need > 0))) ? "" :
+          '<div class="n-bar ' + cls + '"><i style="width:' + (Math.max(0, Math.min(1, has / top)) * 100).toFixed(1) + '%"></i>' + (need > 0 ? '<b style="left:calc(' + (Math.min(1, need / top) * 100).toFixed(1) + '% - 1px)"></b>' : "") + "</div>";
+        var needs = r.needs.length ? '<details><summary>' + (r.need > 0 ? "Needs " + M(r.need) + " until payday" : "Coming in before payday") + "</summary>" + ledger(r) + "</details>" : "";
+        if (r.role === "elsewhere" && V.lisa && r.kind === "lisa") needs += '<div class="two fit" style="margin-top:8px">' + btn("Update it", "go", "lisa", "ghost") + "</div>";
         return '<div class="n-pot" id="pot-' + E(r.id) + '"><div class="top"><span class="nm">' + E(r.name) + '</span><span class="has">' + M(r.has) + "</span></div>" + bar + (say ? '<div class="say ' + (cls === "short" || cls === "extra" ? cls : "") + '">' + E(say).replace(/^(£[\d,.]+|−£[\d,.]+)/, "$1") + "</div>" : "") + needs + "</div>";
       }
       function ledger(r) {
         var lines = r.needs.slice().sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
-        var rows = lines.map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.late ? "Was due " : "Due ") + day(n.date) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
+        var rows = collapse(lines).map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.many ? day(n.date) + " to " + day(n.until) : (n.late ? "Was due " : "Due ") + day(n.date)) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
         var sum = B.round(lines.reduce(function (s, n) { return s + n.amount; }, 0)), peak = r.need;
         return '<table class="n-ledger">' + rows + '<tr class="tot"><td>Needs' + (Math.abs(sum - peak) > 0.005 ? '<span class="sub">The most it has to hold on any one day, as money comes in before some bills</span>' : "") + "</td><td>" + M(peak) + "</td></tr></table>";
       }
@@ -321,8 +337,8 @@
         // bills in the next fortnight
         var end = B.addDays(today(), 14), soon = [];
         B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) soon.push({what: r.name, amount: +r.amount, date: r.date}); });
-        soon.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-        html += '<h2 class="n-h">Bills in the next two weeks</h2>' + A.card(soon.length ? '<table class="n-ledger">' + soon.map(function (n) { return "<tr><td>" + E(n.what) + '<span class="sub">' + day(n.date) + "</span></td><td>" + M(n.amount) + "</td></tr>"; }).join("") + "</table>" : '<p class="n-quiet">None.</p>');
+        soon.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); soon = collapse(soon);
+        html += '<h2 class="n-h">Bills in the next two weeks</h2>' + A.card(soon.length ? '<table class="n-ledger">' + soon.map(function (n) { return "<tr><td>" + E(n.what) + '<span class="sub">' + (n.many ? "Every day to " + day(n.until) : day(n.date)) + "</span></td><td>" + M(n.amount) + "</td></tr>"; }).join("") + "</table>" : '<p class="n-quiet">None.</p>');
         html += '<div class="two fit" style="margin:16px 0">' + btn("The year ahead", "go", "ahead", "ghost") + btn("Bills calendar", "go", "bills", "ghost") + "</div>";
         return html;
       };
