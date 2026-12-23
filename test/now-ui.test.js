@@ -7,7 +7,7 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
 const text = (p) => p.evaluate(() => document.querySelector("#main").innerText);
 // every visible button's text fits on its line, and nothing sticks out of the screen
 const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button, #nav button, #sheets button")].filter(b => b.offsetParent && b.innerText.trim()).map(b => {
-  const r = b.getBoundingClientRect(); return {t: b.innerText.trim(), over: b.scrollWidth > b.clientWidth + 1, off: r.right > innerWidth + 1 && !b.closest(".n-shelf")};
+  const r = b.getBoundingClientRect(); return {t: b.innerText.trim(), over: b.scrollWidth > b.clientWidth + 1, off: r.right > innerWidth + 1};
 }).filter(x => x.over || x.off));
 
 (async () => {
@@ -23,7 +23,8 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": the tabs are Home, Pots, the partner, Plan and More", JSON.stringify(nav) === JSON.stringify(["Home", "Pots", "Sophie", "Plan", "More"]), nav);
       const home = await text(p);
       ok(width + ": Home opens with where you stand", await p.locator(".n-status h2").count() === 1 && /moves? to make|All set|short before payday|Waiting for your pay/.test(home), home.slice(0, 200));
-      ok(width + ": every pot is on the shelf", await p.locator(".n-jar").count() >= 3);
+      ok(width + ": every pot is listed with what it has and needs", await p.locator(".n-row").count() >= 3 && /Needs £/.test(home), home.slice(0, 400));
+      ok(width + ": the next seven days are on Home", /The next seven days/.test(home), home);
       ok(width + ": left to spend, can I afford it, and you and your partner", /Left to spend/.test(home) && /Can I afford it\?/.test(home) && /You and Sophie/.test(home), home);
       ok(width + ": buttons fit on Home", (await fit(p)).length === 0, await fit(p));
       if (out && width === 384) await p.screenshot({path: path.join(out, "now-home.png"), fullPage: true});
@@ -37,10 +38,10 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": spare money shows how it's worked out", /spare is worked out/.test(await p.locator("#sheets").innerText()) && await p.locator("#sheets .n-ledger tr.tot").count() === 1);
       ok(width + ": buttons fit in the spare sheet", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
-      // a jar opens its pot on the Pots tab
-      await p.locator(".n-jar").nth(1).click(); await p.waitForTimeout(150);
+      // a pot opens on the Pots tab
+      await p.locator(".n-row").nth(1).click(); await p.waitForTimeout(150);
       const pots = await text(p);
-      ok(width + ": a jar opens Pots", /Day to day/.test(pots) && await p.locator(".n-pot").count() >= 3, pots.slice(0, 200));
+      ok(width + ": a pot opens Pots", /Day to day/.test(pots) && await p.locator(".n-pot").count() >= 3, pots.slice(0, 200));
       ok(width + ": buttons fit on Pots", (await fit(p)).length === 0, await fit(p));
       if (out && width === 384) await p.screenshot({path: path.join(out, "now-pots.png"), fullPage: true});
       // the moves: no bank reads this made-up household, so they're saved and the pots follow

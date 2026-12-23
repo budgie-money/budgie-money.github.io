@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.0.1";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.0.2";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -2389,6 +2389,6 @@
     sync(false);
   }
   if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, bankName: bankName, merchantKey: merchantKey, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
-  window.BudgieApp = {S: S, db: db, render: render, go: go, sync: sync, setDemo: setDemo};
+  window.BudgieApp = {S: S, db: db, render: render, go: go, sync: sync, setDemo: setDemo, put: put};   // (put: for checking and correcting data by hand, from the browser's console)
   start();
 })();

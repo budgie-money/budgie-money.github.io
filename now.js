@@ -57,20 +57,16 @@
       var css = document.createElement("style");
       css.textContent = [
         // the status line: one plain sentence that says where you stand
-        ".n-status{padding:22px 4px 6px}.n-status h2{font-family:var(--display);font-size:30px;line-height:1.08;letter-spacing:-.6px;font-weight:700;margin:0;max-width:16ch}",
+        ".n-status{padding:16px 4px 2px}.n-status h2{font-family:var(--display);font-size:26px;line-height:1.1;letter-spacing:-.4px;font-weight:700;margin:0}",
         ".n-status p{margin:10px 0 0;color:var(--muted);font-size:15px;line-height:1.45}.n-status .n-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}",
         ".n-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;background:var(--card)}",
         ".n-tag b{font-family:var(--display);font-weight:700}.n-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}",
         ".n-ok .n-dot{background:var(--good)}.n-act .n-dot{background:var(--accent)}.n-bad .n-dot{background:var(--bad)}",
-        // the shelf: every pot as a jar, filled to what's in it, with a line at what it needs
-        ".n-shelf{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scroll-padding-left:16px;scrollbar-width:none}.n-shelf::-webkit-scrollbar{display:none}",
-        ".n-jar{flex:none;min-width:76px;max-width:104px;border:0;background:none;padding:0;text-align:center;color:inherit;scroll-snap-align:start}",
-        ".n-glass{display:block;position:relative;height:112px;border-radius:14px 14px 18px 18px;border:2px solid var(--line);background:var(--card);overflow:hidden}",
-        ".n-fill{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--good);opacity:.9}.n-jar.short .n-fill{background:var(--bad)}.n-jar.extra .n-fill{background:var(--accent)}.n-jar.none .n-fill{background:var(--muted);opacity:.45}",
-        ".n-need{display:block;position:absolute;left:-2px;right:-2px;height:0;border-top:2px dashed var(--ink);opacity:.75}",
-        ".n-jar .nm{display:block;font-size:12.5px;font-weight:600;margin-top:7px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
-        ".n-jar .amt{display:block;font-family:var(--display);font-weight:700;font-size:14px;margin-top:2px;white-space:nowrap}",
-        ".n-key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 2px 0}.n-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}",
+        // the pots: what each has, from the bank, against what it needs
+        ".n-rows{margin-top:4px}.n-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:11px 0;text-align:left;color:inherit;font:inherit}",
+        ".n-row:first-child{border-top:0}.n-row .k{font-weight:700;font-size:15.5px}.n-row .v{font-family:var(--display);font-weight:700;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}",
+        ".n-row .s{font-size:13px;color:var(--muted)}.n-row .t{font-size:13px;font-weight:700;text-align:right}.n-row .t.ok{color:var(--good)}.n-row .t.short{color:var(--bad)}.n-row .t.extra{color:var(--accent)}",
+        ".n-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.n-head small{color:var(--muted);font-size:12.5px}",
         // moves: a real sequence, so they're numbered
         ".n-moves{list-style:none;margin:6px 0 0;padding:0;counter-reset:nm}.n-moves li{counter-increment:nm;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 8px;padding:12px 0;border-top:1px solid var(--line2)}",
         ".n-moves li:first-child{border-top:0}.n-moves li:before{content:counter(nm);font-family:var(--display);font-weight:700;font-size:18px;color:var(--accent);grid-row:span 2}",
@@ -126,25 +122,31 @@
       // a move counts as done for a while after "Done in my bank" (the bank shows it at its next read)
       function done(m) { var w = S.ui.nowDone || {}; return !!w[m.from + ">" + m.to + ">" + m.amount] && Date.now() - w.at < 20 * 60000; }
 
-      // ---------- the shelf ----------
-      function shelf(pc, d) {
-        // (a bills pot and the pot keeping its money are one jar: together they have to cover the bills)
-        var jars = [];
+      // ---------- the pots, in numbers ----------
+      function potsCard(pc, d) {
+        var rows = [];
         pc.accounts.forEach(function (r) {
-          if (!(r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer)) return;
-          if (r.holder) return;
-          if (r.holds) { var x = pc.accounts.filter(function (y) { return y.id === r.holds; })[0]; if (x) { jars.push({id: r.id, name: r.name, label: short(d, r.id) + " + " + short(d, x.id), has: B.round(r.has + x.has), need: B.round(r.need + x.need), status: r.status, role: "bills"}); return; } }
-          jars.push(Object.assign({label: short(d, r.id)}, r));
+          if (!(r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer) || r.holder) return;
+          var has = r.has, need = r.need, name = r.name, status = r.status;
+          if (r.holds) { var x = pc.accounts.filter(function (y) { return y.id === r.holds; })[0]; if (x) { has = B.round(r.has + x.has); need = B.round(r.need + x.need); name = short(d, r.id) + " and " + short(d, x.id); status = (r.group || 0) < -1 ? "short" : "ok"; } }
+          if (r.role === "main" && status === "ok" && has < need - 1) status = "after";
+          var diff = B.round(has - need), tag = status === "short" ? M(-diff) + " short" : status === "extra" ? M(diff) + " extra" : status === "after" ? "after the moves" : need > 0 ? "enough" : "";
+          rows.push('<button type="button" class="n-row" data-a="nPot" data-v="' + E(r.id) + '"><span class="k">' + E(name) + '</span><span class="v">' + M(has) + '</span><span class="s">' + (need > 0 ? "Needs " + M(need) + " until payday" : "Nothing to cover") + '</span><span class="t ' + (status === "after" ? "extra" : status) + '">' + E(tag) + "</span></button>");
         });
-        if (!jars.length) return "";
-        var html = jars.map(function (r) {
-          var top = Math.max(r.has, r.need, 1), fill = Math.max(0, Math.min(1, r.has / top)), line = r.need > 0 ? Math.min(1, r.need / top) : -1;
-          var cls = r.status === "short" ? "short" : r.status === "extra" ? "extra" : r.need > 0 || r.role === "main" ? "" : "none";
-          return '<button type="button" class="n-jar ' + cls + '" data-a="nPot" data-v="' + E(r.id) + '" aria-label="' + E(r.name + ": " + B.money(r.has) + (r.need ? ", needs " + B.money(r.need) : "")) + '">' +
-            '<span class="n-glass"><span class="n-fill" style="height:' + (fill * 100).toFixed(1) + '%"></span>' + (line >= 0 ? '<span class="n-need" style="bottom:' + (line * 100).toFixed(1) + '%"></span>' : "") + "</span>" +
-            '<span class="nm">' + E(r.label) + '</span><span class="amt">' + M(r.has) + "</span></button>";
-        }).join("");
-        return '<div class="n-shelf" role="list">' + html + '</div><div class="n-key"><span><i style="background:var(--good)"></i>Enough</span><span><i style="background:var(--bad)"></i>Short</span><span><i style="background:var(--accent)"></i>Extra</span><span><i style="border-top:2px dashed var(--ink);height:0;border-radius:0;width:14px"></i>Needs</span></div>';
+        var read = pc.accounts.filter(function (r) { return r.bank && r.read; }).map(function (r) { return r.read; }).sort().pop();
+        return A.card('<div class="n-head"><h2>' + E(potsWord()) + "</h2><small>" + (read ? "From your bank, " + (read === today() ? "today" : day(read)) : "") + '</small></div><div class="n-rows">' + rows.join("") + "</div>");
+      }
+      // ---------- the next seven days: what goes out and what comes in ----------
+      function weekCard(d, p) {
+        var end = B.addDays(today(), 8), lines = [];
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) lines.push({what: r.name, amount: +r.amount, date: r.date, kind: "out"}); });
+        d.income.forEach(function (i) { if (i.person !== p) return; B.occurrences(d, i, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: i.name, amount: -o.amount, date: o.date, kind: "in"}); }); });
+        d.transfers.forEach(function (t) { if (t.to !== p || t.from === p) return; B.occurrences(d, t, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: (A.person(t.from).name || "") + "'s " + String(t.name || "payment").toLowerCase(), amount: -o.amount, date: o.date, kind: "in"}); }); });
+        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) { (l.plan || []).forEach(function (r) { if (!r.paid && r.date >= today() && r.date < end) lines.push({what: (l.lender === p ? (A.person(l.borrower).name || "") + " pays you back (" + l.name + ")" : "You pay back " + l.name), amount: l.lender === p ? -(r.left || r.amount) : (r.left || r.amount), date: r.date, kind: l.lender === p ? "in" : "out"}); }); });
+        lines.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        lines = collapse(lines);
+        var rows = lines.map(function (n) { return "<tr><td>" + E(n.what) + '<span class="sub">' + (n.many ? "Every day" : day(n.date)) + "</span></td><td>" + (n.amount < 0 ? "+" + M(-n.amount) : "−" + M(n.amount)) + "</td></tr>"; }).join("");
+        return A.card('<div class="n-head"><h2>The next seven days</h2></div>' + (rows ? '<table class="n-ledger">' + rows + "</table>" : '<p class="n-quiet">Nothing going out or coming in.</p>'));
       }
 
       // ---------- the moves ----------
@@ -260,12 +262,14 @@
         try { pc = check(); } catch (e) { console.error(e); return oldToday(); }
         var parts = [status(pc, d, p)];
         try { if (window.BudgieHome && window.BudgieHome.earlyPayCard) parts.push(window.BudgieHome.earlyPayCard(d, p, today())); } catch (e) { console.error(e); }
-        if (!pc.waiting) parts.push(shelf(pc, d));
         parts.push(movesCard(pc, d));
         parts.push(needsYou(d, p));
+        if (!pc.waiting) parts.push(potsCard(pc, d));
         try { parts.push(spendCard(pc, d, p)); } catch (e) { console.error(e); }
-        try { parts.push(affordCard(pc, d, p)); } catch (e) { console.error(e); }
+        try { parts.push(weekCard(d, p)); } catch (e) { console.error(e); }
         try { parts.push(usLine(d, p)); } catch (e) { console.error(e); }
+        try { var rc = A.recentCard ? A.recentCard() : ""; if (rc && !/Nothing logged yet/.test(rc)) parts.push(rc); } catch (e) { console.error(e); }
+        try { parts.push(affordCard(pc, d, p)); } catch (e) { console.error(e); }
         parts.push(checkinCard());
         // an answer from Claude you haven't seen yet
         try { var ask = window.BudgieHome && window.BudgieHome.askCard ? window.BudgieHome.askCard() : ""; if (/hAskSeen/.test(ask)) parts.splice(1, 0, ask); } catch (e) { console.error(e); }
