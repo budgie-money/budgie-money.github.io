@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.0.4";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.1.0";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -1282,15 +1282,23 @@
     }).join("") + '<p class="tiny muted" style="text-align:center;margin:18px 0">Budgie ' + APP_VERSION + " · engine " + B.VERSION + " · Google Calendar coming soon</p>";
   };
   function challengeLabel() { var n = (db().challenges || []).filter(function (c) { return c.person === me() && c.status !== "done"; }).length; return n ? n + " waiting for a look" : "To do workings you’ve questioned"; }
-  function themeLabel() { var sp = Object.prototype.hasOwnProperty.call(TH.SPECIAL, S.prefs.special) ? TH.SPECIAL[S.prefs.special] : null; return sp ? sp.name : (S.prefs.mode === "dark" ? "Dark" : S.prefs.mode === "light" ? "Light" : "Matches your phone") + ", " + ((Object.prototype.hasOwnProperty.call(TH.COLOURS, S.prefs.colour) ? TH.COLOURS[S.prefs.colour] : {}).name || "standard colour"); }
+  function themeLabel() { var sp = Object.prototype.hasOwnProperty.call(TH.SPECIAL, S.prefs.special) ? TH.SPECIAL[S.prefs.special] : null; return sp ? sp.name : (S.prefs.mode === "dark" ? "Dark" : S.prefs.mode === "light" ? "Light" : "Matches your phone") + ", " + ((Object.prototype.hasOwnProperty.call(TH.COLOURS, S.prefs.colour) ? TH.COLOURS[S.prefs.colour] : {}).name || (/^#/.test(S.prefs.colour || "") ? "your own colour" : "standard colour")); }
   function syncLabel() { return S.lastError ? "Not synced: " + S.lastError : S.lastSync ? "Synced " + ago(S.lastSync) : "Connected"; }
   function ago(t) { var s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
 
   SCREENS.themes = function () {
-    var p = S.prefs, html = card('<h2>Light or dark</h2><div class="seg" style="margin-top:10px" role="group">' + [["light", "Light"], ["dark", "Dark"], ["system", "Auto", "Match your phone"]].map(function (m) { return '<button type="button" data-a="tmode" data-v="' + m[0] + '"' + (m[2] ? ' aria-label="' + m[2] + '"' : "") + ' aria-pressed="' + (p.mode === m[0] && !p.special) + '">' + m[1] + "</button>"; }).join("") + "</div>" +
-      '<h2 style="margin-top:16px">Colour</h2><div class="swatches">' + Object.keys(TH.COLOURS).map(function (k) { var c = TH.COLOURS[k]; return '<button type="button" data-a="tcolour" data-v="' + k + '" aria-label="' + c.name + '" aria-pressed="' + (p.colour === k && !p.special) + '" style="background:' + c.light + '"></button>'; }).join("") + "</div>");
-    html += '<h2 class="h2">Special themes</h2>' + Object.keys(TH.SPECIAL).map(function (k) { var t = TH.SPECIAL[k]; return '<button type="button" class="theme-card" data-a="tspecial" data-v="' + k + '" aria-pressed="' + (p.special === k) + '"><span class="sw" style="background:' + t.vars.hero + ";border:3px solid " + t.vars.accent + '"></span><span class="grow"><span class="what" style="font-family:' + t.vars.head + '">' + esc(t.name) + '</span><span class="why">' + esc(t.note) + "</span></span></button>"; }).join("") +
-      (p.special ? '<button type="button" class="btn ghost wide" style="margin-top:10px" data-a="tspecial" data-v="">Back to the standard look</button>' : "");
+    var p = S.prefs, cur = String(p.colour || (me() === "sophie" || me() === "sam" ? "green" : "blue")), own = Object.prototype.hasOwnProperty;
+    var keyOf = function (hex) { var k = Object.keys(TH.COLOURS).filter(function (n) { return TH.COLOURS[n].light.toUpperCase() === hex.toUpperCase(); })[0]; return k || hex.toUpperCase(); };
+    var curHex = own.call(TH.COLOURS, cur) ? TH.COLOURS[cur].light : /^#[0-9a-f]{6}$/i.test(cur) ? cur.toUpperCase() : TH.COLOURS.blue.light;
+    var onPalette = TH.PALETTE.some(function (h) { return h.toUpperCase() === curHex.toUpperCase(); });
+    var html = card('<h2>Light or dark</h2><div class="seg" style="margin-top:10px" role="group">' + [["light", "Light"], ["dark", "Dark"], ["system", "Auto", "Match your phone"]].map(function (m) { return '<button type="button" data-a="tmode" data-v="' + m[0] + '"' + (m[2] ? ' aria-label="' + m[2] + '"' : "") + ' aria-pressed="' + (p.mode === m[0] && !p.special) + '">' + m[1] + "</button>"; }).join("") + "</div>" +
+      '<h2 style="margin-top:20px">Colour</h2><div class="swatches">' + TH.PALETTE.map(function (h) { var k = keyOf(h), nm = own.call(TH.COLOURS, k) ? TH.COLOURS[k].name : "Colour " + h; return '<button type="button" data-a="tcolour" data-v="' + k + '" aria-label="' + esc(nm) + '" aria-pressed="' + (!p.special && h.toUpperCase() === curHex.toUpperCase()) + '" style="background:' + h + '"></button>'; }).join("") + "</div>" +
+      '<label class="pickcol' + (!p.special && !onPalette ? " on" : "") + '"><span class="dot"' + (!p.special && !onPalette ? ' style="background:' + curHex + '"' : "") + '></span><span class="grow"><span class="what">Pick any colour</span><span class="why">' + (!onPalette ? "Yours: " + curHex : "Everything takes a hint of it") + '</span></span><input type="color" data-c="tcustom" value="' + curHex.toLowerCase() + '" aria-label="Pick any colour"></label>');
+    html += '<h2 class="h2">Themes</h2><div class="tgrid">' + Object.keys(TH.SPECIAL).map(function (k) {
+      var t = TH.SPECIAL[k], v = t.vars;
+      return '<button type="button" class="tcard" data-a="tspecial" data-v="' + k + '" aria-pressed="' + (p.special === k) + '"><span class="tprev" style="background:' + v.bg + ";border-radius:" + v.radius + '"><span class="tbar" style="background:' + v.hero + ";color:" + v["hero-ink"] + ";font-family:" + v.head + '">£245</span><span class="tmini" style="background:' + v.card + ";color:" + v.ink + ";border:1px solid " + v.line + '"><i style="background:' + v.good + '"></i><i style="background:' + v.bad + '"></i><b style="background:' + v.accent + '"></b></span></span>' +
+        '<span class="what" style="font-family:' + v.head + '">' + esc(t.name) + '</span><span class="why">' + esc(t.note) + "</span></button>";
+    }).join("") + "</div>" + (p.special ? '<button type="button" class="btn ghost wide" style="margin-top:12px" data-a="tspecial" data-v="">Back to my colour</button>' : "");
     html += card('<h2>Text size</h2><div class="seg fit" style="margin-top:10px" role="group">' + [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]].map(function (s) { return '<button type="button" data-a="tsize" data-v="' + s[0] + '" aria-pressed="' + ((p.size || "normal") === s[0]) + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<label class="li check" style="margin-top:6px"><span class="grow"><span class="what">Easy read</span><span class="why">The Lexend font, simpler screens, fewer extra numbers</span></span><input type="checkbox" data-c="toggle" data-v="easy"' + (isEasy() ? " checked" : "") + "></label>");
     return html;
@@ -2191,6 +2199,7 @@
       if (v === "demo") { setDemo(el.checked); go("today"); }
       return;
     }
+    if (c === "tcustom") { if (/^#[0-9a-f]{6}$/i.test(el.value)) { S.prefs.colour = el.value.toUpperCase(); S.prefs.special = ""; themeSaved(); } return; }
     if (c === "share") { setting("share." + v, el.checked); render(); return; }
     if (c === "bankmap") { var val = el.value; bankCall("bank.map", {extId: v, account: val}).then(function () { toast("Saved"); return bankRefresh(); }, function (e) { toast(e.message); }); return; }
     if (c === "emailon") return;

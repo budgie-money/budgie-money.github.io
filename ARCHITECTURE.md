@@ -484,3 +484,16 @@ the balances and the bank stopped agreeing. Budgie 2 starts from the bank instea
   the phone); the UI suites written for it run against it (`test/classic.js`).
 - **Look**: night royal blue, lime for enough, magenta for short (the app icons' colours); Atkinson Hyperlegible Next for
   reading and Bricolage Grotesque for figures and headings; easy read keeps Lexend and full dates.
+
+## Budgie 2.1: a shorter Home, More in groups, any colour
+
+- Home answers three things and stops: where you stand (a tinted card, with payday and spare side by side), the moves,
+  what's left to spend (with "Can I afford something?" as a sheet) and the pots. The next two weeks moved to Plan
+  (money in and out, partner shares and repayments too); what's owed between you is on the partner tab.
+- More is five groups of plain rows (Day to day, Saving and goals, Before you buy, Check-ups, Budgie), each with a
+  coloured icon, plus the older screens. now.js builds it whole; nothing else appends to it.
+- Themes: 14 looks (8 new: Cherries, Arc reactor, Brick by brick, Night studio, Cherry blossom, Pine forest, Seaside,
+  Paper and ink). Colours: 16 ready-made plus any colour picked by hand, stored as #RRGGBB in theme.colour.
+  `fromColour` in themes.js builds the whole palette from one colour (backgrounds and lines take a hint of its hue),
+  nudges every text colour to 4.6:1, and swaps "short" or "enough" to a different hue when the theme colour is close.
+  test/polish.test.js checks contrast for every theme, every named colour and 92 picked colours, light and dark.

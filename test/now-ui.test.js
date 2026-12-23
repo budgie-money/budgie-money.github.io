@@ -24,17 +24,19 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const home = await text(p);
       ok(width + ": Home opens with where you stand", await p.locator(".n-status h2").count() === 1 && /moves? to make|All set|short before payday|Waiting for your pay/.test(home), home.slice(0, 200));
       ok(width + ": every pot is listed with what it has and needs", await p.locator(".n-row").count() >= 3 && /Needs £/.test(home), home.slice(0, 400));
-      ok(width + ": the next seven days are on Home", /The next seven days/.test(home), home);
-      ok(width + ": left to spend, can I afford it, and you and your partner", /Left to spend/.test(home) && /Can I afford it\?/.test(home) && /You and Sophie/.test(home), home);
+      ok(width + ": Home keeps to where you stand, the moves, what's left to spend and the pots", /Left to spend/.test(home) && /Can I afford something\?/.test(home) && !/The next seven days/.test(home) && !/Recent/.test(home), home);
+      ok(width + ": Home is short: no more than about three screens", await p.evaluate(() => document.querySelector("#main").scrollHeight) < 854 * 3.2, await p.evaluate(() => document.querySelector("#main").scrollHeight));
       ok(width + ": buttons fit on Home", (await fit(p)).length === 0, await fit(p));
       if (out && width === 384) await p.screenshot({path: path.join(out, "now-home.png"), fullPage: true});
-      // the payday and spare tags sit on one line
+      // payday and spare sit side by side
       const tags = await p.evaluate(() => [...document.querySelectorAll(".n-status .n-tags > *")].map(x => x.getBoundingClientRect().top));
-      ok(width + ": the payday and spare tags fit on one line", tags.length >= 1 && tags.every(t => Math.abs(t - tags[0]) < 2), tags);
+      ok(width + ": payday and spare sit side by side", tags.length >= 1 && tags.every(t => Math.abs(t - tags[0]) < 2), tags);
       // Main is judged on what it has once the moves are made
       const mainTag = await p.evaluate(() => { const r = [...document.querySelectorAll(".n-row")].filter(x => /Main/.test(x.querySelector(".k").innerText))[0]; return r ? r.querySelector(".t").innerText : null; });
       ok(width + ": Main's tag says enough, short or after the moves", mainTag !== null && /^(enough|enough after the moves|£[\d,.]+ short|)$/.test(mainTag), mainTag);
-      // can I afford it: which budget is a picker, not a wrapping row of buttons
+      // can I afford it: a sheet from Left to spend; which budget is a picker, not a wrapping row of buttons
+      await p.locator("[data-a=nAffordOpen]").click(); await p.waitForTimeout(100);
+      ok(width + ": buttons fit in the afford sheet", (await fit(p)).length === 0, await fit(p));
       ok(width + ": the budgets to check against are a picker", await p.locator("select#nAffordB").count() === 1 && await p.locator(".n-afford ~ .n-chips").count() === 0);
       const firstB = await p.evaluate(() => document.querySelector("#nAffordB").options[0].value);
       await p.selectOption("#nAffordB", firstB);
@@ -45,6 +47,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": £5 of fun is a yes", /^Yes/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "99999"); await tap(p, "nAfford");
       ok(width + ": £99,999 isn't", /savings/i.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
       // the spare money, worked out
       await p.locator("[data-a=nSpare]").click();
       ok(width + ": spare money shows how it's worked out", /spare is worked out/.test(await p.locator("#sheets").innerText()) && await p.locator("#sheets .n-ledger tr.tot").count() === 1);
@@ -66,7 +69,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       // plan
       await tap(p, "tab", "plan"); await p.waitForTimeout(100);
       const plan = await text(p);
-      ok(width + ": Plan shows the next payday, goals and bills coming", /Next payday/.test(plan) && /Goals/.test(plan) && /Bills in the next two weeks/.test(plan), plan.slice(0, 300));
+      ok(width + ": Plan shows the next payday, goals and bills coming", /Next payday/.test(plan) && /Goals/.test(plan) && /The next two weeks/.test(plan), plan.slice(0, 300));
       ok(width + ": buttons fit on Plan", (await fit(p)).length === 0, await fit(p));
       // the weekly check-in
       await tap(p, "go", "checkin"); await p.waitForTimeout(100);
@@ -80,6 +83,17 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const more = await text(p);
       ok(width + ": More has Money, Add a payment and the old layout", /Money/.test(more) && /Add a payment/.test(more) && /Use the old layout/.test(more), more.slice(0, 300));
       ok(width + ": buttons fit on More", (await fit(p)).length === 0, await fit(p));
+      ok(width + ": More is in groups, each a card with a gap above it", await p.evaluate(() => [...document.querySelectorAll(".n-group")].every(g => { const h = g.querySelector("h2").getBoundingClientRect(), c = g.querySelector(".card").getBoundingClientRect(); return c.top - h.bottom >= 4; }) && document.querySelectorAll(".n-group").length >= 5));
+      const gaps = await p.evaluate(() => { const cs = [...document.querySelectorAll("#main .card")]; return cs.slice(1).map((c, i) => c.getBoundingClientRect().top - cs[i].getBoundingClientRect().bottom); });
+      ok(width + ": no two blocks on More touch", gaps.every(g => g >= 8), gaps);
+      await tap(p, "go", "themes"); await p.waitForTimeout(100);
+      ok(width + ": Look and colours has 16 colours, any colour, and 14 themes", await p.locator(".swatches button").count() === 16 && await p.locator("input[type=color]").count() === 1 && await p.locator(".tcard").count() === 14);
+      ok(width + ": buttons fit on Look and colours", (await fit(p)).length === 0, await fit(p));
+      await p.evaluate(() => { const i = document.querySelector("input[type=color]"); i.value = "#d84315"; i.dispatchEvent(new Event("change", {bubbles: true})); }); await p.waitForTimeout(100);
+      ok(width + ": a colour picked by hand is kept and used", await p.evaluate(() => BudgieApp.S.prefs.colour) === "#D84315" && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()) !== "#2F4FD8");
+      await p.locator(".tcard[data-v=pine]").click(); await p.waitForTimeout(100);
+      ok(width + ": a theme can be picked", await p.evaluate(() => BudgieApp.S.prefs.special) === "pine" && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()) === "#0E1712");
+      await p.evaluate(() => { BudgieApp.S.prefs.special = ""; BudgieApp.S.prefs.colour = ""; BudgieThemes.apply({}); });
       ok(width + ": no errors", errors.length === 0, errors);
       await ctx.close();
     }
