@@ -178,7 +178,7 @@
       // ---------- can I afford it ----------
       function affordCard(pc, d, p) {
         var per = pc.period, st = B.budgetState(d, p, per), list = Object.keys(st).map(function (id) { return st[id].budget; }).filter(function (b) { return b && /^(daily|weekly|oneoff)$/.test(b.mode || "daily"); });
-        var f = S.ui.afford || {}; if (!f.budget && list.length) f.budget = (list.filter(function (b) { return /fun|spend/i.test(b.name); })[0] || list[0]).id;
+        var f = S.ui.afford = S.ui.afford || {}; if (!f.budget && list.length) f.budget = (list.filter(function (b) { return /fun|spend/i.test(b.name); })[0] || list[0]).id;
         var chips = list.map(function (b) { return '<button type="button" class="n-chip" data-a="nAffordB" data-v="' + E(b.id) + '" aria-pressed="' + (f.budget === b.id) + '">' + E(b.name.replace(/ and spending/, "").replace(/ \(what's left\)/, "")) + "</button>"; }).join("");
         return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div class="n-chips">' + chips + "</div>" + (f.answer ? f.answer : ""));
       }
