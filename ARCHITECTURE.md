@@ -445,3 +445,5 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - A refund matches a payment whose note starts with the refund's shop name ("LEGO (failed order)" is still LEGO).
 - The Food card says "Payday tomorrow" or "To last until …" with a week or less to go, shows an overspend as "over", and
   leaves out a partner's line once their pay month has ended (their summary is then from before their payday).
+- Home waits for the first sync after opening before offering "I've done these" (what's kept on the phone may be hours
+  old); once a sync has run, or failed, the moves show as usual.

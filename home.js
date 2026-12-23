@@ -61,6 +61,8 @@
           : waiting ? "Ready for when your pay arrives. Every pot settles with " + E(B.accName(d, main)) + " once, so this is as few moves as there can be."
           : "Top to bottom. Every pot settles with " + E(B.accName(d, main)) + " once, so this is as few moves as there can be. " + E(B.accName(d, main)) + " keeps " + M(after) + ".") + "</p>";
         if (after < -0.004 && !waiting) html += '<p class="h-note" style="color:var(--bad)">' + E(B.accName(d, main)) + " would be " + M(-after) + " short. Check Payday before moving anything.</p>";
+        // (opened after a while: what's kept on the phone may be out of date, so the moves wait for the first sync)
+        if (!S.prefs.demo && S.cfg && !S.lastSync && !S.lastError) return '<section id="h-moves">' + card(html.replace(/<p class="h-note"[\s\S]*$/, "") + '<p class="h-note">Checking for new payments first…</p>') + "</section>";
         html += '<div class="two fit" style="margin-top:12px">' + (waiting ? btn("See Payday", "go", "payday", "ghost") : btn("I've done these", "hMovesDone", undefined, "") + btn(S.ui.hEach ? "Hide each item" : "Each item", "hShowEach", undefined, "ghost")) + "</div>";
         return '<section id="h-moves">' + card(html) + "</section>";
       }
@@ -159,8 +161,8 @@
         var t = B.today(d, p, date), mine = (t.tiles || []).filter(function (x) { return /food|grocer/i.test(x.name); });
         if (!mine.length) return "";
         // (with less than a week to go, a week's worth is all of it)
-        var perWeek = function (left, next) { var days = Math.max(1, B.diff(date, next)), l = Math.max(0, left); return Math.min(l, l / days * 7); };
-        var rows = "", week = 0, both = false;
+        var perWeek = function (left, next) { var days = Math.max(1, B.diff(date, next)), l = Math.max(0, left); total += l; if (days > 7) soon = false; return Math.min(l, l / days * 7); };
+        var rows = "", week = 0, total = 0, both = false, soon = true;
         var weekLine = function (w, next, left) {
           var days = B.diff(date, next), to = E(fmtDate(B.addDays(next, -1)));
           if (days <= 0) return "Payday today"; if (days === 1) return "Payday tomorrow"; if (left < 0) return "Until " + to;
@@ -171,7 +173,7 @@
         // (Show and tell has the whole made-up household, so the partner's food is worked out the same way)
         var q = A.partner(), sm = S.prefs.demo && q ? B.today(d, q, date) : S.data && S.data.summary, theirs = sm && sm.tiles ? sm.tiles.filter(function (x) { return /food|grocer/i.test(x.name); }) : [];
         if (q && theirs.length && sm.nextPay && sm.nextPay > date) theirs.forEach(function (x) { both = true; var w = perWeek(x.left, sm.nextPay); week += w; rows += row(leftLabel(E(partnerName(q)), x.left), weekLine(w, sm.nextPay, x.left), ""); });
-        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (both ? '<span class="tiny muted">' + M(week) + " this week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
+        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (both ? '<span class="tiny muted">' + (soon ? M(total) + " left together" : M(week) + " this week together") + "</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
       }
 
       // ---------- savings and the year ahead ----------
