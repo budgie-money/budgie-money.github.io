@@ -112,7 +112,7 @@
         });
         html += '<div class="list">' + rows + "</div>";
         var recent = (d.settlements || []).filter(function (s) { return !s.deleted && ((s.from === p && s.to === q) || (s.from === q && s.to === p)) && s.date >= B.addDays(date, -75); });
-        html += '<div class="two fit" style="margin-top:10px">' + btn("See everything", "tab", "partner", "ghost") + (recent.length ? btn("Fix a payment", "hFix", undefined, "ghost") : "") + "</div>";
+        html += '<div class="two fit" style="margin-top:10px">' + btn("See everything", "tab", "partner", "ghost") + (recent.length && !S.prefs.demo ? btn("Fix a payment", "hFix", undefined, "ghost") : "") + "</div>";
         return '<section id="h-between">' + card(html) + "</section>";
       }
       function forLabel(d, s) {
@@ -161,10 +161,12 @@
         // (with less than a week to go, a week's worth is all of it)
         var perWeek = function (left, next) { var days = Math.max(1, B.diff(date, next)), l = Math.max(0, left); return Math.min(l, l / days * 7); };
         var rows = "", week = 0;
-        mine.forEach(function (x) { var w = perWeek(x.left, t.nextPay); week += w; rows += row("You: " + M(x.left) + " left", "About " + M(w) + " a week until " + E(fmtDate(B.addDays(t.nextPay, -1))), ""); });
-        var q = A.partner(), sm = S.data && S.data.summary, theirs = sm && sm.tiles ? sm.tiles.filter(function (x) { return /food|grocer/i.test(x.name); }) : [];
-        if (q && theirs.length && sm.nextPay) theirs.forEach(function (x) { var w = perWeek(x.left, sm.nextPay); week += w; rows += row(E(partnerName(q)) + ": " + M(x.left) + " left", "About " + M(w) + " a week until " + E(fmtDate(B.addDays(sm.nextPay, -1))), ""); });
-        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (theirs.length ? '<span class="tiny muted">' + M(week) + " a week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
+        var weekLine = function (w, next) { var to = E(fmtDate(B.addDays(next, -1))); return B.diff(date, next) <= 7 ? "To last until " + to : "About " + M(w) + " a week until " + to; };
+        mine.forEach(function (x) { var w = perWeek(x.left, t.nextPay); week += w; rows += row("You: " + M(x.left) + " left", weekLine(w, t.nextPay), ""); });
+        // (Show and tell has the whole made-up household, so the partner's food is worked out the same way)
+        var q = A.partner(), sm = S.prefs.demo && q ? B.today(d, q, date) : S.data && S.data.summary, theirs = sm && sm.tiles ? sm.tiles.filter(function (x) { return /food|grocer/i.test(x.name); }) : [];
+        if (q && theirs.length && sm.nextPay) theirs.forEach(function (x) { var w = perWeek(x.left, sm.nextPay); week += w; rows += row(E(partnerName(q)) + ": " + M(x.left) + " left", weekLine(w, sm.nextPay), ""); });
+        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (theirs.length ? '<span class="tiny muted">' + M(week) + " this week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
       }
 
       // ---------- savings and the year ahead ----------
@@ -341,7 +343,7 @@
         try { extra += foodCard(d, p, date); } catch (e) { console.error(e); }
         try { extra += betweenCard(d, p, date); } catch (e) { console.error(e); }
         try { extra += savingsCard(d, p, date); } catch (e) { console.error(e); }
-        extra += askCard();
+        try { extra += askCard(); } catch (e) { console.error(e); }
         // moves first when there are any to make, then how much you can spend, then the rest
         var top = "";
         try { top += earlyPayCard(d, p, date); } catch (e) { console.error(e); }
