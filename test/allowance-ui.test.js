@@ -1,3 +1,4 @@
+require("./classic.js");
 // User's example, exercised through the actual UI with invented accounts only.
 const {chromium}=require('playwright'),assert=require('assert'),links=require('./.links.json');let n=0;const ok=(v,s)=>{assert(v,s);n++;};
 (async()=>{const browser=await chromium.launch();try{const ctx=await browser.newContext({viewport:{width:384,height:854},serviceWorkers:'block'}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.setFixedTime(new Date('2026-11-07T12:00:00Z'));await ctx.addInitScript(()=>{localStorage.setItem('budgie.tour.ethan','true');localStorage.setItem('budgie.checkSeen',JSON.stringify('2026-11-07'));});await p.goto(links.ethan);await p.waitForFunction(()=>window.BudgieApp&&BudgieApp.S.data.me&&!BudgieApp.S.syncing);

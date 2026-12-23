@@ -1,3 +1,4 @@
+require("./classic.js");
 // Cooldown in a real browser against the fake backend. Every name and amount is invented.
 // Run on a fresh fake server: node test/server.js, then node test/cooldown-ui.test.js
 const {chromium}=require('playwright'),assert=require('assert');

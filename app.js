@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "1.8.5";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.0.0";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -186,7 +186,9 @@
   // ---------- navigation ----------
   // History: the phone's Back button walks back through screens and sheets. `depth` counts the history
   // entries Budgie has added above the first one, so Back never needs more presses than there are steps.
-  var TABS = ["today", "money", "add", "partner", "more"];
+  // Budgie 2's tabs; the old layout (Today, Money, Add, partner, More) stays one switch away in More
+  var CLASSIC = LS.get("budgie.classic", false) === true;
+  var TABS = CLASSIC ? ["today", "money", "add", "partner", "more"] : ["today", "pots", "partner", "plan", "more"];
   var NAV = {depth: 0, sheet: false, ignore: 0};
   function histPush() { try { history.pushState({b: 1}, ""); NAV.depth++; } catch (e) {} }
   function histBack(n) { n = Math.min(n, NAV.depth); if (n <= 0) return; NAV.ignore++; NAV.depth -= n; try { history.go(-n); } catch (e) { NAV.ignore--; } }
@@ -351,9 +353,11 @@
     if (!me()) { $("#nav").innerHTML = ""; return; }
     var cur = S.view.s, inMore = TABS.indexOf(cur) < 0 || cur === "more";
     var b = function (s, label, ic, on) { return '<button type="button" data-a="tab" data-v="' + s + '"' + (on ? ' aria-current="page"' : "") + ">" + icon(ic, 24) + esc(label) + "</button>"; };
-    $("#nav").innerHTML = '<div class="in">' + b("today", "Today", "home", cur === "today") + b("money", "Money", "chart", cur === "money") +
+    if (CLASSIC) { $("#nav").innerHTML = '<div class="in">' + b("today", "Today", "home", cur === "today") + b("money", "Money", "chart", cur === "money") +
       '<button type="button" data-a="tab" data-v="add" aria-label="Add a payment"' + (cur === "add" ? ' aria-current="page"' : "") + '><span class="plus">' + icon("plus", 26) + "</span></button>" +
-      b("partner", shortName(person(partner()).name) || "Partner", "people", cur === "partner") + b("more", "More", "grid", inMore && cur !== "today" && cur !== "money" && cur !== "add" && cur !== "partner") + "</div>";
+      b("partner", shortName(person(partner()).name) || "Partner", "people", cur === "partner") + b("more", "More", "grid", inMore && cur !== "today" && cur !== "money" && cur !== "add" && cur !== "partner") + "</div>"; return; }
+    $("#nav").innerHTML = '<div class="in">' + b("today", "Home", "home", cur === "today") + b("pots", cap(potWord(true)), "basket", cur === "pots") +
+      b("partner", shortName(person(partner()).name) || "Partner", "people", cur === "partner") + b("plan", "Plan", "cal", cur === "plan") + b("more", "More", "grid", inMore && TABS.indexOf(cur) < 0 || cur === "more") + "</div>";
   }
   // a background refresh (sync, coming back to the app) mustn't wipe a half-filled form or close the keyboard
   function formBusy() {
@@ -2384,7 +2388,7 @@
     if (jump && me() && (jump === "add" || jump === "payday" || TABS.indexOf(jump) >= 0) && jump !== "today") go(jump);
     sync(false);
   }
-  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, bankName: bankName, merchantKey: merchantKey, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
+  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, bankName: bankName, merchantKey: merchantKey, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
   window.BudgieApp = {S: S, db: db, render: render, go: go, sync: sync, setDemo: setDemo};
   start();
 })();

@@ -449,3 +449,38 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   old); once a sync has run, or failed, the moves show as usual.
 - Fix a payment lists only IOUs with something left (or the one the payment is already on) and only payments that
   were spending or a bill, not money moves like paying a card off.
+
+## Budgie 2 (2.0.0): balance first
+Why: To do worked out moves as items, each ticked off by a key. Moves made a different way in the bank (combined through
+the main account, in parts) didn't match the keys, so a tick and the bank's own move could both be counted, and To do,
+the balances and the bank stopped agreeing. Budgie 2 starts from the bank instead.
+
+- **The pot check** (`Budgie.potCheck(db, person, date)`, engine): for each account, what it has (the bank's latest read,
+  plus anything since) against what it needs to hold until payday:
+  - budgets: what's left to spend, in the pot they spend from;
+  - bills, regular payments and repayments still to go before payday. One due by today is already in the balance (the
+    bank shows it, or the plan counts it), unless the bank read the account since and didn't see it go: then it's still
+    to pay and said to be late;
+  - yearly costs being saved up for (the plan's set-asides);
+  - a credit card: what's owed waits in the pot that pays it off (the Flex pot always matches the Flex balance);
+  - saving this pay period that hasn't gone yet waits in the main account; the buffer and anything owed to your partner too;
+  - pay-sized money in, days before payday, that hasn't been said to be the pay (Home asks): next month's, not spare.
+  Money due in before payday that isn't pay (a partner's share, regular money from family) covers what goes out after it
+  lands, never before: an account needs the most it has to have paid out by any one day, less what's come in by then.
+  A pot whose money is kept in another until a few days before each bill (`hold.<pot>`) needs that few days' bills; the
+  pot keeping the money needs the rest, and the two are judged together.
+- **The moves**: one per account, through the main account (pots can't pay each other), money into it first. A spending
+  pot (or a card's pot) holding more than it needs gives the rest back; a short one is filled; if the main account can't
+  cover everything, the fallback pot does (from £5 short), and anything still missing is said (`short`). Whatever the
+  main account has after all that is `spare`; with spare-money rules set to "as soon as it's spare", it's moved to
+  savings (from £5). Differences under £1 aren't moves.
+- Nothing is ticked. With a bank feed, "Done in my bank" asks the bank for a read and the moves go when it shows them;
+  without one, the moves are saved as moves (key `check:<date>:<from>:<to>`), so the balances follow.
+- The To do email lists the pot check's moves (and money to pay back or settle up), so the email and Home agree.
+- **Screens** (`now.js`): Home (where you stand, the pots as a shelf of jars filled to what's in them with a line at what
+  they need, the moves, what needs you, left to spend, can I afford it, you and your partner, the weekly check-in), Pots
+  (each pot against what it needs, with the reasons), Plan (next payday, goals, bills in the next two weeks, the year
+  ahead), Shops (which budget each shop's payments go to). The old layout is one switch away in More (`budgie.classic` on
+  the phone); the UI suites written for it run against it (`test/classic.js`).
+- **Look**: night royal blue, lime for enough, magenta for short (the app icons' colours); Atkinson Hyperlegible Next for
+  reading and Bricolage Grotesque for figures and headings; easy read keeps Lexend and full dates.

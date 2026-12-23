@@ -266,17 +266,29 @@ function exPotRecipients_() {
 // what in To do is something for this person to do (a move waiting for the pay to land isn't yet, and money your
 // partner owes you is theirs to do), each with a key that stays the same from day to day
 function exTodoItems_(db, p, today) {
-  return Budgie.todo(db, p, today).filter(function (x) {
+  // money to pay back or settle up still comes from To do; the moves come from the pot check (what each pot has against
+  // what it needs), the same as the app's Home, so the email and the app never disagree
+  var items = Budgie.todo(db, p, today).filter(function (x) {
     if (!(x.amount > 0.004)) return false;
-    if (x.type === "move") return !x.waiting;
     if (x.type === "loan") return x.borrower === p;
     if (x.type === "settle") return x.from === p;
-    return x.type === "warn";
-  }).map(function (x) {
-    // (a pot to fill or a shortfall is the same thing to do while its amount stays the same, even as the day it's for moves on)
-    var k = x.type === "settle" ? "split" : /^(fill|short):/.test(String(x.key)) ? String(x.key).replace(/:\d{4}-\d{2}-\d{2}/, "") : String(x.key);
-    return Object.assign({}, x, {sendKey: k});
-  });
+    return false;
+  }).map(function (x) { return Object.assign({}, x, {sendKey: x.type === "settle" ? "split" : String(x.key)}); });
+  if (Budgie.potCheck) {
+    var pc = Budgie.potCheck(db, p, today);
+    if (!pc.waiting) {
+      pc.moves.forEach(function (m) {
+        var k = "pc:" + m.from + ":" + m.to, to = pc.accounts.filter(function (r) { return r.id === m.to; })[0];
+        // (money for bills due in the next few days: by the first of them)
+        var due = to && to.holder ? to.needs.filter(function (n) { return n.kind === "bill" && n.date; }).map(function (n) { return n.date; }).sort()[0] || "" : "";
+        items.push({type: "move", key: k, sendKey: k, amount: m.amount, from: m.from, to: m.to, hold: !!due, due: due, toName: due ? Budgie.accName(db, m.to) : "",
+          what: "Move " + Budgie.money(m.amount) + " from " + Budgie.accName(db, m.from) + " to " + Budgie.accName(db, m.to),
+          why: (m.why || []).map(function (w) { return w.what; }).filter(function (w, i, a) { return a.indexOf(w) === i; }).join(". ")});
+      });
+      if (pc.short) items.push({type: "warn", key: "pc:short", sendKey: "pc:short", amount: pc.short, what: "You're " + Budgie.money(pc.short) + " short before payday", why: "Even after the moves there isn't enough to cover everything. Open Budgie's Pots to see where."});
+    }
+  }
+  return items;
 }
 // (a short, steady name for a key in Script Properties: some keys are long)
 function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
@@ -290,7 +302,7 @@ function exTodoModel_(r, items) {
     hello: "Hi " + r.name + ",",
     intro: items.length === 1 ? "There's something new in To do." : "There are " + items.length + " new things in To do.",
     sections: [{title: "To do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + Budgie.nice(x.due) : "", sub: x.why || "", bad: x.type === "warn"}; }),
-      note: "Tick each one off in To do once it's done, or let the bank check see it."}],
+      note: "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
     why: "You get this when something new is in To do in Budgie. Turn these off in Budgie's settings, under Emails."
   };
 }
