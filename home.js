@@ -70,7 +70,7 @@
       ACT.hMovesDone = function () {
         var m = S.ui.hMoves; if (!m || !m.items.length) return;
         var d = db();
-        A.openSheet("<h2>Done all " + m.list.length + (m.list.length === 1 ? " move?" : " moves?") + '</h2><p class="small muted">Budgie ticks off everything in To do these moves cover, so its lists match what you did. Your bank shows the moves at its next read.</p><ol class="h-moves">' +
+        A.openSheet("<h2>" + (m.list.length === 1 ? "Done this move?" : "Done all " + m.list.length + " moves?") + '</h2><p class="small muted">Budgie ticks off everything in To do these moves cover, so its lists match what you did. Your bank shows the moves at its next read.</p><ol class="h-moves">' +
           m.list.map(function (x) { return "<li><span>" + E(B.accName(d, x.from)) + " → " + E(B.accName(d, x.to)) + '</span><span class="num">' + M(x.amount) + "</span></li>"; }).join("") +
           '</ol><div class="two fit" style="margin-top:12px">' + btn("Not yet", "sheetclose", undefined, "ghost") + btn("Yes, all done", "hMovesYes", undefined, "") + "</div>");
       };
@@ -137,8 +137,8 @@
         var payer = s.from, payee = s.to, payerName = payer === p ? "you" : partnerName(payer), payeeName = payee === p ? "you" : partnerName(payee);
         var opts = [];
         if (d.transfers.some(function (t) { return t.from === payer && t.to === payee; })) opts.push(["shares", "", "Regular payments", "Like the rent and bills shares (one, or two together)"]);
-        (B.loans ? B.loans(d, p, now()) : []).filter(function (l) { return l.lender === payee && l.borrower === payer; }).forEach(function (l) { opts.push(["loan", l.id, "Paying back " + (l.name || "an IOU"), M(B.round(l.left + (s.loan === l.id ? +s.amount : 0))) + " left on it, without this payment"]); });
-        var shops = d.transactions.filter(function (x) { return !x.deleted && x.person === payee && +x.amount > +s.amount + 0.004 && Math.abs(B.diff(x.date, s.date)) <= 10; })
+        (B.loans ? B.loans(d, p, now()) : []).filter(function (l) { return l.lender === payee && l.borrower === payer && (l.left > 0.004 || s.loan === l.id); }).forEach(function (l) { opts.push(["loan", l.id, "Paying back " + (l.name || "an IOU"), M(B.round(l.left + (s.loan === l.id ? +s.amount : 0))) + " left on it, without this payment"]); });
+        var shops = d.transactions.filter(function (x) { return !x.deleted && x.person === payee && (x.budget || x.bill) && +x.amount > +s.amount + 0.004 && Math.abs(B.diff(x.date, s.date)) <= 10; })
           .sort(function (a, b) { return Math.abs(B.diff(a.date, s.date)) - Math.abs(B.diff(b.date, s.date)); }).slice(0, 6);
         shops.forEach(function (x) { opts.push(["shop", x.id, "Their part of " + (x.note || "a payment") + " (" + M(x.amount) + ")", "Paid by " + payeeName + " on " + fmtDate(x.date)]); });
         opts.push(["other", "", "Just settling up", "Not for anything in Budgie"]);

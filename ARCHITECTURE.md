@@ -447,3 +447,5 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   leaves out a partner's line once their pay month has ended (their summary is then from before their payday).
 - Home waits for the first sync after opening before offering "I've done these" (what's kept on the phone may be hours
   old); once a sync has run, or failed, the moves show as usual.
+- Fix a payment lists only IOUs with something left (or the one the payment is already on) and only payments that
+  were spending or a bill, not money moves like paying a card off.
