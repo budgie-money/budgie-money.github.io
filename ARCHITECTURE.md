@@ -442,3 +442,6 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - Home works out the year ahead just after it first draws, then draws again, so it never waits for 13 pay months.
 - **Bank feed**: a card refund of the whole of a payment at the same shop in the last 60 days (an order that failed) is
   that payment's refund (`refundOf`), with its budget and split, and needs no check.
+- A refund matches a payment whose note starts with the refund's shop name ("LEGO (failed order)" is still LEGO).
+- The Food card says "Payday tomorrow" or "To last until …" with a week or less to go, shows an overspend as "over", and
+  leaves out a partner's line once their pay month has ended (their summary is then from before their payday).

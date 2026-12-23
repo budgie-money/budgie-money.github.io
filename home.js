@@ -160,13 +160,18 @@
         if (!mine.length) return "";
         // (with less than a week to go, a week's worth is all of it)
         var perWeek = function (left, next) { var days = Math.max(1, B.diff(date, next)), l = Math.max(0, left); return Math.min(l, l / days * 7); };
-        var rows = "", week = 0;
-        var weekLine = function (w, next) { var to = E(fmtDate(B.addDays(next, -1))); return B.diff(date, next) <= 7 ? "To last until " + to : "About " + M(w) + " a week until " + to; };
-        mine.forEach(function (x) { var w = perWeek(x.left, t.nextPay); week += w; rows += row("You: " + M(x.left) + " left", weekLine(w, t.nextPay), ""); });
+        var rows = "", week = 0, both = false;
+        var weekLine = function (w, next, left) {
+          var days = B.diff(date, next), to = E(fmtDate(B.addDays(next, -1)));
+          if (days <= 0) return "Payday today"; if (days === 1) return "Payday tomorrow"; if (left < 0) return "Until " + to;
+          return days <= 7 ? "To last until " + to : "About " + M(w) + " a week until " + to;
+        };
+        var leftLabel = function (who, left) { return who + ": " + (left < 0 ? M(-left) + " over" : M(left) + " left"); };
+        mine.forEach(function (x) { var w = perWeek(x.left, t.nextPay); week += w; rows += row(leftLabel("You", x.left), weekLine(w, t.nextPay, x.left), ""); });
         // (Show and tell has the whole made-up household, so the partner's food is worked out the same way)
         var q = A.partner(), sm = S.prefs.demo && q ? B.today(d, q, date) : S.data && S.data.summary, theirs = sm && sm.tiles ? sm.tiles.filter(function (x) { return /food|grocer/i.test(x.name); }) : [];
-        if (q && theirs.length && sm.nextPay) theirs.forEach(function (x) { var w = perWeek(x.left, sm.nextPay); week += w; rows += row(E(partnerName(q)) + ": " + M(x.left) + " left", weekLine(w, sm.nextPay), ""); });
-        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (theirs.length ? '<span class="tiny muted">' + M(week) + " this week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
+        if (q && theirs.length && sm.nextPay && sm.nextPay > date) theirs.forEach(function (x) { both = true; var w = perWeek(x.left, sm.nextPay); week += w; rows += row(leftLabel(E(partnerName(q)), x.left), weekLine(w, sm.nextPay, x.left), ""); });
+        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (both ? '<span class="tiny muted">' + M(week) + " this week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
       }
 
       // ---------- savings and the year ahead ----------

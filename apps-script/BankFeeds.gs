@@ -1057,10 +1057,12 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // the payment a card refund gives back in full: the same shop, the same amount, up to 60 days before, not refunded yet
     var refunded = {};
     (db.transactions || []).forEach(function (x) { if (x.refundOf && !bankTrue_(x.deleted)) refunded[x.refundOf] = true; });
+    // (the payment's note may have been added to since: "LEGO (failed order)" is still LEGO)
+    var sameShop = function (a, b) { return a === b || a.indexOf(b + " ") === 0 || b.indexOf(a + " ") === 0; };
     var refundFor = function (t) {
       var key = bankMerchantKey_(t.name), amt = -t.amount, best = null; if (!key) return null;
       (db.transactions || []).concat(newRows.transactions).forEach(function (x) {
-        if (x.person !== p || bankTrue_(x.deleted) || refunded[x.id] || x.refundOf || !same(+x.amount, amt) || bankMerchantKey_(x.note) !== key) return;
+        if (x.person !== p || bankTrue_(x.deleted) || refunded[x.id] || x.refundOf || !same(+x.amount, amt) || !sameShop(bankMerchantKey_(x.note), key)) return;
         var dd = D.parseDate(x.date); if (!dd || dd > t.date || dd < D.addDays(t.date, -60)) return;
         if (!best || dd > D.parseDate(best.date)) best = x;
       });
