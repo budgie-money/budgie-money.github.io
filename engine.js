@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "1.8.3";
+  var VERSION = "2.0.0";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -2492,6 +2492,21 @@
     // the main account: owed to your partner, and the buffer you keep
     if (partnerOf(db, p)) { var bt = between(db, p, date); if (bt.iOwe > 0.004) add(main, "What you owe " + (person(db, partnerOf(db, p)).name || "your partner"), bt.iOwe, {kind: "owe"}); }
     if (cfg && +cfg.buffer > 0) add(main, "Kept in the main account as a buffer", +cfg.buffer, {kind: "buffer"});
+    // pay-sized money in, days before payday, that hasn't been said to be the pay or not: it's next pay month's, so it
+    // isn't spare (Home asks whether the pay came early)
+    db.income.forEach(function (i) {
+      if (i.person !== p || !toBool(i.isPay)) return;
+      occurrences(db, i, addDays(date, -12), addDays(date, 13)).forEach(function (o) {
+        if (o.paid || o.date <= date) return;
+        if ((db.byItem.exceptions[i.id] || []).some(function (x) { return x.date === o.orig && (/paid/i.test(String(x.action || "")) || /-early-/.test(String(x.id))); })) return;
+        var acc = i.account || main;
+        db.transactions.forEach(function (x) {
+          if (x.person !== p || !(+x.amount < 0) || x.budget || (x.account || main) !== acc || x.date > date || x.date < addDays(o.date, -12)) return;
+          if (Math.abs(-x.amount - o.amount) > o.amount * 0.15 || setting(db, p, "earlypay.no." + x.id, "")) return;
+          add(acc, "Looks like next month's pay, in early on " + nice(x.date), -x.amount, {kind: "early", item: x.id});
+        });
+      });
+    });
     // each account's need against what it has (a pot and the pot keeping its money are one pot of money)
     // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
     // (so money due in before a bill covers it, but not one due before it)

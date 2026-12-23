@@ -2,7 +2,7 @@
 
 One money app for two people, backed by your own Google Sheet. Lives at **https://budgie-money.github.io/**.
 
-- **App**: `index.html`, `app.js`, `experience.js`, `clarity.js`, `cooldown.js`, `home.js` (Home: moves to make, you two, savings, year ahead, Ask Claude), `themes.js`, `demo.js` (Show and tell), `sw.js` (offline). Installs from Chrome. Today shows category balances and feasible pot actions. Money separates Budget, Activity (newest first) and Pots. More keeps the icon tiles for supporting tools.
+- **App**: `index.html`, `app.js`, `experience.js`, `clarity.js`, `cooldown.js`, `home.js` (year ahead, Ask Claude, fix a payment), `now.js` (Budgie 2: Home, Pots, Plan, the weekly check-in, Shops; see ARCHITECTURE "Budgie 2"), `themes.js`, `demo.js` (Show and tell), `sw.js` (offline). Installs from Chrome. Today shows category balances and feasible pot actions. Money separates Budget, Activity (newest first) and Pots. More keeps the icon tiles for supporting tools.
 - **Engine**: `engine.js` works everything out from rules (pay, bills, budgets, splits). The same file runs in Apps Script.
 - **Backend** (Apps Script in the "Budgie data" Google Sheet), built into one file by `node scripts/build-backend.js`:
   - `apps-script/Code.gs`: sync, privacy between partners, linked-app keys, budget tabs.

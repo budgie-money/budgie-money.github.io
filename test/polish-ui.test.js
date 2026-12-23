@@ -1,3 +1,4 @@
+require("./classic.js");
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs');const links=require('./.links.json'),release=process.env.RELEASE||'1.5.4';let n=0;const ok=(v,s)=>{assert(v,s);n++;};
 (async()=>{const b=await chromium.launch();try{
 const c=await b.newContext({viewport:{width:384,height:854},serviceWorkers:'block'});const p=await c.newPage();await c.addInitScript(()=>{localStorage.setItem('budgie.tour.ethan','true');localStorage.setItem('budgie.checkSeen',JSON.stringify('2026-11-02'));});await p.clock.setFixedTime(new Date('2026-11-02T12:00:00Z'));await p.goto(links.ethan);await p.waitForFunction(()=>window.BudgieApp&&window.BudgieApp.S.data.me&&!window.BudgieApp.S.syncing);

@@ -1,3 +1,4 @@
+require("./classic.js");
 // Current experience, real browser + fake backend. All new examples are invented.
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert');
 const links=require('./.links.json'),out=process.env.SHOTS||path.join(__dirname,'../../preview-shots');

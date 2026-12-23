@@ -296,6 +296,8 @@
         });
         return hit;
       }
+      window.BudgieHome.earlyPayCard = function (d, p, date) { return earlyPayCard(d, p, date); };
+      window.BudgieHome.askCard = function () { return askCard(); };
       function earlyPayCard(d, p, date) {
         var e = earlyPay(d, p, date); if (!e) return "";
         S.ui.hEarly = {inc: e.i.id, orig: e.o.orig, tx: e.x.id, amount: B.round(-e.x.amount), date: e.x.date, planned: e.o.amount};

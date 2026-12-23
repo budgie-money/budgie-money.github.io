@@ -1,0 +1,134 @@
+// Run with: node test/potcheck.test.js
+// The pot check (Budgie 2): what each account has against what it has to cover until payday, and the moves that put it
+// right. Made-up household only (test/fixture.js).
+const B = require("../engine.js"), fixture = require("./fixture.js");
+let fails = 0, passes = 0;
+const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console.log("FAIL", name, info !== undefined ? JSON.stringify(info).slice(0, 900) : ""); };
+const near = (a, b) => Math.abs(a - b) < 0.011;
+const D = "2026-12-04";   // inside the pay period 26 Nov to 24 Dec (more than a week after payday, so the pay isn't "on its way")
+// every account read by the bank on day D, with these balances
+const bank = (t, bal, date) => Object.keys(bal).forEach((acc, i) => t.valuations.push({id: "bk-" + acc + "-" + (date || D), account: acc, date: date || D, amount: bal[acc], updated: 1 + i}));
+const run = (mut, p, date) => { const t = fixture(); if (mut) mut(t); const db = B.load(t, date || D); return {db, pc: B.potCheck(db, p || "ethan", date || D)}; };
+const acc = (pc, id) => pc.accounts.filter(a => a.id === id)[0];
+const move = (pc, from, to) => pc.moves.filter(m => m.from === from && m.to === to)[0];
+const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budgetState(db, "ethan", per)[id].left; };
+
+// --- a spending pot with more than its budget has left gives the rest back to Main; one with less is topped up
+{
+  const base = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 400}));
+  const food = left(base.db, "e-food-b"), fuel = left(base.db, "e-fuel");
+  const {pc} = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": food + 20, "e-car": fuel - 30, "e-emergency": 400}));
+  ok("extra in a spending pot goes back to Main", move(pc, "e-food", "e-main") && near(move(pc, "e-food", "e-main").amount, 20), pc.moves);
+  ok("a short spending pot is filled from Main", move(pc, "e-main", "e-car") && near(move(pc, "e-main", "e-car").amount, 30), pc.moves);
+  ok("the food pot says it has extra, the car pot that it's short", acc(pc, "e-food").status === "extra" && acc(pc, "e-car").status === "short", [acc(pc, "e-food").status, acc(pc, "e-car").status]);
+  ok("money into Main comes first", pc.moves[0].to === "e-main", pc.moves.map(m => m.from + ">" + m.to));
+  ok("every move goes through Main", pc.moves.every(m => m.from === "e-main" || m.to === "e-main"), pc.moves);
+}
+// --- nothing to do when everything has what it needs (and differences under £1 are left)
+{
+  const base = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}));
+  const food = left(base.db, "e-food-b"), fuel = left(base.db, "e-fuel");
+  const {pc} = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": food + 0.6, "e-car": fuel - 0.4}));
+  ok("pennies out aren't worth a move", !move(pc, "e-food", "e-main") && !move(pc, "e-main", "e-car"), pc.moves);
+  ok("so the pots are all right", acc(pc, "e-food").status === "ok" && acc(pc, "e-car").status === "ok", pc.accounts.map(a => a.id + ":" + a.status));
+}
+// --- bills: only what's still to go before payday, and money your partner pays in first covers it
+{
+  const {pc} = run(t => bank(t, {"e-main": 5000, "e-bills": 0, "e-food": 0, "e-car": 0}));
+  const b = acc(pc, "e-bills"), rent = b.needs.filter(n => n.what === "Rent")[0], share = b.needs.filter(n => /rent share/.test(n.what))[0];
+  ok("the rent before payday is needed in the bills pot", rent && rent.amount === 1200, b.needs);
+  ok("the partner's rent share, landing before the rent, counts against it", share && share.amount === -500, b.needs);
+  ok("so the bills pot needs the rent less the share, plus the other bills", near(b.need, b.needs.reduce((s, n) => s + n.amount, 0)), b);
+  ok("and Main fills it", move(pc, "e-main", "e-bills") && near(move(pc, "e-main", "e-bills").amount, b.need), pc.moves);
+}
+// --- money due in after a bill doesn't count for it (the most the pot has to hold on any one day)
+{
+  const {pc} = run(t => { bank(t, {"e-main": 5000, "e-bills": 0, "e-food": 0, "e-car": 0}); t.transfers[0].on = "20"; });
+  const b = acc(pc, "e-bills");
+  ok("a share that lands after the rent doesn't make the rent smaller", b.need >= 1200, b);
+}
+// --- a bill's money kept in another pot until a few days before it goes
+{
+  const hold = t => { t.accounts.push({id: "e-hold", owner: "ethan", name: "Rent savings pot", kind: "pot", order: 2.5}); t.settings.push({person: "ethan", key: "hold.e-bills", value: "e-hold"}); };
+  const far = run(t => { hold(t); bank(t, {"e-main": 5000, "e-bills": 0, "e-hold": 3000, "e-food": 0, "e-car": 0}); });
+  ok("the rent 11 days off: its money stays in the pot keeping it", acc(far.pc, "e-hold").needs.some(n => n.what === "Rent") && !acc(far.pc, "e-bills").needs.some(n => n.what === "Rent"), [acc(far.pc, "e-hold").needs, acc(far.pc, "e-bills").needs]);
+  ok("only the next few days' bills (and one not seen yet) move across", near((move(far.pc, "e-main", "e-bills") || {}).amount || 0, acc(far.pc, "e-bills").need), [far.pc.moves, acc(far.pc, "e-bills")]);
+  ok("together they're enough", acc(far.pc, "e-hold").group >= 0, acc(far.pc, "e-hold"));
+  const soon = run(t => { hold(t); bank(t, {"e-main": 5000, "e-bills": 0, "e-hold": 3000, "e-food": 0, "e-car": 0}, "2026-12-13"); }, "ethan", "2026-12-13");
+  const toBills = move(soon.pc, "e-main", "e-bills"), fromHold = move(soon.pc, "e-hold", "e-main");
+  ok("the rent 2 days off: its money moves across, through Main", toBills && fromHold && near(toBills.amount, fromHold.amount), soon.pc.moves);
+  ok("as much as the bills pot needs for the next few days", toBills && near(toBills.amount, acc(soon.pc, "e-bills").need), [toBills, acc(soon.pc, "e-bills")]);
+}
+// --- a credit card: the pot that pays it off holds what's owed, no more and no less
+{
+  const card = (t, owed, pot) => {
+    t.accounts.push({id: "e-card", owner: "ethan", name: "Credit card", kind: "credit", order: 7}, {id: "e-cardpot", owner: "ethan", name: "Card pot", kind: "pot", order: 6});
+    t.bills.push({id: "e-cardbill", person: "ethan", name: "Card statement", amount: 0, account: "e-cardpot", creditAccount: "e-card", unit: "month", on: "6", start: "2026-11-01"});
+    bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-card": -owed, "e-cardpot": pot});
+  };
+  const a = run(t => card(t, 50, 0)).pc, b = run(t => card(t, 50, 80)).pc, c = run(t => card(t, 50, 50)).pc;
+  ok("£50 owed and an empty pot: £50 into it", move(a, "e-main", "e-cardpot") && near(move(a, "e-main", "e-cardpot").amount, 50), a.moves);
+  ok("£80 in the pot for £50 owed: £30 back", move(b, "e-cardpot", "e-main") && near(move(b, "e-cardpot", "e-main").amount, 30), b.moves);
+  ok("the same: nothing", !c.moves.some(m => m.from === "e-cardpot" || m.to === "e-cardpot"), c.moves);
+}
+// --- an account no bank reads: a bill already due is in its balance, so it isn't counted again
+{
+  const {pc} = run();
+  ok("no bank: past bills aren't needed twice", !acc(pc, "e-bills").needs.some(n => n.kind === "bill" && n.date <= D), acc(pc, "e-bills").needs);
+  ok("no bank: nothing is called late", !pc.accounts.some(a => a.needs.some(n => n.late)), pc.accounts.map(a => a.needs.filter(n => n.late)));
+}
+// --- a bank read since a bill's day that didn't see it go: it's still to pay
+{
+  const {pc} = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}));
+  const phone = acc(pc, "e-bills").needs.filter(n => n.what === "Phone")[0];
+  ok("the phone bill (5 Dec) isn't due yet on 4 Dec", phone && !phone.late, acc(pc, "e-bills").needs);
+  const later = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}, "2026-12-07"), "ethan", "2026-12-07").pc;
+  const p2 = acc(later, "e-bills").needs.filter(n => n.what === "Phone")[0];
+  ok("on 7 Dec, read that day and not seen: still to pay, and said so", p2 && p2.late, acc(later, "e-bills").needs);
+}
+// --- short everywhere: the fallback pot, and then it says how short
+{
+  const {pc} = run(t => bank(t, {"e-main": 0, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 100}));
+  ok("the fallback pot is used when nothing else can", move(pc, "e-emergency", "e-main") && near(move(pc, "e-emergency", "e-main").amount, 100), pc.moves);
+  ok("and what's still missing is said", pc.short > 5, pc.short);
+  const small = run(t => { bank(t, {"e-main": 0, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 100}); t.budgets = t.budgets.filter(b => b.person !== "ethan" || b.mode === "saving" || b.mode === "remainder"); t.bills = t.bills.filter(b => b.person !== "ethan"); t.transfers = []; t.loans = []; t.budgets.push({id: "e-tiny", person: "ethan", name: "Tiny", amount: 3, mode: "oneoff", account: "e-main"}); }).pc;
+  ok("a few pounds short isn't worth raiding the fallback pot for", !move(small, "e-emergency", "e-main") && !small.short, small);
+}
+// --- spare money: what Main has after everything, saved if you save it as it comes
+{
+  const rules = t => t.settings.push({person: "ethan", key: "spare.rules", value: JSON.stringify({version: 1, since: "2026-10-26", buffer: 25, savings: "e-isa", when: "soon"})});
+  const base = run(t => { rules(t); bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}); }).pc;
+  const mainNeed = acc(base, "e-main").need, fills = base.moves.filter(m => m.from === "e-main" && m.to !== "e-isa" && m.to !== "e-lisa").reduce((s, m) => s + m.amount, 0);
+  ok("spare is Main less what it needs and what it sends to the pots", near(base.spare, 5000 - mainNeed - fills), [base.spare, mainNeed, fills]);
+  ok("the buffer is part of what Main needs", acc(base, "e-main").needs.some(n => n.kind === "buffer" && n.amount === 25), acc(base, "e-main").needs);
+  ok("and the spare goes to savings", move(base, "e-main", "e-isa") && move(base, "e-main", "e-isa").amount >= base.spare - 0.01, base.moves);
+  const payday = run(t => { t.settings.push({person: "ethan", key: "spare.rules", value: JSON.stringify({version: 1, since: "2026-10-26", buffer: 25, savings: "e-isa", when: "payday"})}); bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}); }).pc;
+  ok("saving what's spare on payday only: not mid-month", !payday.moves.some(m => m.to === "e-isa" && /Spare/.test((m.why[0] || {}).what || "")), payday.moves);
+}
+// --- payday, before the pay lands: nothing is asked for
+{
+  const {pc} = run(t => bank(t, {"e-main": 20, "e-bills": 0, "e-food": 0, "e-car": 0}, "2026-12-24"), "ethan", "2026-12-24");
+  ok("waiting for the pay: no moves", pc.waiting && pc.moves.length === 0, pc);
+}
+// --- Sophie's side works the same way (a Space for bills, no pots of her own budgets)
+{
+  const {pc} = run(t => bank(t, {"s-main": 3000, "s-rent": 0, "s-savings": 0}, "2026-12-05"), "sophie", "2026-12-05");
+  const r = acc(pc, "s-rent");
+  ok("her bills Space needs her shares before payday", r && r.need > 0 && r.role === "bills", r);
+  ok("and Main fills it", move(pc, "s-main", "s-rent") && near(move(pc, "s-main", "s-rent").amount, r.need - r.has), pc.moves);
+}
+
+// --- next month's pay, in early: kept for next month, not called spare
+{
+  const rules = t => t.settings.push({person: "ethan", key: "spare.rules", value: JSON.stringify({version: 1, since: "2026-10-26", buffer: 25, savings: "e-isa", when: "soon"})});
+  const day = "2026-12-18";
+  const base = run(t => { rules(t); bank(t, {"e-main": 3000, "e-bills": 2000, "e-food": 400, "e-car": 200}, day); }, "ethan", day).pc;
+  const early = run(t => { rules(t); bank(t, {"e-main": 5400, "e-bills": 2000, "e-food": 400, "e-car": 200}, day); t.transactions.push({id: "bk-early", date: day, person: "ethan", amount: -2400, account: "e-main", note: "Employer", bankId: "x"}); }, "ethan", day).pc;
+  ok("pay-sized money in days before payday is held, not spare", acc(early, "e-main").needs.some(n => n.kind === "early" && n.amount === -(-2400)), acc(early, "e-main").needs);
+  ok("so the spare is what it was without it", near(early.spare, base.spare), [early.spare, base.spare]);
+  const no = run(t => { rules(t); bank(t, {"e-main": 5400, "e-bills": 2000, "e-food": 400, "e-car": 200}, day); t.transactions.push({id: "bk-early", date: day, person: "ethan", amount: -2400, account: "e-main", note: "Employer", bankId: "x"}); t.settings.push({person: "ethan", key: "earlypay.no.bk-early", value: "1"}); }, "ethan", day).pc;
+  ok("once you've said it isn't your pay, it's spare like any money in", no.spare > base.spare + 2000, [no.spare, base.spare]);
+}
+
+console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
+process.exit(fails ? 1 : 0);

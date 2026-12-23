@@ -1,3 +1,4 @@
+require("./classic.js");
 const {chromium}=require('playwright'),assert=require('assert');const links=require('./.links.json'),release=process.env.RELEASE||'1.5.10';let n=0;const ok=(v,s)=>{assert(v,s);n++;};
 (async()=>{const browser=await chromium.launch();try{const context=await browser.newContext({viewport:{width:384,height:854},serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date('2026-11-02T12:00:00Z'));await context.addInitScript(()=>{localStorage.setItem('budgie.tour.ethan','true');localStorage.setItem('budgie.checkSeen',JSON.stringify('2026-11-02'));});await page.goto(links.ethan);await page.waitForFunction(()=>window.BudgieApp&&BudgieApp.S.data.me&&!BudgieApp.S.syncing);
 const go=async s=>{await page.evaluate(s=>BudgieApp.go(s),s);await page.waitForTimeout(80);};

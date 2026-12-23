@@ -1,3 +1,4 @@
+require("./classic.js");
 // Invented household only: income evidence, commitments and slow bank checks.
 const {chromium} = require('playwright'), assert = require('assert');
 const links = require('./.links.json');
