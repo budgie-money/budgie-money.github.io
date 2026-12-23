@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "2.0.0";
+  var VERSION = "2.0.3";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -2553,7 +2553,8 @@
     if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
       var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Not enough anywhere else", -tk); avail = round(avail + tk);
     }
-    out.short = avail < -5 ? round(-avail) : 0;
+    // (a few pounds short isn't worth raiding the fallback pot for, but it's still said)
+    out.short = avail < -PC_MIN ? round(-avail) : 0;
     // saving that hasn't gone yet, and what's spare after everything (to savings, if you save what's spare as it comes)
     if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); });
     out.spare = round(Math.max(0, avail));

@@ -129,7 +129,7 @@
           if (!(r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer) || r.holder) return;
           var has = r.has, need = r.need, name = r.name, status = r.status;
           if (r.holds) { var x = pc.accounts.filter(function (y) { return y.id === r.holds; })[0]; if (x) { has = B.round(r.has + x.has); need = B.round(r.need + x.need); name = short(d, r.id) + " and " + short(d, x.id); status = (r.group || 0) < -1 ? "short" : "ok"; } }
-          if (r.role === "main" && status === "ok" && has < need - 1) status = "after";
+          if (r.role === "main" && status === "ok" && has < need - 1) status = pc.moves.some(function (m) { return m.to === r.id; }) ? "after" : "short";
           var diff = B.round(has - need), tag = status === "short" ? M(-diff) + " short" : status === "extra" ? M(diff) + " extra" : status === "after" ? "after the moves" : need > 0 ? "enough" : "";
           rows.push('<button type="button" class="n-row" data-a="nPot" data-v="' + E(r.id) + '"><span class="k">' + E(name) + '</span><span class="v">' + M(has) + '</span><span class="s">' + (need > 0 ? "Needs " + M(need) + " until payday" : "Nothing to cover") + '</span><span class="t ' + (status === "after" ? "extra" : status) + '">' + E(tag) + "</span></button>");
         });

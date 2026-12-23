@@ -91,8 +91,9 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   const {pc} = run(t => bank(t, {"e-main": 0, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 100}));
   ok("the fallback pot is used when nothing else can", move(pc, "e-emergency", "e-main") && near(move(pc, "e-emergency", "e-main").amount, 100), pc.moves);
   ok("and what's still missing is said", pc.short > 5, pc.short);
-  const small = run(t => { bank(t, {"e-main": 0, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 100}); t.budgets = t.budgets.filter(b => b.person !== "ethan" || b.mode === "saving" || b.mode === "remainder"); t.bills = t.bills.filter(b => b.person !== "ethan"); t.transfers = []; t.loans = []; t.budgets.push({id: "e-tiny", person: "ethan", name: "Tiny", amount: 3, mode: "oneoff", account: "e-main"}); }).pc;
-  ok("a few pounds short isn't worth raiding the fallback pot for", !move(small, "e-emergency", "e-main") && !small.short, small);
+  const small = run(t => { bank(t, {"e-main": 0, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 100}); t.budgets = t.budgets.filter(b => b.person !== "ethan"); t.bills = t.bills.filter(b => b.person !== "ethan"); t.transfers = []; t.loans = []; t.budgets.push({id: "e-tiny", person: "ethan", name: "Tiny", amount: 3, mode: "oneoff", account: "e-main"}); }).pc;
+  ok("a few pounds short isn't worth raiding the fallback pot for", !move(small, "e-emergency", "e-main"), small);
+  ok("but it's still said", small.short > 0 && small.short < 5, small.short);
 }
 // --- spare money: what Main has after everything, saved if you save it as it comes
 {
