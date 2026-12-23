@@ -465,10 +465,13 @@ function monzoTxn_(t, accId, credit) {
   // (a description is only taken for a pot when it's a pot's id: a payment with a reference like "pot_luck" is a payment)
   var desc = String(t.description || ""), pot = credit ? "" : meta.pot_id || (/^pot_[0-9A-Za-z]{16,}$/.test(desc) && /\d/.test(desc) ? desc : "");
   var minor = Math.round(+t.amount || 0), scheme = String(t.scheme || "");
+  // paying Flex off from the app can come with a merchant ("Flex") on both sides, but it's a transfer carrying its Flex
+  // plan's id, never a card payment (a Flex card payment is the card scheme, or Flex's virtual card)
+  var flexPayoff = !pot && String(t.category || "") === "transfers" && !!meta.monzo_flex_id && scheme !== "mastercard" && !bankTrue_(meta.is_flex_direct_virtual_card_tx);
   // Flex: a card payment (or its refund) on the Flex card, which may come without a merchant
-  var card = !!t.merchant || (!!credit && (scheme === "mastercard" || bankTrue_(meta.is_flex_direct_virtual_card_tx)));
+  var card = !flexPayoff && (!!t.merchant || (!!credit && (scheme === "mastercard" || bankTrue_(meta.is_flex_direct_virtual_card_tx))));
   // money between the current account and Flex (a repayment, seen on both): Monzo's own scheme, never a card payment
-  var flexMove = !card && !pot && (scheme === "monzo_flex" || !!meta.flex_transaction_type);
+  var flexMove = !card && !pot && (scheme === "monzo_flex" || !!meta.flex_transaction_type || flexPayoff);
   return {
     id: String(t.id), acc: accId, date: bankDate_(t.created), amount: -minor / 100, pending: !t.settled, declined: !!t.decline_reason,
     name: (merchant && merchant.name) || (t.counterparty && t.counterparty.name) || (pot ? "" : String(t.description || "")),
@@ -1029,6 +1032,28 @@ function bankApply_(p, data, windowFrom, payCarry) {
       });
       return hit;
     };
+    // one payment of two or three regular payments between you at once (the rent and bills shares together): those
+    // payments, each ticked off, rather than an IOU paid ahead or settling up. Not yet paid, from five weeks before to
+    // two weeks after; the set nearest the day it was paid
+    var sharesTogether = function (from, to, amt, date) {
+      if (!from || !to) return null;
+      var occs = [];
+      db.transfers.forEach(function (tr) {
+        if (tr.from !== from || tr.to !== to) return;
+        D.occurrences(db, tr, D.addDays(date, -35), D.addDays(date, 15)).forEach(function (o) {
+          if (o.skipped || o.paid || usedOcc[o.key] || usedOcc["in:" + o.key] || !(o.amount > 0)) return;
+          var paid = (db.byItem.exceptions[tr.id] || []).some(function (x) { return x.date === o.orig && /paid/i.test(String(x.action || "")) && !bankTrue_(x.deleted); });
+          if (!paid) occs.push({item: tr, occ: o, far: Math.abs(D.diff(o.date, date))});
+        });
+      });
+      var best = null, bestFar = Infinity, n = occs.length;
+      for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
+        var two = [occs[i], occs[j]], s2 = occs[i].occ.amount + occs[j].occ.amount;
+        if (near(s2, amt) && occs[i].far + occs[j].far < bestFar) { best = two; bestFar = occs[i].far + occs[j].far; }
+        for (var k = j + 1; k < n; k++) if (near(s2 + occs[k].occ.amount, amt) && occs[i].far + occs[j].far + occs[k].far < bestFar) { best = two.concat([occs[k]]); bestFar = occs[i].far + occs[j].far + occs[k].far; }
+      }
+      return best;
+    };
     var plannedCands = function (t, needName) {
       if (bankTrue_(D.setting(db, p, "bank.undo." + t.id, ""))) return [];
       // (already matched to a planned payment on an earlier read, a card hold say, that then settled at another amount:
@@ -1433,6 +1458,10 @@ function bankApply_(p, data, windowFrom, payCarry) {
         if (acc && acc !== main) lrow[side] = acc;
         create("settlements", lrow); setTaken[sid] = true; return true;
       }
+      // (already taken as regular payments paid together, on an earlier read)
+      if (db.exceptions.some(function (x) { return /-bankpaid-/.test(String(x.id)) && String(x.bankId) === String(t.id) && !bankTrue_(x.deleted); })) return true;
+      var together = loanDueFor(from, to, amt, t.date); together = together && together.tier === 1 ? null : sharesTogether(from, to, amt, t.date);
+      if (together) { together.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); }); setTaken[sid] = true; return true; }
       var loan = loanDueFor(from, to, amt, t.date); if (loan && loan.tier > 1 && owes0 >= amt - 0.0105) loan = null;   // (that much owed for something else: it's settling that)
       var share = loan && loan.tier === 1 ? null : shareFor(from, to, amt, t.date); if (share) loan = null;
       var cands = setAll().filter(function (s) {

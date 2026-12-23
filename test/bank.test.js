@@ -2336,6 +2336,11 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   monzo.txns = monzo.txns.concat([mainFlex("m_rep3", "2026-11-13", -2500, {time: "10:00:00"})]);
   NOW += 2 * 3600000; G.call({key: G.kE, action: "bank.syncNow"});
   ok("FLEX one side: the current-account side, read later, is the same move and not a payment", into("2026-11-13", 25).length === 1 && !live(G, "transactions").some(r => r.bankId === "m_rep3"), {moves: into("2026-11-13", 25), tx: live(G, "transactions").filter(r => r.bankId === "m_rep3")});
+  // paying Flex off in full from the app: both sides come with a merchant ("Flex") and the plan's id, no Flex scheme
+  const payoffSide = (id, acc, minor) => mtx(id, "2026-11-14", minor, {account_id: acc, category: "transfers", description: "Flex", merchant: merchant("Flex", "transfers"), metadata: {monzo_flex_id: "monzoflex_examplepayoff"}, time: "11:00:00"});
+  monzo.txns = monzo.txns.concat([payoffSide("m_off", "acc_00009main", -7500), payoffSide("f_off", FLEX, 7500)]);
+  NOW += 2 * 3600000; G.call({key: G.kE, action: "bank.syncNow"});
+  ok("FLEX payoff: paying it off in full (a merchant on both sides) is one move, not spending", into("2026-11-14", 75).length === 1 && into("2026-11-14", 75)[0].from === "e-main" && !live(G, "transactions").some(r => r.bankId === "m_off" || r.bankId === "f_off"), {moves: into("2026-11-14", 75), tx: live(G, "transactions").filter(r => /_off$/.test(r.bankId))});
   // ----- reading again changes nothing -----
   const snap = () => JSON.stringify(["transactions", "moves", "valuations", "exceptions", "settlements"].map(t => grow(G, t).map(r => [r.id, r.deleted, r.amount, r.account, r.budget, r.review, r.creditAccount, r.from, r.to, r.bankId, r.updated])));
   const before = snap();
@@ -2461,6 +2466,15 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   s1 = sets(G);
   ok("SET loan: a repayment due on a loan between you is that repayment, once", s1.length === 1 && s1[0].loan === "sofa" && s1[0].key === "loan:sofa:2026-12-28" && tags(s1[0]) === "ethan:tx_sofa,sophie:sfi-sofa", s1);
   G.c.CACHE_ = {}; d = B.load(G.c.allTables_(), "2026-12-30");
+  // the rent and bills shares paid together in one payment: both shares, never an IOU paid ahead or settling up
+  NOW = RealDate.parse("2026-12-16T12:00:00Z");
+  let G9 = bankEnv(); readE(G9, [{id: "tx_both", date: "2026-12-15", amount: -640, name: "SOPHIE EXAMPLE"}]);
+  G9.c.CACHE_ = {}; let d9 = B.load(G9.c.allTables_(), "2026-12-16");
+  const paidOn = (id, a, z) => B.occurrences(d9, d9.byId[id], a, z).filter(o => o.paid).map(o => o.orig);
+  ok("SET shares: the rent and bills shares paid together are both those shares, not an IOU or settling up", sets(G9).length === 0 && paidOn("s-to-e-rent", "2026-12-01", "2026-12-31").length === 1 && paidOn("s-to-e-bills", "2026-12-01", "2026-12-31").length === 1 && B.loans(d9, "ethan", "2026-12-16")[0].paid === 0, {sets: sets(G9), ex: grow(G9, "exceptions").filter(x => /bankpaid/.test(x.id)).map(x => [x.item, x.date])});
+  readE(G9, [{id: "tx_both", date: "2026-12-15", amount: -640, name: "SOPHIE EXAMPLE"}]);
+  ok("SET shares: reading it again adds nothing", sets(G9).length === 0 && grow(G9, "exceptions").filter(x => /bankpaid/.test(x.id) && !x.deleted).length === 2);
+  NOW = RealDate.parse("2026-12-30T12:00:00Z");
   ok("SET loan: it pays December's repayment and isn't settling up as well", B.loans(d, "ethan", "2026-12-30")[0].paid === 200 && Math.abs(B.between(d, "ethan", "2026-12-30").net - B.between(B.load(fixture(), "2026-12-30"), "ethan", "2026-12-30").net) < 0.001);
   NOW = RealDate.parse("2026-11-17T12:00:00Z");
   // a payment the bank brought in before this release

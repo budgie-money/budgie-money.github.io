@@ -1035,5 +1035,41 @@ const phone = (F, k) => { const P = {T: {}, since: 0}; P.sync = (ops) => { const
  ok('partner cannot enable balance sharing on someone else’s behalf',bad.rejected.length===1);
 }
 
+// settle.retag: putting right what a payment between you was for
+const B2 = require("../engine.js");
+{
+  const G = makeEnv(), g = G.ctx, cl = (b) => JSON.parse(g.handle_(b).text);
+  g.setup(); const f2 = fixture();
+  Object.keys(f2).forEach(t => { if (!G.sheets[t]) return; const sh = G.sheets[t], head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; f2[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  g.CACHE_ = {}; g.setup(); const kE2 = G.props.KEY_ethan, kS2 = G.props.KEY_sophie;
+  // the bank took the rent and bills shares paid together (£640) as the IOU paid ahead
+  cl({key: kS2, ops: [{op: "put", table: "settlements", row: {id: "set-x640", date: "2026-12-15", from: "sophie", to: "ethan", amount: 640, loan: "sofa", key: "loan:sofa:2026-12-28", note: "Sofa"}}]});
+  let r = cl({key: kE2, action: "settle.retag", id: "set-x640", as: "shares"});
+  g.CACHE_ = {}; let t = g.allTables_(), db2 = B2.load(t, "2026-12-16");
+  const paidIn = (id) => B2.occurrences(db2, db2.byId[id], "2026-12-01", "2026-12-31").filter(o => o.paid).length;
+  ok("retag shares: both of December's shares are paid", r.ok && paidIn("s-to-e-rent") === 1 && paidIn("s-to-e-bills") === 1, r);
+  ok("retag shares: and it's no longer an IOU payment or settling up", t.settlements.find(x => x.id === "set-x640").deleted === true && B2.loans(db2, "ethan", "2026-12-16")[0].paid === 0);
+  cl({key: kE2, ops: [{op: "put", table: "settlements", row: {id: "set-x10", date: "2026-12-10", from: "sophie", to: "ethan", amount: 10, key: "", note: ""}}]});
+  r = cl({key: kE2, action: "settle.retag", id: "set-x10", as: "shares"});
+  ok("retag shares: amounts that don't add up are turned down", r.ok === false && /add up/.test(r.error), r);
+  // an IOU repayment
+  r = cl({key: kE2, action: "settle.retag", id: "set-x10", as: "loan", loan: "sofa"});
+  g.CACHE_ = {}; t = g.allTables_();
+  ok("retag loan: it's that IOU's next repayment", r.ok && t.settlements.find(x => x.id === "set-x10").loan === "sofa" && /^loan:sofa:/.test(t.settlements.find(x => x.id === "set-x10").key), r);
+  // their part of a shop
+  cl({key: kE2, ops: [{op: "put", table: "transactions", row: {id: "tx-shop", date: "2026-12-19", person: "ethan", amount: 60, budget: "e-fun", account: "e-main", note: "Big shop"}}]});
+  cl({key: kS2, ops: [{op: "put", table: "settlements", row: {id: "set-x47", date: "2026-12-19", from: "sophie", to: "ethan", amount: 35, key: "share:s-to-e-bills@2027-01-01", note: "Bills share"}}]});
+  r = cl({key: kS2, action: "settle.retag", id: "set-x47", as: "shop", tx: "tx-shop"});
+  g.CACHE_ = {}; t = g.allTables_(); db2 = B2.load(t, "2026-12-20");
+  const shop = t.transactions.find(x => x.id === "tx-shop");
+  ok("retag shop: the shop is split so her part is what she paid", r.ok && shop.split === r.split && Math.abs(B2.myShare(db2, "ethan", shop) - 25) < 0.001, {r, shop});
+  ok("retag shop: and the payment settles that part, so nothing's owed for it", t.settlements.find(x => x.id === "set-x47").key === "split:2026-12-19");
+  ok("retag shop: she can't pick a shop that isn't his", cl({key: kS2, action: "settle.retag", id: "set-x47", as: "shop", tx: "nope"}).ok === false);
+  r = cl({key: kE2, action: "settle.retag", id: "set-x47", as: "other"});
+  g.CACHE_ = {}; t = g.allTables_();
+  ok("retag other: just settling up", r.ok && t.settlements.find(x => x.id === "set-x47").key === "" && t.settlements.find(x => x.id === "set-x47").loan === "");
+  ok("retag: a link to another app can't do it", cl({key: "app_peckish_" + "0".repeat(64), action: "settle.retag", id: "set-x47", as: "other"}).ok === false);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

@@ -407,3 +407,29 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
 - Each such move now carries `alt`, its other name. To do, the plan's still-to-come moves and the bank's loose-move
   matching count what's ticked under either name (`tickedG`, `tickedBeforeG`).
 
+
+## Home: what you two keep asking about (1.8.0)
+`home.js` installs last and draws the top of Today from the engine, around the questions asked most often:
+- **Moves to make**: every To do move, added up per account. Pots can't pay each other directly (Monzo and Starling go
+  through the main account), so each pot that changes settles with Main once: the fewest moves there can be. Money into
+  Main is listed first. "I've done these" ticks off every To do item they cover (one batch, with Undo), so combined moves
+  never leave Budgie asking for the separate ones. "Each item" shows the one-by-one list with its explanations.
+- **Has your pay come early?**: pay-sized money into the pay account up to 12 days before payday. Yes moves that pay to
+  the day it came (`-early-` exception), keeps the amount that came, marks it paid and takes the money-in row off, so
+  the pay month starts that day. No is remembered for that payment.
+- **You and your partner**: owed on shared bills, each IOU's next repayment, each regular payment's last and next.
+  **Fix a payment** lists the last 75 days of payments between you; picking one asks what it was for and calls
+  `settle.retag` on the sheet (Code.gs): regular payments (one, or two or three that add up), an IOU repayment, their part
+  of a shop the other paid (the shop gets a fixed split for that part), or just settling up. A bank row's key is the
+  bank's, so the sheet makes the change itself, for either of you, and only for payments between the two of you.
+- **Savings**: what's in savings accounts now, the LISA, what's left to save this pay month and over the next 12.
+  **Year ahead** lists 13 pay months from `planFor`: money in, bills, budgets, planned saving and what's left to save.
+- **Ask Claude**: questions and requests saved in `challenges` (key `ask`, status `open`/`done`, `reply`), answered in
+  review sessions and shown under the question.
+- **Easy read** also writes days and months in full ("Thursday 24 December").
+
+## Bank feed (1.8.0)
+- Paying Flex off from the Monzo app can come with a merchant ("Flex") on both sides and no Flex scheme. A transfer with
+  a Flex plan id that isn't the card scheme or Flex's virtual card is a repayment (one move), never spending.
+- One payment of two or three regular payments between you at once (the rent and bills shares together) is those
+  payments, each marked paid, rather than an IOU paid ahead or settling up. A later read finds them by the payment's id.

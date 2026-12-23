@@ -205,6 +205,12 @@ function handle_(b) {
       return json_(br);
     }
     if (app && b.action) return notAllowed();
+    // putting right what a payment between you two was for (settle.retag): the sheet does it, as a bank row's key is the bank's
+    if (b.action === "settle.retag") {
+      lock.waitLock(25000); locked = true; var sr;
+      try { ensureSchema_(); sr = settleRetag_(me, b); if (sr.ok) SpreadsheetApp.flush(); } finally { lock.releaseLock(); locked = false; }
+      sr.keyType = keyType; return json_(sr);
+    }
     var applied = [], rejected = [], snap;
     // reads take the lock too, so a sync never sees half of another phone's batch and skips the rest;
     // the lock covers writing and taking a copy of the tables, the working out happens after it's released
@@ -225,6 +231,59 @@ function handle_(b) {
   }
 }
 var NOT_ALLOWED_ = "That's not allowed with this link";
+// What a payment between you two was for, put right in the app. The bank feed works it out from the amount and the day, and
+// can guess wrong: both regular payments paid at once (the rent and bills shares) taken as an IOU paid ahead, or someone
+// paying back their part of a shop taken as part of a regular payment. as:
+//   shares: regular payments between you (one, or two or three that add up to it): each marked paid, and this isn't
+//           settling up as well (it's taken off)
+//   loan:   a repayment of an IOU (b.loan) from the one who owes it
+//   shop:   their part of a shop the other paid (b.tx): that payment is split so their part is this amount
+//   other:  just settling up between you
+function settleRetag_(me, b) {
+  var s = byId_("settlements", String(b.id || ""));
+  if (!s || toBoolCell_(s.deleted)) return {ok: false, error: "That payment isn't there any more"};
+  if (s.from !== me && s.to !== me) return {ok: false, error: NOT_ALLOWED_};
+  var now = Date.now(), today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), sys = {sys: true}, amt = Math.round((+s.amount || 0) * 100) / 100;
+  var date = Budgie.parseDate(s.date) || today, row = strip_(s), money = function (a) { return Budgie.money(a); };
+  var put = function (t, r) { applyOne_(me, {op: "put", table: t, row: r}, now, me, sys); };
+  var tables = allTables_(), others = {}; Object.keys(tables).forEach(function (k) { others[k] = k === "settlements" ? tables[k].filter(function (x) { return x.id !== s.id; }) : tables[k]; });
+  var db = Budgie.load(others, today), near = function (a, c) { return Math.abs(a - c) < 0.0105; };
+  if (b.as === "shares") {
+    var occs = [];
+    db.transfers.forEach(function (tr) {
+      if (tr.from !== s.from || tr.to !== s.to) return;
+      Budgie.occurrences(db, tr, Budgie.addDays(date, -35), Budgie.addDays(date, 15)).forEach(function (o) { if (!o.skipped && !o.paid && o.amount > 0) occs.push({tr: tr, o: o, far: Math.abs(Budgie.diff(o.date, date))}); });
+    });
+    var best = null, bestFar = Infinity, n = occs.length, tryIt = function (set) { var sum = set.reduce(function (x, h) { return x + h.o.amount; }, 0), far = set.reduce(function (x, h) { return x + h.far; }, 0); if (near(sum, amt) && far < bestFar) { best = set; bestFar = far; } };
+    for (var i = 0; i < n; i++) { tryIt([occs[i]]); for (var j = i + 1; j < n; j++) { tryIt([occs[i], occs[j]]); for (var k = j + 1; k < n; k++) tryIt([occs[i], occs[j], occs[k]]); } }
+    if (!best) return {ok: false, error: "No regular payments between you add up to " + money(amt) + " around then"};
+    best.forEach(function (h) { put("exceptions", {id: "x-" + h.tr.id + "-" + (h.o.orig || h.o.date) + "-paid-" + me, item: h.tr.id, date: h.o.orig || h.o.date, action: "paid", newDate: "", amount: "", note: "Paid with the " + money(amt) + " on " + Budgie.nice(date), deleted: ""}); });
+    row.deleted = true; row.note = "Regular payments: " + best.map(function (h) { return (h.tr.name || "Regular payment") + " " + money(h.o.amount); }).join(" and ");
+    put("settlements", row);
+    return {ok: true, as: "shares", paid: best.map(function (h) { return {item: h.tr.id, date: h.o.orig || h.o.date, amount: h.o.amount}; })};
+  }
+  if (b.as === "loan") {
+    var l = db.byId[String(b.loan || "")];
+    if (!l || db.loans.indexOf(l) < 0 || l.lender !== s.to || l.borrower !== s.from) return {ok: false, error: "That IOU isn't one " + s.from + " owes " + s.to};
+    var plan = (Budgie.loans(db, l.lender, today).filter(function (x) { return x.id === l.id; })[0] || {}).plan || [], due = plan.filter(function (r) { return !r.paid && r.amount > 0.004; })[0];
+    row.loan = l.id; row.key = due && due.key ? due.key : "loan:" + l.id + ":" + date; row.note = l.name || "IOU";
+    put("settlements", row);
+    return {ok: true, as: "loan", key: row.key};
+  }
+  if (b.as === "shop") {
+    var x = byId_("transactions", String(b.tx || ""));
+    if (!x || toBoolCell_(x.deleted) || x.person !== s.to) return {ok: false, error: "Choose a payment " + s.to + " made"};
+    if (!(+x.amount > amt + 0.004)) return {ok: false, error: "Their part has to be less than the payment"};
+    var sid = "part-" + String(x.id).replace(/[^A-Za-z0-9_-]/g, "").slice(-40), who = byId_("people", s.from) || {};
+    put("splits", {id: sid, name: (x.note || "A payment") + " (" + (who.name || s.from) + " paid " + money(amt) + ")", shares: s.from + "=" + amt, notes: "Their part of one payment, put right in Budgie", deleted: ""});
+    var xr = strip_(x); xr.split = sid; put("transactions", xr);
+    row.loan = ""; row.key = "split:" + date; row.note = "Their part of " + (x.note || "a payment");
+    put("settlements", row);
+    return {ok: true, as: "shop", split: sid};
+  }
+  if (b.as === "other") { row.loan = ""; row.key = ""; if (b.note) row.note = String(b.note).slice(0, 200); put("settlements", row); return {ok: true, as: "other"}; }
+  return {ok: false, error: "Say what it was for"};
+}
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 // who a key belongs to: {person, app} (app is "" for a person's own Budgie key)
 // A key that isn't the right shape is turned away before anything is read, and answers are kept for 10 minutes,
