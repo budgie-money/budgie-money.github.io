@@ -31,7 +31,7 @@
       };
       var btn = function (label, a, v, cls) { return '<button type="button" class="btn ' + (cls || "") + '" data-a="' + a + '"' + (v !== undefined ? ' data-v="' + E(v) + '"' : "") + ">" + E(label) + "</button>"; };
       var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };
-      var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n; };
+      var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n.replace(/ (pot|Space)$/i, ""); };
       var partnerName = function () { var q = A.partner(); return q ? (A.person(q).name || "your partner") : ""; };
       var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
 
@@ -109,14 +109,21 @@
 
       // ---------- the shelf ----------
       function shelf(pc, d) {
-        var jars = pc.accounts.filter(function (r) { return r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer; });
+        // (a bills pot and the pot keeping its money are one jar: together they have to cover the bills)
+        var jars = [];
+        pc.accounts.forEach(function (r) {
+          if (!(r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer)) return;
+          if (r.holder) return;
+          if (r.holds) { var x = pc.accounts.filter(function (y) { return y.id === r.holds; })[0]; if (x) { jars.push({id: r.id, name: r.name, label: short(d, r.id) + " + " + short(d, x.id), has: B.round(r.has + x.has), need: B.round(r.need + x.need), status: r.status, role: "bills"}); return; } }
+          jars.push(Object.assign({label: short(d, r.id)}, r));
+        });
         if (!jars.length) return "";
         var html = jars.map(function (r) {
           var top = Math.max(r.has, r.need, 1), fill = Math.max(0, Math.min(1, r.has / top)), line = r.need > 0 ? Math.min(1, r.need / top) : -1;
           var cls = r.status === "short" ? "short" : r.status === "extra" ? "extra" : r.need > 0 || r.role === "main" ? "" : "none";
           return '<button type="button" class="n-jar ' + cls + '" data-a="nPot" data-v="' + E(r.id) + '" aria-label="' + E(r.name + ": " + B.money(r.has) + (r.need ? ", needs " + B.money(r.need) : "")) + '">' +
             '<span class="n-glass"><span class="n-fill" style="height:' + (fill * 100).toFixed(1) + '%"></span>' + (line >= 0 ? '<span class="n-need" style="bottom:' + (line * 100).toFixed(1) + '%"></span>' : "") + "</span>" +
-            '<span class="nm">' + E(short(d, r.id)) + '</span><span class="amt">' + M(r.has) + "</span></button>";
+            '<span class="nm">' + E(r.label) + '</span><span class="amt">' + M(r.has) + "</span></button>";
         }).join("");
         return '<div class="n-shelf" role="list">' + html + '</div><div class="n-key"><span><i style="background:var(--good)"></i>Enough</span><span><i style="background:var(--bad)"></i>Short</span><span><i style="background:var(--accent)"></i>Extra</span><span><i style="border-top:2px dashed var(--ink);height:0;border-radius:0;width:14px"></i>Needs</span></div>';
       }
@@ -129,8 +136,9 @@
           var why = (m.why || []).map(function (w) { return w.what; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(". ");
           return '<li><span class="ft">' + E(short(d, m.from)) + ' <span>to</span> ' + E(short(d, m.to)) + '</span><span class="am">' + M(m.amount) + "</span>" + (why ? '<span class="wy">' + E(why) + "</span>" : "") + "</li>";
         }).join("");
-        var bank = pc.accounts.some(function (r) { return r.bank; });
-        return A.card('<h2>' + (list.length === 1 ? "The move" : "The moves") + '</h2><ol class="n-moves">' + rows + "</ol>" +
+        var bank = pc.accounts.some(function (r) { return r.bank; }), rv = A.reviewRows ? A.reviewRows() : [];
+        var first = rv.length ? '<p class="n-quiet" style="margin:4px 0 6px"><b style="color:var(--ink)">Check the ' + (rv.length === 1 ? "new payment" : rv.length + " new payments") + " first.</b> What " + (rv.length === 1 ? "it was" : "they were") + ' for can change these.</p><div class="two fit" style="margin-bottom:6px">' + btn("Check " + (rv.length === 1 ? "it" : "them"), "go", "review", "") + "</div>" : "";
+        return A.card('<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
           '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>" +
           '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
       }
@@ -191,9 +199,10 @@
       // ---------- needs you: everything else that wants a decision ----------
       function needsYou(d, p) {
         var items = [];
-        var rv = A.reviewRows ? A.reviewRows() : []; if (rv && rv.length) items.push(['<b>' + rv.length + (rv.length === 1 ? " payment" : " payments") + "</b> from your bank to check", "go", "review", "Check"]);
+        var pc0 = check(), hasMoves = pc0 && !pc0.waiting && pc0.moves.some(function (m) { return !done(m); });
+        var rv = A.reviewRows ? A.reviewRows() : []; if (rv && rv.length && !hasMoves) items.push(['<b>' + rv.length + (rv.length === 1 ? " payment" : " payments") + "</b> from your bank to check", "go", "review", "Check"]);
         try { (B.checks(d, p, today()) || []).forEach(function (c) { if (c && c.t && items.length < 5) items.push([E(c.t), c.a || "go", c.v || "checks", "Open"]); }); } catch (e) {}
-        var pc = check();
+        var pc = pc0;
         if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
         if (!items.length) return "";
         return A.card("<h2>Needs you</h2>" + '<div class="list">' + items.map(function (x) { return '<div class="li"><span class="grow"><span class="what" style="font-weight:500">' + x[0] + '</span></span><button type="button" class="btn sm ghost" data-a="' + x[1] + '" data-v="' + E(x[2]) + '">' + E(x[3]) + "</button></div>"; }).join("") + "</div>");
@@ -263,8 +272,9 @@
         if (r.role === "credit") say = r.owed > 0.004 ? M(r.owed) + " owed. The pot that pays it off should hold the same." : "Nothing owed.";
         else if (r.role === "saving" || r.role === "elsewhere") say = r.read ? "" : r.role === "elsewhere" ? "Not read by your bank. Update it when you check." : "";
         else if (r.holds || r.holder) {
-          var g = r.group || 0; say = r.holds ? "Keeps the money for " + short(d, r.holds) + "'s bills until a few days before each one." : "Pays the bills. Gets each one's money a few days before.";
-          if (r.status === "short") say = M(Math.abs(Math.min(r.diff, g))) + " short. " + say;
+          var g = r.group || 0, other = pc.accounts.filter(function (y) { return y.id === (r.holds || r.holder); })[0];
+          say = r.holds ? "Keeps the bills money until a few days before each bill, then it goes to " + short(d, r.holds) + "." : "Pays the bills. Each one's money arrives from " + short(d, r.holder) + " a few days before.";
+          if (other) say += " Together they have " + B.money(B.round(r.has + other.has)) + (g >= -PC_MIN0 ? ", enough for every bill until payday." : ", " + B.money(-g) + " short of the bills until payday.");
         }
         else if (r.role === "main" && r.diff < -PC_MIN0 && !pc.short) say = "Has what it needs once the moves are made";
         else if (r.status === "short") say = M(-r.diff) + " short of what it needs" + (pc.moves.some(function (m) { return m.to === r.id; }) ? ". The moves put it right." : "");
