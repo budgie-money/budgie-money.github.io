@@ -12,6 +12,13 @@
     install: function (A) {
       var B = A.B, S = A.S, V = A.SCREENS, ACT = A.ACT, E = A.esc, M = A.M, db = A.db, me = A.me, today = A.today, go = A.go, render = A.render;
       if (!B.potCheck) return;
+      // the old layout, for anyone who switched back to it: only the way back to Budgie 2 is added
+      ACT.nLayout = function (v) { A.LS.set("budgie.classic", v === "classic"); location.reload(); };
+      if (A.classic) {
+        var classicMore = V.more;
+        V.more = function () { return A.card('<div class="list">' + A.li("Use the new Budgie", "Home, Pots, Plan and the weekly check-in", "", "nLayout", "new") + "</div>") + classicMore(); };
+        return;
+      }
       var oldToday = V.today, oldPartner = V.partner, oldMore = V.more;
       V.oldtoday = oldToday;
       var easy = function () { return document.body.classList.contains("easy"); };
@@ -57,12 +64,12 @@
         ".n-ok .n-dot{background:var(--good)}.n-act .n-dot{background:var(--accent)}.n-bad .n-dot{background:var(--bad)}",
         // the shelf: every pot as a jar, filled to what's in it, with a line at what it needs
         ".n-shelf{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scroll-padding-left:16px;scrollbar-width:none}.n-shelf::-webkit-scrollbar{display:none}",
-        ".n-jar{flex:none;width:78px;border:0;background:none;padding:0;text-align:center;color:inherit;scroll-snap-align:start}",
+        ".n-jar{flex:none;min-width:76px;max-width:104px;border:0;background:none;padding:0;text-align:center;color:inherit;scroll-snap-align:start}",
         ".n-glass{display:block;position:relative;height:112px;border-radius:14px 14px 18px 18px;border:2px solid var(--line);background:var(--card);overflow:hidden}",
         ".n-fill{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--good);opacity:.9}.n-jar.short .n-fill{background:var(--bad)}.n-jar.extra .n-fill{background:var(--accent)}.n-jar.none .n-fill{background:var(--muted);opacity:.45}",
         ".n-need{display:block;position:absolute;left:-2px;right:-2px;height:0;border-top:2px dashed var(--ink);opacity:.75}",
         ".n-jar .nm{display:block;font-size:12.5px;font-weight:600;margin-top:7px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
-        ".n-jar .amt{display:block;font-family:var(--display);font-weight:700;font-size:14px;margin-top:2px}",
+        ".n-jar .amt{display:block;font-family:var(--display);font-weight:700;font-size:14px;margin-top:2px;white-space:nowrap}",
         ".n-key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 2px 0}.n-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}",
         // moves: a real sequence, so they're numbered
         ".n-moves{list-style:none;margin:6px 0 0;padding:0;counter-reset:nm}.n-moves li{counter-increment:nm;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 8px;padding:12px 0;border-top:1px solid var(--line2)}",
@@ -74,10 +81,10 @@
         ".n-ledger td:last-child{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}.n-ledger tr.tot td{font-weight:700;border-top:2px solid var(--line)}",
         ".n-ledger .sub{display:block;font-size:12.5px;color:var(--muted)}",
         // spending money
-        ".n-spend{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}",
-        ".n-sp{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);text-align:left;color:inherit;font:inherit}",
-        ".n-sp .k{font-size:13.5px;font-weight:600}.n-sp .v{font-family:var(--display);font-size:22px;font-weight:700;margin-top:4px;letter-spacing:-.3px}.n-sp .s{font-size:12.5px;color:var(--muted);margin-top:2px}",
-        ".n-sp.over .v{color:var(--bad)}",
+        ".n-spend{margin-top:4px}",
+        ".n-sp{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:12px 0;text-align:left;color:inherit;font:inherit}",
+        ".n-sp:first-child{border-top:0}.n-sp .k{font-weight:700;font-size:15.5px}.n-sp .v{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:-.3px;grid-row:span 2;text-align:right}",
+        ".n-sp .s{font-size:13px;color:var(--muted)}.n-sp.over .v{color:var(--bad)}",
         // pots screen
         ".n-pot{padding:14px 0;border-top:1px solid var(--line2)}.n-pot:first-child{border-top:0}.n-pot .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}",
         ".n-pot .nm{font-weight:700;font-size:16px}.n-pot .has{font-family:var(--display);font-size:20px;font-weight:700}",
@@ -99,7 +106,7 @@
         ".n-steps li.done .ck{background:var(--good);border-color:var(--good);color:var(--accent-ink)}.n-steps .t{font-weight:700}.n-steps .d{color:var(--muted);font-size:14px;margin-top:2px;line-height:1.4}",
         ".n-steps .btn{margin-top:10px}",
         ".n-quiet{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}",
-        "@media (max-width:360px){.n-status h2{font-size:26px}.n-jar{width:70px}}"
+        "@media (max-width:360px){.n-status h2{font-size:26px}}"
       ].join("");
       document.head.appendChild(css);
 
@@ -163,7 +170,7 @@
         var html = tiles.map(function (s) {
           var left = B.round(s.left), weekly = (s.budget.mode === "weekly") || /food|grocer/i.test(s.budget.name);
           var pace = left <= 0 ? M(-left) + " over" : weekly ? (days > 7 ? M(Math.min(left, left / days * 7)) + " a week" : "to last " + days + (days === 1 ? " day" : " days")) : s.budget.mode === "oneoff" ? "this pay month" : M(left / days) + " a day";
-          return '<button type="button" class="n-sp' + (left < 0 ? " over" : "") + '" data-a="nBudget" data-v="' + E(s.budget.id) + '"><div class="k">' + E(s.budget.name.replace(/ \(what's left\)/, "")) + '</div><div class="v">' + M(Math.max(0, left)) + '</div><div class="s">' + E(pace) + "</div></button>";
+          return '<button type="button" class="n-sp' + (left < 0 ? " over" : "") + '" data-a="nBudget" data-v="' + E(s.budget.id) + '"><span class="k">' + E(s.budget.name.replace(/ \(what's left\)/, "")) + '</span><span class="v">' + M(Math.max(0, left)) + '</span><span class="s">' + E(pace) + "</span></button>";
         }).join("");
         return A.card("<h2>Left to spend</h2>" + '<div class="n-spend">' + html + "</div>");
       }
@@ -252,6 +259,7 @@
         var pc;
         try { pc = check(); } catch (e) { console.error(e); return oldToday(); }
         var parts = [status(pc, d, p)];
+        try { if (window.BudgieHome && window.BudgieHome.earlyPayCard) parts.push(window.BudgieHome.earlyPayCard(d, p, today())); } catch (e) { console.error(e); }
         if (!pc.waiting) parts.push(shelf(pc, d));
         parts.push(movesCard(pc, d));
         parts.push(needsYou(d, p));
@@ -350,10 +358,34 @@
           A.li("Money", "Your plan payday to payday, and every payment", "", "go", "money") +
           A.li("Add a payment", "Cash, or something your bank doesn't show", "", "go", "add") +
           A.li("Ask Claude", "Questions, and things Budgie should do differently", "", "go", "ask") +
-          A.li("The old home screen", "As it was before Budgie 2", "", "go", "oldtoday") + "</div>");
+          A.li("Shops", "Which budget each shop's payments go to", "", "go", "rules") +
+          A.li("The old home screen", "As it was before Budgie 2", "", "go", "oldtoday") +
+          A.li("Use the old layout", "Today, Money and Add as tabs again", "", "nLayout", "classic") + "</div>");
         return extra + oldMore();
       };
       A.TITLES.oldtoday = function () { return ["Old home screen", "As it was before Budgie 2"]; };
+
+      // ---------- shops: which budget each shop's payments go to ----------
+      V.rules = function () {
+        var d = db(), p = me(), set = (d.set && d.set[p]) || {}, rows = [];
+        Object.keys(set).forEach(function (k) { if (/^bank\.rule\./.test(k) && set[k]) rows.push({shop: k.slice(10), budget: String(set[k]).split("|")[0], split: String(set[k]).split("|")[1] || ""}); });
+        rows.sort(function (a, b) { return a.shop < b.shop ? -1 : 1; });
+        var name = function (id) { var b = d.byId[id]; return b ? b.name : "Not a budget"; };
+        return '<p class="n-quiet" style="margin:4px 4px 10px">When a payment from your bank comes in from one of these shops, it goes to that budget without asking. Saying what a payment was for adds the shop here.</p>' +
+          A.card(rows.length ? '<div class="list">' + rows.map(function (r) { return A.li(E(r.shop.replace(/\b\w/g, function (c) { return c.toUpperCase(); })), E(name(r.budget)) + (r.split ? ", shared" : ""), "", "nRule", r.shop); }).join("") + "</div>" : '<p class="n-quiet">None yet.</p>');
+      };
+      A.TITLES.rules = function () { return ["Shops", "Which budget each one goes to"]; };
+      ACT.nRule = function (shop) {
+        var d = db(), p = me(), per = B.periodAt(d, p, today()), list = B.budgetsOf(d, p, per).filter(function (b) { return /^(daily|weekly|oneoff)$/.test(b.mode || "daily"); });
+        var cur = String(B.setting(d, p, "bank.rule." + shop, "")).split("|")[0];
+        A.openSheet("<h2>" + E(shop.replace(/\b\w/g, function (c) { return c.toUpperCase(); })) + '</h2><p class="n-quiet">Payments from here go to:</p><div class="n-chips">' +
+          list.map(function (b) { return '<button type="button" class="n-chip" data-a="nRuleSet" data-v="' + E(shop + "|" + b.id) + '" aria-pressed="' + (cur === b.id) + '">' + E(b.name) + "</button>"; }).join("") +
+          '</div><div class="two fit" style="margin-top:16px">' + btn("Forget this shop", "nRuleSet", shop + "|", "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
+      ACT.nRuleSet = function (v) {
+        var i = v.lastIndexOf("|"), shop = v.slice(0, i), id = v.slice(i + 1), was = String(B.setting(db(), me(), "bank.rule." + shop, "")), split = was.split("|")[1] || "";
+        A.setting("bank.rule." + shop, id ? id + (split ? "|" + split : "") : ""); A.closeSheet(); A.toast(id ? "Saved" : "Forgotten"); render();
+      };
 
       // ---------- actions ----------
       ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
@@ -378,7 +410,7 @@
           '<tr class="tot"><td>Spare</td><td>' + M(pc.spare) + "</td></tr>";
         A.openSheet("<h2>How " + M(pc.spare) + " spare is worked out</h2>" + '<table class="n-ledger">' + rows + "</table>" +
           '<p class="n-quiet">Money coming in counts only from the day it lands, so the spare figure is what you can use without Main ever running short before payday.' + (pc.saved ? " Budgie suggests saving it: it's in the moves." : "") + "</p>" +
-          '<div class="two fit" style="margin-top:12px">' + btn("Close", "closeSheet", "", "ghost") + "</div>");
+          '<div class="two fit" style="margin-top:12px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
       ACT.nWhy = function () {
         var d = db(), pc = check();
@@ -387,7 +419,7 @@
           return '<h3 style="margin:14px 0 2px;font-size:16px">' + E(short(d, m.from)) + " to " + E(short(d, m.to)) + ", " + M(m.amount) + "</h3>" +
             (r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
         }).join("");
-        A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "closeSheet", "", "ghost") + "</div>");
+        A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
       ACT.nMovesDone = function () {
         var pc = check(), d = db(), p = me(), bank = pc.accounts.some(function (r) { return r.bank; });
