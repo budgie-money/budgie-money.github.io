@@ -28,7 +28,19 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": left to spend, can I afford it, and you and your partner", /Left to spend/.test(home) && /Can I afford it\?/.test(home) && /You and Sophie/.test(home), home);
       ok(width + ": buttons fit on Home", (await fit(p)).length === 0, await fit(p));
       if (out && width === 384) await p.screenshot({path: path.join(out, "now-home.png"), fullPage: true});
-      // can I afford it
+      // the payday and spare tags sit on one line
+      const tags = await p.evaluate(() => [...document.querySelectorAll(".n-status .n-tags > *")].map(x => x.getBoundingClientRect().top));
+      ok(width + ": the payday and spare tags fit on one line", tags.length >= 1 && tags.every(t => Math.abs(t - tags[0]) < 2), tags);
+      // Main is judged on what it has once the moves are made
+      const mainTag = await p.evaluate(() => { const r = [...document.querySelectorAll(".n-row")].filter(x => /Main/.test(x.querySelector(".k").innerText))[0]; return r ? r.querySelector(".t").innerText : null; });
+      ok(width + ": Main's tag says enough, short or after the moves", mainTag !== null && /^(enough|enough after the moves|£[\d,.]+ short|)$/.test(mainTag), mainTag);
+      // can I afford it: which budget is a picker, not a wrapping row of buttons
+      ok(width + ": the budgets to check against are a picker", await p.locator("select#nAffordB").count() === 1 && await p.locator(".n-afford ~ .n-chips").count() === 0);
+      const firstB = await p.evaluate(() => document.querySelector("#nAffordB").options[0].value);
+      await p.selectOption("#nAffordB", firstB);
+      ok(width + ": picking a budget keeps it", await p.evaluate(() => document.querySelector("#nAffordB").value) === firstB && await p.evaluate(() => BudgieApp.S.ui.afford.budget) === firstB);
+      const funB = await p.evaluate(() => [...document.querySelector("#nAffordB").options].filter(o => /fun/i.test(o.text))[0].value);
+      await p.selectOption("#nAffordB", funB);
       await p.fill("#nAffordAmt", "5"); await tap(p, "nAfford");
       ok(width + ": £5 of fun is a yes", /^Yes/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "99999"); await tap(p, "nAfford");

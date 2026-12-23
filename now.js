@@ -92,6 +92,7 @@
         ".n-h{font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.3px;margin:26px 4px 4px}.n-h + p{margin:0 4px 8px;color:var(--muted);font-size:14px}",
         // can I afford it
         ".n-afford{display:flex;gap:8px;margin-top:10px}.n-afford input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:18px;font-family:var(--display);font-weight:700}",
+        ".n-from{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--muted)}.n-from select{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;font-size:15px;font-weight:600}",
         ".n-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.n-chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;color:inherit}",
         ".n-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}",
         ".n-answer{margin-top:12px;padding:14px;border-radius:14px;background:var(--soft);line-height:1.45}.n-answer b{font-family:var(--display);font-size:18px;display:block;margin-bottom:4px}",
@@ -102,7 +103,8 @@
         ".n-steps li.done .ck{background:var(--good);border-color:var(--good);color:var(--accent-ink)}.n-steps .t{font-weight:700}.n-steps .d{color:var(--muted);font-size:14px;margin-top:2px;line-height:1.4}",
         ".n-steps .btn{margin-top:10px}",
         ".n-quiet{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}",
-        "@media (max-width:360px){.n-status h2{font-size:26px}}"
+        "body.easy .n-status .n-tags{flex-direction:column;align-items:stretch}",
+        "@media (max-width:360px){.n-status h2{font-size:26px}.n-status .n-tags{gap:6px}.n-tag{font-size:13px;padding:6px 9px;gap:4px}}"
       ].join("");
       document.head.appendChild(css);
 
@@ -115,7 +117,7 @@
         else if (moves.length) { head = moves.length === 1 ? "One move to make" : moves.length + " moves to make"; sub = "Then every pot has what it needs until payday."; cls = "n-act"; }
         else if (S.ui.nowWaiting) { head = "Checking your moves"; sub = "Your bank will show them in a minute or two."; cls = "n-act"; }
         else { head = "All set"; sub = "Every pot has what it needs until payday."; cls = "n-ok"; }
-        var tags = '<span class="n-tag ' + cls + '"><span class="n-dot"></span>' + (days <= 0 ? "Payday today" : days === 1 ? "Payday tomorrow" : "Payday " + (easy() ? "on " : "") + day(per.next) + ", " + days + " days") + "</span>";
+        var tags = '<span class="n-tag ' + cls + '"><span class="n-dot"></span>' + (days <= 0 ? "Payday today" : days === 1 ? "Payday tomorrow" : easy() ? "Payday on " + day(per.next) + ", in " + days + " days" : "Payday in " + days + " days") + "</span>";
         if (!pc.waiting) tags += '<button type="button" class="n-tag" data-a="nSpare"><b>' + M(pc.spare) + "</b> spare</button>";
         return '<section class="n-status ' + cls + '"><h2>' + E(head) + "</h2><p>" + E(sub) + '</p><div class="n-tags">' + tags + "</div></section>";
       }
@@ -127,11 +129,12 @@
         var rows = [];
         pc.accounts.forEach(function (r) {
           if (!(r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer) || r.holder) return;
-          var has = r.has, need = r.need, name = r.name, status = r.status;
+          var has = r.has, need = r.role === "main" ? r.keep : r.need, name = r.name, status = r.status;
           if (r.holds) { var x = pc.accounts.filter(function (y) { return y.id === r.holds; })[0]; if (x) { has = B.round(r.has + x.has); need = B.round(r.need + x.need); name = short(d, r.id) + " and " + short(d, x.id); status = (r.group || 0) < -1 ? "short" : "ok"; } }
-          if (r.role === "main" && status === "ok" && has < need - 1) status = pc.moves.some(function (m) { return m.to === r.id; }) ? "after" : "short";
-          var diff = B.round(has - need), tag = status === "short" ? M(-diff) + " short" : status === "extra" ? M(diff) + " extra" : status === "after" ? "after the moves" : need > 0 ? "enough" : "";
-          rows.push('<button type="button" class="n-row" data-a="nPot" data-v="' + E(r.id) + '"><span class="k">' + E(name) + '</span><span class="v">' + M(has) + '</span><span class="s">' + (need > 0 ? "Needs " + M(need) + " until payday" : "Nothing to cover") + '</span><span class="t ' + (status === "after" ? "extra" : status) + '">' + E(tag) + "</span></button>");
+          // Main pays for the moves and is paid back by them: it's judged on what it has once they're made
+          if (r.role === "main" && status === "ok" && pc.moves.length && Math.abs(r.after - r.has) > 0.004) status = r.after >= need - 1 ? "after" : "short";
+          var diff = B.round(has - need), tag = status === "short" ? M(-diff) + " short" : status === "extra" ? M(diff) + " extra" : status === "after" ? "enough after the moves" : need > 0 ? "enough" : "";
+          rows.push('<button type="button" class="n-row" data-a="nPot" data-v="' + E(r.id) + '"><span class="k">' + E(name) + '</span><span class="v">' + M(has) + '</span><span class="s">' + (need > 0 ? "Needs " + M(need) + " until payday" : "Nothing to cover") + '</span><span class="t ' + (status === "after" ? "ok" : status) + '">' + E(tag) + "</span></button>");
         });
         var read = pc.accounts.filter(function (r) { return r.bank && r.read; }).map(function (r) { return r.read; }).sort().pop();
         return A.card('<div class="n-head"><h2>' + E(potsWord()) + "</h2><small>" + (read ? "From your bank, " + (read === today() ? "today" : day(read)) : "") + '</small></div><div class="n-rows">' + rows.join("") + "</div>");
@@ -181,8 +184,9 @@
       function affordCard(pc, d, p) {
         var per = pc.period, st = B.budgetState(d, p, per), list = Object.keys(st).map(function (id) { return st[id].budget; }).filter(function (b) { return b && /^(daily|weekly|oneoff)$/.test(b.mode || "daily"); });
         var f = S.ui.afford = S.ui.afford || {}; if (!f.budget && list.length) f.budget = (list.filter(function (b) { return /fun|spend/i.test(b.name); })[0] || list[0]).id;
-        var chips = list.map(function (b) { return '<button type="button" class="n-chip" data-a="nAffordB" data-v="' + E(b.id) + '" aria-pressed="' + (f.budget === b.id) + '">' + E(b.name.replace(/ and spending/, "").replace(/ \(what's left\)/, "")) + "</button>"; }).join("");
-        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div class="n-chips">' + chips + "</div>" + (f.answer ? f.answer : ""));
+        var opts = list.map(function (b) { return '<option value="' + E(b.id) + '"' + (f.budget === b.id ? " selected" : "") + ">" + E(b.name.replace(/ \(what's left\)/, "")) + "</option>"; }).join("");
+        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div>' +
+          (list.length > 1 ? '<label class="n-from"><span>Out of</span><select id="nAffordB" aria-label="Out of which budget">' + opts + "</select></label>" : "") + (f.answer ? f.answer : ""));
       }
       function afford(amount, budgetId) {
         var d = db(), p = me(), pc = check(), per = pc.period, st = B.budgetState(d, p, per), s = st[budgetId], days = Math.max(1, B.diff(today(), per.next));
@@ -302,26 +306,28 @@
           say = r.holds ? "Keeps the bills money until a few days before each bill, then it goes to " + short(d, r.holds) + "." : "Pays the bills. Each one's money arrives from " + short(d, r.holder) + " a few days before.";
           if (other) say += " Together they have " + B.money(B.round(r.has + other.has)) + (g >= -PC_MIN0 ? ", enough for every bill until payday." : ", " + B.money(-g) + " short of the bills until payday.");
         }
-        else if (r.role === "main" && r.diff < -PC_MIN0 && !pc.short) say = "Has what it needs once the moves are made";
+        else if (r.role === "main" && !pc.short && pc.moves.length && Math.abs(r.after - r.has) > 0.004) say = M(r.after) + " once the moves are made, which is what it needs";
         else if (r.status === "short") say = M(-r.diff) + " short of what it needs" + (pc.moves.some(function (m) { return m.to === r.id; }) ? ". The moves put it right." : "");
         else if (r.status === "extra") say = M(r.diff) + " more than it needs";
         else if (r.need > 0) say = "Has what it needs";
         else if (r.role === "main") say = "Nothing it has to cover";
-        if (r.role === "main" && cls === "ok" && r.diff < -PC_MIN0) cls = "extra";
+        if (r.role === "main" && cls === "ok" && r.has < r.keep - PC_MIN0) cls = "extra";
         // (a pot and the pot keeping its money: the bar is the two together)
         var pair = (r.holds || r.holder) && pc.accounts.filter(function (y) { return y.id === (r.holds || r.holder); })[0];
-        var has = pair ? B.round(r.has + pair.has) : r.has, need = pair ? B.round(r.need + pair.need) : r.need;
+        var has = pair ? B.round(r.has + pair.has) : r.has, need = pair ? B.round(r.need + pair.need) : r.role === "main" ? r.keep : r.need;
         var top = Math.max(has, need, 1), bar = (r.role === "elsewhere" || r.role === "credit" || (r.role === "saving" && !(r.need > 0))) ? "" :
           '<div class="n-bar ' + cls + '"><i style="width:' + (Math.max(0, Math.min(1, has / top)) * 100).toFixed(1) + '%"></i>' + (need > 0 ? '<b style="left:calc(' + (Math.min(1, need / top) * 100).toFixed(1) + '% - 1px)"></b>' : "") + "</div>";
-        var needs = r.needs.length ? '<details><summary>' + (r.need > 0 ? "Needs " + M(r.need) + " until payday" : "Coming in before payday") + "</summary>" + ledger(r) + "</details>" : "";
+        var needs = r.needs.length ? '<details><summary>' + (need > 0 ? "Needs " + M(need) + " until payday" : "Coming in before payday") + "</summary>" + ledger(r) + "</details>" : "";
         if (r.role === "elsewhere" && V.lisa && r.kind === "lisa") needs += '<div class="two fit" style="margin-top:8px">' + btn("Update it", "go", "lisa", "ghost") + "</div>";
         return '<div class="n-pot" id="pot-' + E(r.id) + '"><div class="top"><span class="nm">' + E(r.name) + '</span><span class="has">' + M(r.has) + "</span></div>" + bar + (say ? '<div class="say ' + (cls === "short" || cls === "extra" ? cls : "") + '">' + E(say).replace(/^(£[\d,.]+|−£[\d,.]+)/, "$1") + "</div>" : "") + needs + "</div>";
       }
       function ledger(r) {
-        var lines = r.needs.slice().sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
+        var keep = r.role === "main" && r.keep !== undefined, saves = keep ? r.needs.filter(function (n) { return n.kind === "save"; }) : [];
+        var lines = r.needs.filter(function (n) { return saves.indexOf(n) < 0; }).sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
         var rows = collapse(lines).map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.many ? day(n.date) + " to " + day(n.until) : (n.late ? "Was due " : "Due ") + day(n.date)) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
-        var sum = B.round(lines.reduce(function (s, n) { return s + n.amount; }, 0)), peak = r.need;
-        return '<table class="n-ledger">' + rows + '<tr class="tot"><td>Needs' + (Math.abs(sum - peak) > 0.005 ? '<span class="sub">The most it has to hold on any one day, as money comes in before some bills</span>' : "") + "</td><td>" + M(peak) + "</td></tr></table>";
+        var sum = B.round(lines.reduce(function (s, n) { return s + n.amount; }, 0)), peak = keep ? r.keep : r.need;
+        var out = saves.map(function (n) { return '<tr><td>' + E(n.what) + '<span class="sub">Goes out in the moves</span></td><td>' + M(n.amount) + "</td></tr>"; }).join("");
+        return '<table class="n-ledger">' + rows + '<tr class="tot"><td>Needs' + (Math.abs(sum - peak) > 0.005 ? '<span class="sub">The most it has to hold on any one day, as money comes in before some bills</span>' : "") + "</td><td>" + M(peak) + "</td></tr>" + out + "</table>";
       }
 
       // ---------- Plan ----------
@@ -396,6 +402,7 @@
       // ---------- actions ----------
       ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
       ACT.nBudget = function (id) { go("payments", {budget: id}); };
+      document.addEventListener("change", function (e) { if (e.target && e.target.id === "nAffordB") ACT.nAffordB(e.target.value); });
       ACT.nAffordB = function (id) { var f = S.ui.afford = S.ui.afford || {}; f.budget = id; var el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) f.answer = afford(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); render(); };
       ACT.nAfford = function () {
         var f = S.ui.afford = S.ui.afford || {}, el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
@@ -423,7 +430,7 @@
         var body = pc.moves.map(function (m) {
           var r = pc.accounts.filter(function (x) { return x.id === (m.kind === "out" ? m.to : m.from); })[0];
           return '<h3 style="margin:14px 0 2px;font-size:16px">' + E(short(d, m.from)) + " to " + E(short(d, m.to)) + ", " + M(m.amount) + "</h3>" +
-            (r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
+            (r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.role === "main" ? r.keep : r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
         }).join("");
         A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };

@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "2.0.3";
+  var VERSION = "2.0.4";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -2585,6 +2585,10 @@
       else if (r.group !== undefined) r.status = r.group < -PC_MIN || (r.holder && r.diff < -PC_MIN) ? "short" : "ok";
       else r.status = r.diff < -PC_MIN ? "short" : r.diff >= PC_MIN && (r.role === "spend" || payerPot[r.id]) ? "extra" : "ok";
       r.payer = !!payerPot[r.id];
+      // after: what it has once the moves are made. keep: what it needs for itself (Main's need counts the saving that
+      // waits in it before going out in the moves; keep doesn't, so has-after and keep can be compared directly)
+      r.after = round(r.has + (r.id === main ? -mv.reduce(function (s, m) { return s + (m.kind === "out" ? m.amount : -m.amount); }, 0) : c));
+      r.keep = r.role === "main" ? peak(r.needs.filter(function (n) { return n.kind !== "save"; })) : r.need;
     });
     return out;
   }

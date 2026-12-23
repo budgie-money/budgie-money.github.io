@@ -131,5 +131,18 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("once you've said it isn't your pay, it's spare like any money in", no.spare > base.spare + 2000, [no.spare, base.spare]);
 }
 
+// --- after the moves: every account's balance once they're made; Main is judged on what it keeps for itself (the saving
+// that waits in it goes out in the moves)
+{
+  const {pc} = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 400}));
+  const m = acc(pc, "e-main"), net = pc.moves.reduce((s, x) => s + (x.to === "e-main" ? x.amount : x.from === "e-main" ? -x.amount : 0), 0);
+  ok("Main after the moves is what it has plus what comes in less what goes out", near(m.after, m.has + net), [m.after, m.has, net]);
+  pc.accounts.filter(a => a.id !== "e-main").forEach(a => { const mv = pc.moves.filter(x => x.from === a.id || x.to === a.id).reduce((s, x) => s + (x.to === a.id ? x.amount : -x.amount), 0); ok(a.id + " after the moves adds up", near(a.after, a.has + mv), [a.after, a.has, mv]); });
+  const saving = m.needs.filter(n => n.kind === "save").reduce((s, n) => s + n.amount, 0);
+  ok("Main's keep leaves out the saving that goes out in the moves", saving > 0 && m.keep <= m.need - saving + 0.011, [m.keep, m.need, saving]);
+  ok("and once the moves are made Main has at least what it keeps", m.after >= m.keep - 1 || pc.short > 0, [m.after, m.keep, pc.short]);
+  ok("a pot's keep is its need", pc.accounts.filter(a => a.role !== "main").every(a => a.keep === a.need));
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
