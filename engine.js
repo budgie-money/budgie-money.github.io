@@ -2450,22 +2450,24 @@
       var amt = r.pool ? (r.pool.closed ? 0 : Math.max(0, (+r.pool.estimate || 0) - (+r.pool.actual || 0))) : (r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount);
       if (!(amt > 0.004)) return;
       var acc = r.account || main, h = holdOf(db, acc), at = h && diff(date, r.date) > holdDays(db, acc) ? h : acc;
+      // (one due by today is in the balance already, unless the bank read the account since and didn't see it go)
+      if (r.date <= date && !(read[acc] && r.date <= read[acc])) return;
       add(at, r.name, amt, {kind: "bill", date: r.date, late: r.status === "late", item: r.item ? r.item.id || r.item : r.id});
     });
     // yearly costs being saved up for
     var pl = planFor(db, p, per);
     Object.keys(pl.setAside || {}).forEach(function (id) { var b = db.byId[id]; if (!b || b.person !== p) return; var acc = b.account || main; add(holdOf(db, acc) || acc, "Saved for " + b.name, pl.setAside[id], {kind: "setaside", item: id}); });
-    // money your partner pays into one of your pots before payday (a rent share, say) covers that much of its bills
-    db.transfers.forEach(function (t) {
-      if (t.to !== p || t.from === p) return;
-      occurrences(db, t, date, per.next).forEach(function (o) {
-        if (o.paid || o.skipped) return;
-        var acc = t.toAccount || main, own = row[acc] ? row[acc].needs.reduce(function (s, n) { return s + (n.kind === "bill" ? n.amount : 0); }, 0) : 0, h = holdOf(db, acc);
-        var here = Math.min(o.amount, Math.max(0, own)), rest = round(o.amount - here), who = person(db, t.from).name || "Your partner";
-        if (here > 0.004) add(acc, who + "'s " + (t.name || t.purpose || "payment") + " on " + nice(o.date), -here, {kind: "in", date: o.date});
-        if (rest > 0.004) add(h || acc, who + "'s " + (t.name || t.purpose || "payment") + " on " + nice(o.date), -rest, {kind: "in", date: o.date});
+    // money coming in before payday that isn't pay (a rent share from your partner, money from family): it covers what goes
+    // out of that account after it lands, never before (pay itself is next pay period's)
+    var incoming = function (it, acc, label) {
+      occurrences(db, it, date, per.next).forEach(function (o) {
+        if (o.paid || o.skipped || o.date <= date) return;
+        var a = acc || main; if (!row[a]) return;
+        add(a, label + " on " + nice(o.date), -o.amount, {kind: "in", date: o.date});
       });
-    });
+    };
+    db.income.forEach(function (i) { if (i.person === p && !toBool(i.isPay) && String(i.unit || "month") !== "once") incoming(i, i.account, i.name); });
+    db.transfers.forEach(function (t) { if (t.to === p && t.from !== p) incoming(t, t.toAccount, (person(db, t.from).name || "Your partner") + "'s " + (t.name || t.purpose || "payment").toLowerCase()); });
     // what's owed on a credit card waits in the pot that pays it off (the Flex pot always matches the Flex balance)
     var payerPot = dict();
     list.forEach(function (c) {
@@ -2491,17 +2493,31 @@
     if (partnerOf(db, p)) { var bt = between(db, p, date); if (bt.iOwe > 0.004) add(main, "What you owe " + (person(db, partnerOf(db, p)).name || "your partner"), bt.iOwe, {kind: "owe"}); }
     if (cfg && +cfg.buffer > 0) add(main, "Kept in the main account as a buffer", +cfg.buffer, {kind: "buffer"});
     // each account's need against what it has (a pot and the pot keeping its money are one pot of money)
-    list.forEach(function (r) { r.need = round(Math.max(0, r.needs.reduce(function (s, n) { return s + n.amount; }, 0))); r.diff = round(r.has - r.need); });
+    // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
+    // (so money due in before a bill covers it, but not one due before it)
+    var peak = function (lines) {
+      var ls = lines.slice().sort(function (x, y) { var dx = x.date || date, dy = y.date || date; return dx < dy ? -1 : dx > dy ? 1 : (x.amount < 0) - (y.amount < 0); });
+      var run = 0, top = 0; ls.forEach(function (n) { run += n.amount; if (run > top) top = run; }); return round(top);
+    };
+    list.forEach(function (r) { r.need = peak(r.needs); r.diff = round(r.has - r.need); });
+    // a pot and the pot keeping its money are one pot of money: the bills pot needs its next few days' bills (less what
+    // lands in it first), the pot keeping the money needs the rest
+    list.forEach(function (r) {
+      var h = holdOf(db, r.id), hr = h && row[h]; if (!hr) return;
+      var both = peak(r.needs.concat(hr.needs)), near = peak(r.needs);
+      r.need = near; r.diff = round(r.has - near); hr.need = round(Math.max(0, both - near)); hr.diff = round(hr.has - hr.need);
+      r.group = hr.group = round(r.has + hr.has - both); r.holder = h; hr.holds = r.id;
+    });
     var change = dict(), why = dict(), note = function (acc, what, amount) { (why[acc] = why[acc] || []).push({what: what, amount: round(amount)}); };
     var bump = function (acc, amt) { change[acc] = round((change[acc] || 0) + amt); };
     var grouped = dict();
     list.forEach(function (r) {
-      if (grouped[r.id] || r.role === "main" || r.role === "credit" || r.role === "elsewhere" || r.role === "saving") return;
+      if (grouped[r.id] || r.holds || r.role === "main" || r.role === "credit" || r.role === "elsewhere" || r.role === "saving") return;
       var h = holdOf(db, r.id), hr = h && row[h];
       if (hr) {
         grouped[r.id] = grouped[h] = true;
         // the bills pot needs its near bills now; the pot keeping the money needs the rest
-        var gd = round(r.diff + hr.diff);
+        var gd = r.group;
         if (r.diff < -PC_MIN) {
           var take = round(Math.min(-r.diff, Math.max(0, hr.has)));
           if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
@@ -2515,22 +2531,16 @@
     var mainRow = row[main], mainNeed = mainRow ? mainRow.need : 0, mainHas = mainRow ? mainRow.has : 0;
     var outOfMain = function () { var t = 0; Object.keys(change).forEach(function (a) { if (a !== main && change[a] > 0) t += change[a]; }); return t; };
     var avail = round(mainHas - mainNeed - outOfMain());
-    if (avail < -PC_MIN) {
-      // first from what spending pots and a card's pot hold over what they need, the most first, then the fallback pot
-      var spares = list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.diff - Math.max(0, change[r.id] || 0) >= PC_MIN; })
-        .sort(function (a, b) { return (payerPot[a.id] ? 0 : 1) - (payerPot[b.id] ? 0 : 1) || b.diff - a.diff; });
-      spares.forEach(function (r) {
-        if (avail >= -PC_MIN) return;
-        var take = round(Math.min(r.diff, -avail)); if (take < PC_MIN) return;
-        bump(r.id, -take); note(r.id, "More than " + r.name + " needs", -take); avail = round(avail + take);
-      });
-      if (avail < -PC_MIN && fb && row[fb] && row[fb].has >= PC_MIN) {
-        var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Not enough anywhere else", -tk); avail = round(avail + tk);
-      }
+    // a spending pot (or a card's pot) holding more than it needs gives the rest back: something it was for was paid from
+    // somewhere else. Then, if the main account still can't cover everything, the fallback pot
+    list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.group === undefined && r.diff >= PC_MIN; })
+      .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); });
+    if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
+      var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Not enough anywhere else", -tk); avail = round(avail + tk);
     }
-    out.short = avail < -PC_MIN ? round(-avail) : 0;
+    out.short = avail < -5 ? round(-avail) : 0;
     // saving that hasn't gone yet, and what's spare after everything (to savings, if you save what's spare as it comes)
-    if (avail >= -PC_MIN) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); });
+    if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); });
     out.spare = round(Math.max(0, avail));
     if (cfg && out.spare >= 5 && !out.short && (cfg.when !== "payday" || (date === per.start && per.pay))) {
       var left = out.spare;
@@ -2556,6 +2566,7 @@
       if (r.role === "main") r.status = out.short ? "short" : "ok";
       else if (r.role === "elsewhere" || r.role === "saving") r.status = "";
       else if (r.role === "credit") r.status = "";
+      else if (r.group !== undefined) r.status = r.group < -PC_MIN || (r.holder && r.diff < -PC_MIN) ? "short" : "ok";
       else r.status = r.diff < -PC_MIN ? "short" : r.diff >= PC_MIN && (r.role === "spend" || payerPot[r.id]) ? "extra" : "ok";
       r.payer = !!payerPot[r.id];
     });

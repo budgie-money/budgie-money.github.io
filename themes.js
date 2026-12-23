@@ -1,12 +1,13 @@
 /* Budgie themes: light, dark, a choice of colour, and a few special looks. */
 (function () {
-  var LIGHT = {bg: "#F3F5F8", card: "#FFFFFF", ink: "#17202B", muted: "#566273", line: "#DFE4EA", line2: "#EEF1F4", track: "#E7EBF0", good: "#1F6E47", warn: "#9A4A06", bad: "#A3271A", "accent-ink": "#FFFFFF", "hero-ink": "#FFFFFF",
+  // Budgie 2: night royal blue, with lime for "enough" and magenta for "short" (the app icons' colours)
+  var LIGHT = {bg: "#EEF1FA", card: "#FFFFFF", ink: "#121A3A", muted: "#525D86", line: "#D6DCF0", line2: "#E7EBF7", track: "#E1E6F5", good: "#3F7A00", warn: "#9A5800", bad: "#B5165F", "accent-ink": "#FFFFFF", "hero-ink": "#FFFFFF",
     // each kind of money has its own colour everywhere it shows: coming in, bills, spending, saving (the same whatever the theme colour)
-    "k-in": "#1F7A4D", "k-bill": "#6B4FBB", "k-spend": "#2369A8", "k-save": "#B07A12"};
-  var DARK = {bg: "#0F141B", card: "#18202A", ink: "#E6ECF3", muted: "#A3B0BF", line: "#2A3542", line2: "#222C37", track: "#2A3542", good: "#6FD39C", warn: "#F2A766", bad: "#FF8A7A", "accent-ink": "#0C1724", "hero-ink": "#0C1724",
-    "k-in": "#6FD39C", "k-bill": "#B8A3F2", "k-spend": "#7DB8EE", "k-save": "#EBC064"};
+    "k-in": "#3F7A00", "k-bill": "#7A3FC2", "k-spend": "#2F4FD8", "k-save": "#A86A00"};
+  var DARK = {bg: "#0D1530", card: "#162048", ink: "#EEF2FF", muted: "#A9B3DA", line: "#29356E", line2: "#1F2A5A", track: "#25306A", good: "#A6E04A", warn: "#F5B54A", bad: "#F25FA6", "accent-ink": "#0D1530", "hero-ink": "#0D1530",
+    "k-in": "#A6E04A", "k-bill": "#C3A6FF", "k-spend": "#8DA4FF", "k-save": "#F5C661"};
   var COLOURS = {
-    blue: {name: "Blue", light: "#2E5E8C", dark: "#7FB0E0", softL: "#E3ECF5", softD: "#1E2D3D"},
+    blue: {name: "Royal blue", light: "#2F4FD8", dark: "#8DA4FF", softL: "#E4E9FC", softD: "#1E2A5E"},
     green: {name: "Green", light: "#2F7D6D", dark: "#6CC4AE", softL: "#E2F1ED", softD: "#1F3631"},
     purple: {name: "Purple", light: "#5E43A0", dark: "#B7A2E8", softL: "#ECE7F7", softD: "#2A2340"},
     orange: {name: "Orange", light: "#A84C08", dark: "#F2A766", softL: "#F8EBDF", softD: "#3A2A1C"},
@@ -45,9 +46,10 @@
     else {
       var c = own(COLOURS, t.colour) || COLOURS.blue;
       vars = Object.assign({}, dark ? DARK : LIGHT, {accent: dark ? c.dark : c.light, soft: dark ? c.softD : c.softL, hero: dark ? c.dark : c.light,
-        font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Plus Jakarta Sans', system-ui, sans-serif", radius: "16px", pattern: "none"});
+        font: "'Atkinson Hyperlegible Next', 'Plus Jakarta Sans', system-ui, sans-serif", head: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif", radius: "18px", pattern: "none"});
     }
-    if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; }
+    vars.display = sp ? vars.head || vars.font : vars.head;
+    if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; vars.display = vars.head; }
     vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px";
     var root = document.documentElement;
     Object.keys(vars).forEach(function (k) { root.style.setProperty("--" + k, vars[k]); });

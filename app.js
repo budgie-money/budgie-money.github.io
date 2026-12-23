@@ -186,7 +186,7 @@
   // ---------- navigation ----------
   // History: the phone's Back button walks back through screens and sheets. `depth` counts the history
   // entries Budgie has added above the first one, so Back never needs more presses than there are steps.
-  var TABS = ["today", "money", "add", "partner", "more"];
+  var TABS = ["today", "pots", "partner", "plan", "more"];
   var NAV = {depth: 0, sheet: false, ignore: 0};
   function histPush() { try { history.pushState({b: 1}, ""); NAV.depth++; } catch (e) {} }
   function histBack(n) { n = Math.min(n, NAV.depth); if (n <= 0) return; NAV.ignore++; NAV.depth -= n; try { history.go(-n); } catch (e) { NAV.ignore--; } }
@@ -351,9 +351,8 @@
     if (!me()) { $("#nav").innerHTML = ""; return; }
     var cur = S.view.s, inMore = TABS.indexOf(cur) < 0 || cur === "more";
     var b = function (s, label, ic, on) { return '<button type="button" data-a="tab" data-v="' + s + '"' + (on ? ' aria-current="page"' : "") + ">" + icon(ic, 24) + esc(label) + "</button>"; };
-    $("#nav").innerHTML = '<div class="in">' + b("today", "Today", "home", cur === "today") + b("money", "Money", "chart", cur === "money") +
-      '<button type="button" data-a="tab" data-v="add" aria-label="Add a payment"' + (cur === "add" ? ' aria-current="page"' : "") + '><span class="plus">' + icon("plus", 26) + "</span></button>" +
-      b("partner", shortName(person(partner()).name) || "Partner", "people", cur === "partner") + b("more", "More", "grid", inMore && cur !== "today" && cur !== "money" && cur !== "add" && cur !== "partner") + "</div>";
+    $("#nav").innerHTML = '<div class="in">' + b("today", "Home", "home", cur === "today") + b("pots", cap(potWord(true)), "basket", cur === "pots") +
+      b("partner", shortName(person(partner()).name) || "Partner", "people", cur === "partner") + b("plan", "Plan", "cal", cur === "plan") + b("more", "More", "grid", inMore && TABS.indexOf(cur) < 0 || cur === "more") + "</div>";
   }
   // a background refresh (sync, coming back to the app) mustn't wipe a half-filled form or close the keyboard
   function formBusy() {

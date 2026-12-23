@@ -156,5 +156,6 @@
     if(window.BudgiePlanning) window.BudgiePlanning.install(A);
     if(window.BudgieCooldown) window.BudgieCooldown.install(A);
     if(window.BudgieHome) window.BudgieHome.install(A);
+    if(window.BudgieNow) window.BudgieNow.install(A);
   }};
 })();
