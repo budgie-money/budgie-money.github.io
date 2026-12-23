@@ -1,0 +1,385 @@
+/* Budgie 2: the screens you use every day, built round the questions the two of you kept asking.
+   Everything starts from what's really in the bank. Each pot shows what it has, what it has to cover before payday,
+   and whether that's enough; the moves come from those numbers (Budgie.potCheck), so it doesn't matter how the money
+   is moved, and nothing is ticked off: a move is done when the bank shows it.
+   - Home: are we OK, what to move, what's spare, can I afford it, what's left to spend, what's owed between you
+   - Pots: every pot against what it needs, with the reasons
+   - Plan: payday, goals, bills coming up and the year ahead
+   - The weekly check-in: new payments, the moves, the week ahead. Two minutes, once a week. */
+(function () {
+  "use strict";
+  window.BudgieNow = {
+    install: function (A) {
+      var B = A.B, S = A.S, V = A.SCREENS, ACT = A.ACT, E = A.esc, M = A.M, db = A.db, me = A.me, today = A.today, go = A.go, render = A.render;
+      if (!B.potCheck) return;
+      var oldToday = V.today, oldPartner = V.partner, oldMore = V.more;
+      V.oldtoday = oldToday;
+      var easy = function () { return document.body.classList.contains("easy"); };
+      var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      // dates in full for easy read, short otherwise (the year only when it isn't this year)
+      var day = function (iso, long) {
+        if (!iso) return "";
+        var d = new Date(iso + "T12:00:00Z"), y = iso.slice(0, 4) !== today().slice(0, 4) ? " " + iso.slice(0, 4) : "";
+        if (long || easy()) return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + y;
+        return B.nice(iso) + y;
+      };
+      var when = function (iso) {
+        var n = B.diff(today(), iso);
+        if (n === 0) return "today"; if (n === 1) return "tomorrow"; if (n === -1) return "yesterday";
+        return n > 1 && n < 7 ? "on " + DAYS[new Date(iso + "T12:00:00Z").getUTCDay()] : "on " + day(iso);
+      };
+      var btn = function (label, a, v, cls) { return '<button type="button" class="btn ' + (cls || "") + '" data-a="' + a + '"' + (v !== undefined ? ' data-v="' + E(v) + '"' : "") + ">" + E(label) + "</button>"; };
+      var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };
+      var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n; };
+      var partnerName = function () { var q = A.partner(); return q ? (A.person(q).name || "your partner") : ""; };
+      var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
+
+      var css = document.createElement("style");
+      css.textContent = [
+        // the status line: one plain sentence that says where you stand
+        ".n-status{padding:22px 4px 6px}.n-status h2{font-family:var(--display);font-size:30px;line-height:1.08;letter-spacing:-.6px;font-weight:700;margin:0;max-width:16ch}",
+        ".n-status p{margin:10px 0 0;color:var(--muted);font-size:15px;line-height:1.45}.n-status .n-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}",
+        ".n-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;background:var(--card)}",
+        ".n-tag b{font-family:var(--display);font-weight:700}.n-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}",
+        ".n-ok .n-dot{background:var(--good)}.n-act .n-dot{background:var(--accent)}.n-bad .n-dot{background:var(--bad)}",
+        // the shelf: every pot as a jar, filled to what's in it, with a line at what it needs
+        ".n-shelf{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity;scrollbar-width:none}.n-shelf::-webkit-scrollbar{display:none}",
+        ".n-jar{flex:none;width:78px;border:0;background:none;padding:0;text-align:center;color:inherit;scroll-snap-align:start}",
+        ".n-glass{display:block;position:relative;height:112px;border-radius:14px 14px 18px 18px;border:2px solid var(--line);background:var(--card);overflow:hidden}",
+        ".n-fill{display:block;position:absolute;left:0;right:0;bottom:0;background:var(--good);opacity:.9}.n-jar.short .n-fill{background:var(--bad)}.n-jar.extra .n-fill{background:var(--accent)}.n-jar.none .n-fill{background:var(--muted);opacity:.45}",
+        ".n-need{display:block;position:absolute;left:-2px;right:-2px;height:0;border-top:2px dashed var(--ink);opacity:.75}",
+        ".n-jar .nm{display:block;font-size:12.5px;font-weight:600;margin-top:7px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
+        ".n-jar .amt{display:block;font-family:var(--display);font-weight:700;font-size:14px;margin-top:2px}",
+        ".n-key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 2px 0}.n-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}",
+        // moves: a real sequence, so they're numbered
+        ".n-moves{list-style:none;margin:6px 0 0;padding:0;counter-reset:nm}.n-moves li{counter-increment:nm;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 8px;padding:12px 0;border-top:1px solid var(--line2)}",
+        ".n-moves li:first-child{border-top:0}.n-moves li:before{content:counter(nm);font-family:var(--display);font-weight:700;font-size:18px;color:var(--accent);grid-row:span 2}",
+        ".n-moves .ft{font-weight:600;line-height:1.3}.n-moves .ft span{color:var(--muted);font-weight:500}.n-moves .am{font-family:var(--display);font-weight:700;font-size:17px;text-align:right}",
+        ".n-moves .wy{grid-column:2 / 4;font-size:13.5px;color:var(--muted);line-height:1.4}",
+        // a plain ledger: how a figure is worked out, line by line, like a bank statement
+        ".n-ledger{width:100%;border-collapse:collapse;margin-top:8px;font-size:14.5px}.n-ledger td{padding:7px 0;border-top:1px solid var(--line2);vertical-align:top}",
+        ".n-ledger td:last-child{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}.n-ledger tr.tot td{font-weight:700;border-top:2px solid var(--line)}",
+        ".n-ledger .sub{display:block;font-size:12.5px;color:var(--muted)}",
+        // spending money
+        ".n-spend{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}",
+        ".n-sp{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);text-align:left;color:inherit;font:inherit}",
+        ".n-sp .k{font-size:13.5px;font-weight:600}.n-sp .v{font-family:var(--display);font-size:22px;font-weight:700;margin-top:4px;letter-spacing:-.3px}.n-sp .s{font-size:12.5px;color:var(--muted);margin-top:2px}",
+        ".n-sp.over .v{color:var(--bad)}",
+        // pots screen
+        ".n-pot{padding:14px 0;border-top:1px solid var(--line2)}.n-pot:first-child{border-top:0}.n-pot .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}",
+        ".n-pot .nm{font-weight:700;font-size:16px}.n-pot .has{font-family:var(--display);font-size:20px;font-weight:700}",
+        ".n-bar{position:relative;height:10px;border-radius:6px;background:var(--track);margin:10px 0 8px;overflow:visible}.n-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
+        ".n-bar.short i{background:var(--bad)}.n-bar.extra i{background:var(--accent)}.n-bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}",
+        ".n-pot .say{font-size:14px;line-height:1.4}.n-pot .say.short{color:var(--bad);font-weight:600}.n-pot .say.extra{color:var(--accent);font-weight:600}",
+        ".n-pot details{margin-top:6px}.n-pot summary{cursor:pointer;font-size:13.5px;color:var(--muted);list-style:none}.n-pot summary::-webkit-details-marker{display:none}",
+        ".n-pot summary:before{content:'+ ';font-weight:700}.n-pot details[open] summary:before{content:'– '}",
+        ".n-h{font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.3px;margin:26px 4px 4px}.n-h + p{margin:0 4px 8px;color:var(--muted);font-size:14px}",
+        // can I afford it
+        ".n-afford{display:flex;gap:8px;margin-top:10px}.n-afford input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:18px;font-family:var(--display);font-weight:700}",
+        ".n-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.n-chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;color:inherit}",
+        ".n-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}",
+        ".n-answer{margin-top:12px;padding:14px;border-radius:14px;background:var(--soft);line-height:1.45}.n-answer b{font-family:var(--display);font-size:18px;display:block;margin-bottom:4px}",
+        ".n-answer.no{background:color-mix(in srgb,var(--bad) 14%,var(--card))}",
+        // check-in
+        ".n-steps{list-style:none;margin:8px 0 0;padding:0}.n-steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:14px 0;border-top:1px solid var(--line2)}.n-steps li:first-child{border-top:0}",
+        ".n-steps .ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}",
+        ".n-steps li.done .ck{background:var(--good);border-color:var(--good);color:var(--accent-ink)}.n-steps .t{font-weight:700}.n-steps .d{color:var(--muted);font-size:14px;margin-top:2px;line-height:1.4}",
+        ".n-steps .btn{margin-top:10px}",
+        ".n-quiet{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}",
+        "@media (max-width:360px){.n-status h2{font-size:26px}.n-jar{width:70px}}"
+      ].join("");
+      document.head.appendChild(css);
+
+      // ---------- the status line ----------
+      function status(pc, d, p) {
+        var per = pc.period, days = B.diff(today(), per.next), moves = pc.moves.filter(function (m) { return !done(m); });
+        var head, sub, cls;
+        if (pc.waiting) { head = "Waiting for your pay to land"; sub = "Nothing needs moving until it's in. Budgie checks with your bank as soon as you open it."; cls = "n-act"; }
+        else if (pc.short) { head = M(pc.short) + " short before payday"; sub = "Even after every move, there isn't enough to cover everything until " + day(per.next) + ". The Pots tab shows where."; cls = "n-bad"; }
+        else if (moves.length) { head = moves.length === 1 ? "One move to make" : moves.length + " moves to make"; sub = "Then every pot has what it needs until payday."; cls = "n-act"; }
+        else if (S.ui.nowWaiting) { head = "Checking your moves"; sub = "Your bank will show them in a minute or two."; cls = "n-act"; }
+        else { head = "All set"; sub = "Every pot has what it needs until payday."; cls = "n-ok"; }
+        var tags = '<span class="n-tag ' + cls + '"><span class="n-dot"></span>' + (days <= 0 ? "Payday today" : days === 1 ? "Payday tomorrow" : "Payday " + (easy() ? "on " : "") + day(per.next) + ", " + days + " days") + "</span>";
+        if (!pc.waiting) tags += '<button type="button" class="n-tag" data-a="nSpare"><b>' + M(pc.spare) + "</b> spare</button>";
+        return '<section class="n-status ' + cls + '"><h2>' + E(head) + "</h2><p>" + E(sub) + '</p><div class="n-tags">' + tags + "</div></section>";
+      }
+      // a move counts as done for a while after "Done in my bank" (the bank shows it at its next read)
+      function done(m) { var w = S.ui.nowDone || {}; return !!w[m.from + ">" + m.to + ">" + m.amount] && Date.now() - w.at < 20 * 60000; }
+
+      // ---------- the shelf ----------
+      function shelf(pc, d) {
+        var jars = pc.accounts.filter(function (r) { return r.role === "main" || r.role === "spend" || r.role === "bills" || r.payer; });
+        if (!jars.length) return "";
+        var html = jars.map(function (r) {
+          var top = Math.max(r.has, r.need, 1), fill = Math.max(0, Math.min(1, r.has / top)), line = r.need > 0 ? Math.min(1, r.need / top) : -1;
+          var cls = r.status === "short" ? "short" : r.status === "extra" ? "extra" : r.need > 0 || r.role === "main" ? "" : "none";
+          return '<button type="button" class="n-jar ' + cls + '" data-a="nPot" data-v="' + E(r.id) + '" aria-label="' + E(r.name + ": " + B.money(r.has) + (r.need ? ", needs " + B.money(r.need) : "")) + '">' +
+            '<span class="n-glass"><span class="n-fill" style="height:' + (fill * 100).toFixed(1) + '%"></span>' + (line >= 0 ? '<span class="n-need" style="bottom:' + (line * 100).toFixed(1) + '%"></span>' : "") + "</span>" +
+            '<span class="nm">' + E(short(d, r.id)) + '</span><span class="amt">' + M(r.has) + "</span></button>";
+        }).join("");
+        return '<div class="n-shelf" role="list">' + html + '</div><div class="n-key"><span><i style="background:var(--good)"></i>Enough</span><span><i style="background:var(--bad)"></i>Short</span><span><i style="background:var(--accent)"></i>Extra</span><span><i style="border-top:2px dashed var(--ink);height:0;border-radius:0;width:14px"></i>Needs</span></div>';
+      }
+
+      // ---------- the moves ----------
+      function movesCard(pc, d) {
+        var list = pc.moves.filter(function (m) { return !done(m); });
+        if (!list.length || pc.waiting) return "";
+        var rows = list.map(function (m) {
+          var why = (m.why || []).map(function (w) { return w.what; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(". ");
+          return '<li><span class="ft">' + E(short(d, m.from)) + ' <span>to</span> ' + E(short(d, m.to)) + '</span><span class="am">' + M(m.amount) + "</span>" + (why ? '<span class="wy">' + E(why) + "</span>" : "") + "</li>";
+        }).join("");
+        var bank = pc.accounts.some(function (r) { return r.bank; });
+        return A.card('<h2>' + (list.length === 1 ? "The move" : "The moves") + '</h2><ol class="n-moves">' + rows + "</ol>" +
+          '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>" +
+          '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
+      }
+
+      // ---------- spending money ----------
+      function spendCard(pc, d, p) {
+        var per = pc.period, st = B.budgetState(d, p, per), days = Math.max(1, B.diff(today(), per.next));
+        var tiles = Object.keys(st).map(function (id) { return st[id]; }).filter(function (s) { return s.budget && /^(daily|weekly|oneoff)$/.test(s.budget.mode || "daily") && (s.avail > 0.004 || s.spent > 0.004); });
+        if (!tiles.length) return "";
+        var html = tiles.map(function (s) {
+          var left = B.round(s.left), weekly = (s.budget.mode === "weekly") || /food|grocer/i.test(s.budget.name);
+          var pace = left <= 0 ? M(-left) + " over" : weekly ? (days > 7 ? M(Math.min(left, left / days * 7)) + " a week" : "to last " + days + (days === 1 ? " day" : " days")) : s.budget.mode === "oneoff" ? "this pay month" : M(left / days) + " a day";
+          return '<button type="button" class="n-sp' + (left < 0 ? " over" : "") + '" data-a="nBudget" data-v="' + E(s.budget.id) + '"><div class="k">' + E(s.budget.name.replace(/ \(what's left\)/, "")) + '</div><div class="v">' + M(Math.max(0, left)) + '</div><div class="s">' + E(pace) + "</div></button>";
+        }).join("");
+        return A.card("<h2>Left to spend</h2>" + '<div class="n-spend">' + html + "</div>");
+      }
+
+      // ---------- can I afford it ----------
+      function affordCard(pc, d, p) {
+        var per = pc.period, st = B.budgetState(d, p, per), list = Object.keys(st).map(function (id) { return st[id].budget; }).filter(function (b) { return b && /^(daily|weekly|oneoff)$/.test(b.mode || "daily"); });
+        var f = S.ui.afford || {}; if (!f.budget && list.length) f.budget = (list.filter(function (b) { return /fun|spend/i.test(b.name); })[0] || list[0]).id;
+        var chips = list.map(function (b) { return '<button type="button" class="n-chip" data-a="nAffordB" data-v="' + E(b.id) + '" aria-pressed="' + (f.budget === b.id) + '">' + E(b.name.replace(/ and spending/, "").replace(/ \(what's left\)/, "")) + "</button>"; }).join("");
+        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div class="n-chips">' + chips + "</div>" + (f.answer ? f.answer : ""));
+      }
+      function afford(amount, budgetId) {
+        var d = db(), p = me(), pc = check(), per = pc.period, st = B.budgetState(d, p, per), s = st[budgetId], days = Math.max(1, B.diff(today(), per.next));
+        if (!s || !(amount > 0)) return "";
+        var left = Math.max(0, B.round(s.left)), name = s.budget.name.replace(/ \(what's left\)/, "");
+        if (amount <= left + 0.004) {
+          var after = B.round(left - amount);
+          return '<div class="n-answer"><b>Yes</b>' + E(name) + " has " + M(left) + ". After this, " + M(after) + " is left" + (s.budget.mode === "daily" && after > 0 ? ", about " + M(after / days) + " a day until payday" : "") + ".</div>";
+        }
+        var over = B.round(amount - left);
+        if (over <= pc.spare + 0.004) return '<div class="n-answer"><b>Yes, using spare money</b>' + E(name) + " has " + M(left) + ". The other " + M(over) + " comes from what's spare after everything (" + M(pc.spare) + "). Pay it from Main.</div>";
+        var fb = B.fallbackOf(d, p), fbRow = pc.accounts.filter(function (r) { return r.id === fb; })[0], fromSaving = B.round(over - pc.spare);
+        var g = B.goals(d, p, today()), primary = B.setting(d, p, "goal.primary", ""), goal = g.filter(function (x) { return x.id === primary; })[0] || g[0];
+        return '<div class="n-answer no"><b>Only from your savings</b>' + E(name) + " has " + M(left) + " and " + M(pc.spare) + " is spare. The last " + M(fromSaving) + " would have to come out of " + E(fbRow ? fbRow.name : "your savings") +
+          (goal ? ", leaving " + E(goal.name) + " at " + M(Math.max(0, goal.saved - fromSaving)) + " of " + M(goal.target) : "") + ". Worth waiting until payday on " + day(per.next) + "?</div>" +
+          (V.cooldown ? '<div class="two fit" style="margin-top:10px">' + btn("Park it in Cooldown", "go", "cooldown", "ghost") + "</div>" : "");
+      }
+
+      // ---------- between you two ----------
+      function usLine(d, p) {
+        var q = A.partner(); if (!q) return "";
+        var qn = partnerName(), bt = B.between(d, p, today()), bits = [];
+        if (bt.owedToMe > 0.004) bits.push(qn + " owes you " + M(bt.owedToMe) + " for shared things");
+        else if (bt.iOwe > 0.004) bits.push("You owe " + qn + " " + M(bt.iOwe) + " for shared things");
+        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) {
+          if (!(l.left > 0.004)) return;
+          var nx = (l.plan || []).filter(function (r) { return !r.paid; })[0]; if (!nx) return;
+          var amt = nx.left !== undefined && nx.left !== null ? nx.left : nx.amount;
+          bits.push((l.borrower === p ? "You pay " + qn + " " : qn + " pays you ") + M(amt) + " " + when(nx.date) + " (" + (l.name || "IOU") + ", " + M(l.left) + " left)");
+        });
+        if (!bits.length) bits.push("Nothing owed either way");
+        return A.card('<h2>You and ' + E(qn) + '</h2><p class="n-quiet" style="margin-top:6px">' + bits.map(E).join(". ") + '.</p><div class="two fit" style="margin-top:12px">' + btn("See everything", "tab", "partner", "ghost") + (S.prefs.demo ? "" : btn("Fix a payment", "hFix", "", "ghost")) + "</div>");
+      }
+
+      // ---------- needs you: everything else that wants a decision ----------
+      function needsYou(d, p) {
+        var items = [];
+        var rv = A.reviewRows ? A.reviewRows() : []; if (rv && rv.length) items.push(['<b>' + rv.length + (rv.length === 1 ? " payment" : " payments") + "</b> from your bank to check", "go", "review", "Check"]);
+        try { (B.checks(d, p, today()) || []).forEach(function (c) { if (c && c.t && items.length < 5) items.push([E(c.t), c.a || "go", c.v || "checks", "Open"]); }); } catch (e) {}
+        var pc = check();
+        if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
+        if (!items.length) return "";
+        return A.card("<h2>Needs you</h2>" + '<div class="list">' + items.map(function (x) { return '<div class="li"><span class="grow"><span class="what" style="font-weight:500">' + x[0] + '</span></span><button type="button" class="btn sm ghost" data-a="' + x[1] + '" data-v="' + E(x[2]) + '">' + E(x[3]) + "</button></div>"; }).join("") + "</div>");
+      }
+
+      // ---------- the weekly check-in ----------
+      var isoWeek = function (iso) { var d = new Date(iso + "T12:00:00Z"), t = new Date(d); t.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); var y = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return t.getUTCFullYear() + "-" + String(1 + Math.round(((t - y) / 864e5 - 3 + (y.getUTCDay() + 6) % 7) / 7)).padStart(2, "0"); };
+      function checkins() { try { return JSON.parse(A.getSetting("checkin.weeks", "[]")) || []; } catch (e) { return []; } }
+      function streak() { var w = checkins(), n = 0, cur = today(); if (w.indexOf(isoWeek(cur)) < 0) cur = B.addDays(cur, -7); while (w.indexOf(isoWeek(cur)) >= 0) { n++; cur = B.addDays(cur, -7); } return n; }
+      function checkinCard() {
+        if (S.prefs.demo && !S.ui.demoCheckin) return "";
+        var w = checkins(), thisWeek = w.indexOf(isoWeek(today())) >= 0, dow = new Date(today() + "T12:00:00Z").getUTCDay(), n = streak();
+        if (thisWeek) return n > 1 ? '<p class="n-quiet" style="margin:14px 4px 0">Checked in ' + n + " weeks running.</p>" : "";
+        if (dow !== 0 && dow !== 6 && dow !== 1 && w.length) return "";
+        return A.card('<h2>Weekly check-in</h2><p class="n-quiet">New payments, the moves and the week ahead. About two minutes.' + (n ? " You've checked in " + n + (n === 1 ? " week" : " weeks") + " running." : "") + '</p><div class="two fit" style="margin-top:12px">' + btn("Start", "go", "checkin", "") + "</div>");
+      }
+      V.checkin = function () {
+        var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = pc ? pc.moves.filter(function (m) { return !done(m); }) : [];
+        var end = B.addDays(today(), 7), bills = [];
+        if (pc) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.kind === "bill" && n.date && n.date < end && n.date >= today()) bills.push(n); }); });
+        bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        var steps = [
+          {ok: !rv.length, t: rv.length ? "Check " + rv.length + (rv.length === 1 ? " new payment" : " new payments") : "New payments: all checked", d: rv.length ? "Say what each one was for, so the budgets are right." : "Everything from your bank has a budget.", b: rv.length ? btn("Check them", "go", "review", "") : ""},
+          {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every pot has what it needs.", b: moves.length ? btn("See the moves", "tab", "today", "") : ""},
+          {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + " " + when(n.date); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
+        ];
+        var html = '<ol class="n-steps">' + steps.map(function (s, i) { return '<li class="' + (s.ok ? "done" : "") + '"><span class="ck">' + (s.ok ? "✓" : i + 1) + '</span><div><div class="t">' + E(s.t) + '</div><div class="d">' + E(s.d) + "</div>" + s.b + "</div></li>"; }).join("") + "</ol>";
+        return A.card(html) + '<div class="two fit" style="margin:14px 0">' + btn("Done for this week", "nCheckinDone", "", "") + "</div>";
+      };
+      A.TITLES.checkin = function () { return ["Weekly check-in", "Two minutes, once a week"]; };
+
+      // ---------- Home ----------
+      V.today = function () {
+        var d = db(), p = me(); if (!d || !p) return oldToday();
+        var pc;
+        try { pc = check(); } catch (e) { console.error(e); return oldToday(); }
+        var parts = [status(pc, d, p)];
+        if (!pc.waiting) parts.push(shelf(pc, d));
+        parts.push(movesCard(pc, d));
+        parts.push(needsYou(d, p));
+        try { parts.push(spendCard(pc, d, p)); } catch (e) { console.error(e); }
+        try { parts.push(affordCard(pc, d, p)); } catch (e) { console.error(e); }
+        try { parts.push(usLine(d, p)); } catch (e) { console.error(e); }
+        parts.push(checkinCard());
+        return parts.join("");
+      };
+
+      // ---------- Pots ----------
+      V.pots = function () {
+        var d = db(), p = me(), pc = check(); if (!pc) return "";
+        var groups = [["Day to day", ["main", "spend", "bills"]], ["Savings", ["saving"]], ["Cards", ["credit"]], ["Elsewhere", ["elsewhere"]]];
+        var read = pc.accounts.filter(function (r) { return r.bank && r.read; }).map(function (r) { return r.read; }).sort().pop();
+        var head = '<p class="n-quiet" style="margin:4px 4px 0">' + (read ? "Balances from your bank, read " + (read === today() ? "today" : day(read)) + ". " : "") + "Each pot against what it has to cover until payday on " + day(pc.period.next) + ".</p>";
+        var html = head;
+        groups.forEach(function (g) {
+          var rows = pc.accounts.filter(function (r) { return g[1].indexOf(r.role) >= 0 && (r.role !== "elsewhere" || r.has) && (r.role !== "saving" || r.has || r.need); });
+          if (!rows.length) return;
+          html += '<h2 class="n-h">' + E(g[0]) + "</h2>" + A.card(rows.map(function (r) { return potRow(pc, d, r); }).join(""));
+        });
+        return html;
+      };
+      var potsWord = function () { var w = (A.person(me()) || {}).potWord || "pot"; return w.charAt(0).toUpperCase() + w.slice(1) + "s"; };
+      A.TITLES.pots = function () { return [potsWord(), "What's in each, and what it needs"]; };
+      var PC_MIN0 = 1;
+      function potRow(pc, d, r) {
+        var say = "", cls = r.status;
+        if (r.role === "credit") say = r.owed > 0.004 ? M(r.owed) + " owed. The pot that pays it off should hold the same." : "Nothing owed.";
+        else if (r.role === "saving" || r.role === "elsewhere") say = r.read ? "" : r.role === "elsewhere" ? "Not read by your bank. Update it when you check." : "";
+        else if (r.holds || r.holder) {
+          var g = r.group || 0; say = r.holds ? "Keeps the money for " + short(d, r.holds) + "'s bills until a few days before each one." : "Pays the bills. Gets each one's money a few days before.";
+          if (r.status === "short") say = M(Math.abs(Math.min(r.diff, g))) + " short. " + say;
+        }
+        else if (r.role === "main" && r.diff < -PC_MIN0 && !pc.short) say = "Has what it needs once the moves are made";
+        else if (r.status === "short") say = M(-r.diff) + " short of what it needs" + (pc.moves.some(function (m) { return m.to === r.id; }) ? ". The moves put it right." : "");
+        else if (r.status === "extra") say = M(r.diff) + " more than it needs";
+        else if (r.need > 0) say = "Has what it needs";
+        else if (r.role === "main") say = "Nothing it has to cover";
+        if (r.role === "main" && cls === "ok" && r.diff < -PC_MIN0) cls = "extra";
+        var top = Math.max(r.has, r.need, 1), bar = (r.role === "elsewhere" || r.role === "credit" || (r.role === "saving" && !(r.need > 0))) ? "" :
+          '<div class="n-bar ' + cls + '"><i style="width:' + (Math.max(0, Math.min(1, r.has / top)) * 100).toFixed(1) + '%"></i>' + (r.need > 0 ? '<b style="left:calc(' + (Math.min(1, r.need / top) * 100).toFixed(1) + '% - 1px)"></b>' : "") + "</div>";
+        var needs = r.needs.length ? '<details><summary>Needs ' + M(r.need) + " until payday</summary>" + ledger(r) + "</details>" : "";
+        return '<div class="n-pot" id="pot-' + E(r.id) + '"><div class="top"><span class="nm">' + E(r.name) + '</span><span class="has">' + M(r.has) + "</span></div>" + bar + (say ? '<div class="say ' + (cls === "short" || cls === "extra" ? cls : "") + '">' + E(say).replace(/^(£[\d,.]+|−£[\d,.]+)/, "$1") + "</div>" : "") + needs + "</div>";
+      }
+      function ledger(r) {
+        var lines = r.needs.slice().sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
+        var rows = lines.map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.late ? "Was due " : "Due ") + day(n.date) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
+        var sum = B.round(lines.reduce(function (s, n) { return s + n.amount; }, 0)), peak = r.need;
+        return '<table class="n-ledger">' + rows + '<tr class="tot"><td>Needs' + (Math.abs(sum - peak) > 0.005 ? '<span class="sub">The most it has to hold on any one day, as money comes in before some bills</span>' : "") + "</td><td>" + M(peak) + "</td></tr></table>";
+      }
+
+      // ---------- Plan ----------
+      V.plan = function () {
+        var d = db(), p = me(), pc = check(), per = pc.period, nx = B.nextPeriod(d, p, per), pl = B.planFor(d, p, nx), html = "";
+        // payday: where the next pay goes
+        var groups = {}, order = [];
+        pl.lines.forEach(function (l) {
+          if (l.kind === "in" || !(l.amount > 0.004)) return;
+          var k = l.kind === "bill" ? "Bills" : l.kind === "spend" ? "To spend" : "Saving";
+          if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(l);
+        });
+        var payIn = pl.lines.filter(function (l) { return l.kind === "in" && l.isPay; }).reduce(function (s, l) { return s + l.amount; }, 0);
+        html += '<h2 class="n-h">Next payday</h2><p>' + E(day(per.next, true)) + (payIn ? ". About " + M(payIn) + " comes in." : ".") + " On the day, Home shows the moves that put it where it goes.</p>";
+        html += A.card(["Bills", "To spend", "Saving"].filter(function (k) { return groups[k]; }).map(function (k) {
+          var tot = groups[k].reduce(function (s, l) { return s + l.amount; }, 0);
+          return '<table class="n-ledger"><tr class="tot"><td>' + k + "</td><td>" + M(tot) + "</td></tr>" + groups[k].slice(0, 30).map(function (l) { return "<tr><td>" + E(l.name) + "</td><td>" + M(l.amount) + "</td></tr>"; }).join("") + "</table>";
+        }).join('<div style="height:10px"></div>'));
+        // goals
+        var gs = []; try { gs = B.goals(d, p, today()); } catch (e) {}
+        if (gs.length) {
+          html += '<h2 class="n-h">Goals</h2>' + A.card(gs.map(function (g) {
+            var pct = g.target > 0 ? Math.min(1, g.saved / g.target) : 0;
+            return '<div class="n-pot"><div class="top"><span class="nm">' + E(g.name) + '</span><span class="has">' + M(g.saved) + '</span></div><div class="n-bar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div><div class="say">' + M(g.target) + (g.due ? " by " + day(g.due) : "") + ", " + Math.round(pct * 100) + "% of the way</div></div>";
+          }).join("") + '<div class="two fit" style="margin-top:8px">' + btn("Goal details", "go", "goals", "ghost") + "</div>");
+        }
+        // bills in the next fortnight
+        var end = B.addDays(today(), 14), soon = [];
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) soon.push({what: r.name, amount: +r.amount, date: r.date}); });
+        soon.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        html += '<h2 class="n-h">Bills in the next two weeks</h2>' + A.card(soon.length ? '<table class="n-ledger">' + soon.map(function (n) { return "<tr><td>" + E(n.what) + '<span class="sub">' + day(n.date) + "</span></td><td>" + M(n.amount) + "</td></tr>"; }).join("") + "</table>" : '<p class="n-quiet">None.</p>');
+        html += '<div class="two fit" style="margin:16px 0">' + btn("The year ahead", "go", "ahead", "ghost") + btn("Bills calendar", "go", "bills", "ghost") + "</div>";
+        return html;
+      };
+      A.TITLES.plan = function () { return ["Plan", "Payday, goals and what's coming"]; };
+
+      // ---------- More: everything else, the old home screen included ----------
+      V.more = function () {
+        var extra = A.card('<div class="list">' +
+          A.li("Money", "Your plan payday to payday, and every payment", "", "go", "money") +
+          A.li("Add a payment", "Cash, or something your bank doesn't show", "", "go", "add") +
+          A.li("Ask Claude", "Questions, and things Budgie should do differently", "", "go", "ask") +
+          A.li("The old home screen", "As it was before Budgie 2", "", "go", "oldtoday") + "</div>");
+        return extra + oldMore();
+      };
+      A.TITLES.oldtoday = function () { return ["Old home screen", "As it was before Budgie 2"]; };
+
+      // ---------- actions ----------
+      ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
+      ACT.nBudget = function (id) { go("payments", {budget: id}); };
+      ACT.nAffordB = function (id) { var f = S.ui.afford = S.ui.afford || {}; f.budget = id; var el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) f.answer = afford(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); render(); };
+      ACT.nAfford = function () {
+        var f = S.ui.afford = S.ui.afford || {}, el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
+        if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
+        if (!f.budget) { var pc = check(), st = B.budgetState(db(), me(), pc.period); f.budget = Object.keys(st)[0]; }
+        f.answer = afford(amt, f.budget); render();
+      };
+      ACT.nSpare = function () {
+        var d = db(), p = me(), pc = check(), main = B.mainOf(d, p), r = pc.accounts.filter(function (x) { return x.id === main; })[0]; if (!r) return;
+        var outs = pc.moves.filter(function (m) { return m.from === main; }), ins = pc.moves.filter(function (m) { return m.to === main; });
+        var rows = "<tr><td>In " + E(r.name) + (r.read ? '<span class="sub">From your bank</span>' : "") + "</td><td>" + M(r.has) + "</td></tr>" +
+          r.needs.filter(function (n) { return n.kind !== "save"; }).reduce(function (acc, n) {
+            var k = /1p|challenge/i.test(n.what) ? "1p saving challenge until payday" : n.kind === "in" ? n.what : n.what;
+            var hit = acc.filter(function (x) { return x.k === k; })[0]; if (hit) hit.v += n.amount; else acc.push({k: k, v: n.amount, in: n.kind === "in"}); return acc;
+          }, []).map(function (x) { return "<tr><td>" + E(x.k) + "</td><td>" + (x.v < 0 ? "+" + M(-x.v) : "−" + M(x.v)) + "</td></tr>"; }).join("") +
+          ins.filter(function (m) { return m.kind === "in"; }).map(function (m) { return "<tr><td>Back from " + E(short(d, m.from)) + "</td><td>+" + M(m.amount) + "</td></tr>"; }).join("") +
+          outs.filter(function (m) { return !/^Spare money/.test((m.why[0] || {}).what || ""); }).map(function (m) { return "<tr><td>To " + E(short(d, m.to)) + "</td><td>−" + M(m.amount) + "</td></tr>"; }).join("") +
+          '<tr class="tot"><td>Spare</td><td>' + M(pc.spare) + "</td></tr>";
+        A.openSheet("<h2>How " + M(pc.spare) + " spare is worked out</h2>" + '<table class="n-ledger">' + rows + "</table>" +
+          '<p class="n-quiet">Money coming in counts only from the day it lands, so the spare figure is what you can use without Main ever running short before payday.' + (pc.saved ? " Budgie suggests saving it: it's in the moves." : "") + "</p>" +
+          '<div class="two fit" style="margin-top:12px">' + btn("Close", "closeSheet", "", "ghost") + "</div>");
+      };
+      ACT.nWhy = function () {
+        var d = db(), pc = check();
+        var body = pc.moves.map(function (m) {
+          var r = pc.accounts.filter(function (x) { return x.id === (m.kind === "out" ? m.to : m.from); })[0];
+          return '<h3 style="margin:14px 0 2px;font-size:16px">' + E(short(d, m.from)) + " to " + E(short(d, m.to)) + ", " + M(m.amount) + "</h3>" +
+            (r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
+        }).join("");
+        A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "closeSheet", "", "ghost") + "</div>");
+      };
+      ACT.nMovesDone = function () {
+        var pc = check(), d = db(), p = me(), bank = pc.accounts.some(function (r) { return r.bank; });
+        var w = S.ui.nowDone = {at: Date.now()}; pc.moves.forEach(function (m) { w[m.from + ">" + m.to + ">" + m.amount] = true; });
+        if (bank && !S.prefs.demo) {
+          S.ui.nowWaiting = true; render(); A.toast("Checking with your bank…");
+          A.bankCall("bank.syncNow", {}).then(function () { return A.sync(false); }, function () {}).then(function () { S.ui.nowWaiting = false; S.ui.nowDone = null; render(); });
+        } else {
+          // (no bank reads these accounts: the moves are saved, so the balances follow)
+          var batch = A.newId("chk");
+          pc.moves.forEach(function (m, i) { A.put("moves", {id: batch + "-" + i, date: today(), person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + today() + ":" + m.from + ":" + m.to, batch: batch}, true); });
+          S.ui.nowDone = null; render(); A.toast("Saved");
+        }
+      };
+      ACT.nCheckinDone = function () {
+        var w = checkins(), k = isoWeek(today()); if (w.indexOf(k) < 0) w.push(k);
+        A.setting("checkin.weeks", JSON.stringify(w.slice(-60))); go("today"); A.toast("Checked in for this week");
+      };
+    }
+  };
+})();
