@@ -2297,6 +2297,7 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   ok("FLEX Peckish: the Peckish shop is the Flex payment: linked, not added again", lidl.bankId === "f_lidl" && !grow(G, "transactions").some(r => r.id === "bk-monzo-f_lidl"), lidl);
   ok("FLEX Peckish: it takes the bank's amount, and is marked as paid on credit (the Food pot still has the money)", Math.abs(lidl.amount - 39.9) < 0.001 && lidl.creditAccount === "e-flex" && lidl.account === "e-food", lidl);
   ok("FLEX refund: a refund on Flex comes in as a refund on the credit account", tx("f_ebay") && tx("f_ebayref") && Math.abs(tx("f_ebayref").amount + 19.48) < 0.001 && tx("f_ebayref").account === "e-flex");
+  ok("REFUND: a card refund of the whole of a payment at the same shop is that payment's refund, same budget, nothing to check", tx("f_ebayref").refundOf === tx("f_ebay").id && tx("f_ebayref").budget === tx("f_ebay").budget && !(tx("f_ebayref").review === true || tx("f_ebayref").review === "TRUE"), [tx("f_ebay"), tx("f_ebayref")]);
   ok("FLEX card check: a £1 check and its release are a payment and its refund, as on the current account", tx("f_chk") && tx("f_chkrel") && Math.abs(tx("f_chk").amount + tx("f_chkrel").amount) < 0.001);
   ok("FLEX declined: a declined Flex payment isn't brought in", !grow(G, "transactions").some(r => r.bankId === "f_dec"));
   ok("FLEX pending: a pending Flex payment comes in, as on the current account", tx("f_rest") && Math.abs(tx("f_rest").amount - 45) < 0.001);

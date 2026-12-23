@@ -1054,6 +1054,18 @@ function bankApply_(p, data, windowFrom, payCarry) {
       }
       return best;
     };
+    // the payment a card refund gives back in full: the same shop, the same amount, up to 60 days before, not refunded yet
+    var refunded = {};
+    (db.transactions || []).forEach(function (x) { if (x.refundOf && !bankTrue_(x.deleted)) refunded[x.refundOf] = true; });
+    var refundFor = function (t) {
+      var key = bankMerchantKey_(t.name), amt = -t.amount, best = null; if (!key) return null;
+      (db.transactions || []).concat(newRows.transactions).forEach(function (x) {
+        if (x.person !== p || bankTrue_(x.deleted) || refunded[x.id] || x.refundOf || !same(+x.amount, amt) || bankMerchantKey_(x.note) !== key) return;
+        var dd = D.parseDate(x.date); if (!dd || dd > t.date || dd < D.addDays(t.date, -60)) return;
+        if (!best || dd > D.parseDate(best.date)) best = x;
+      });
+      return best;
+    };
     var plannedCands = function (t, needName) {
       if (bankTrue_(D.setting(db, p, "bank.undo." + t.id, ""))) return [];
       // (already matched to a planned payment on an earlier read, a card hold say, that then settled at another amount:
@@ -1701,6 +1713,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
       var g = bankGuess_(db, p, t.name, t.category, t.date);
       var row = {id: eid, date: t.date, person: p, amount: t.amount, budget: g.budget, account: acc, split: "", splitHint: g.splitHint || "", note: t.name, source: provider, bankId: t.id,
         review: t.date >= st && !g.pool};   // payments from before you started Budgie are history, nothing to check
+      // a card refund of the whole of a payment at the same shop in the last 60 days (an order that failed, say): it's
+      // that payment's refund, for the same budget and split, so it puts back what the payment took and needs no check
+      if (t.card && t.amount < 0) { var orig = refundFor(t); if (orig) { row.refundOf = orig.id; row.budget = orig.budget || row.budget; row.split = orig.split || ""; row.splitHint = ""; row.review = false; refunded[orig.id] = true; } }
       create("transactions", row);
     });
 

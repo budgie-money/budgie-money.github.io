@@ -433,3 +433,12 @@ A shared pooled bill can be set so what's left of each bills month stays in its 
   a Flex plan id that isn't the card scheme or Flex's virtual card is a repayment (one move), never spending.
 - One payment of two or three regular payments between you at once (the rent and bills shares together) is those
   payments, each marked paid, rather than an IOU paid ahead or settling up. A later read finds them by the payment's id.
+
+## Home additions and refunds (1.8.1)
+- **Food**: what's left for food, yours and your partner's (from the partner summary, when they share their budgets), and
+  what that is a week until each payday (all of it with under a week to go), with the two added together.
+- **Ask Claude** shows the newest answer on Home until "Got it" (`ask.seen` setting), for questions and flagged breakdowns.
+- **Easy read** shortens the moves note to "Do these in order".
+- Home works out the year ahead just after it first draws, then draws again, so it never waits for 13 pay months.
+- **Bank feed**: a card refund of the whole of a payment at the same shop in the last 60 days (an order that failed) is
+  that payment's refund (`refundOf`), with its budget and split, and needs no check.

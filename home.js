@@ -19,6 +19,7 @@
         ".h-ask textarea{width:100%;min-height:96px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;box-sizing:border-box}.h-reply{white-space:pre-wrap;border-left:3px solid var(--accent);padding-left:10px;margin-top:6px}";
       document.head.appendChild(css);
       var fmtDate = function (iso) { return B.nice(iso); };
+      var easy = function () { return document.body.classList.contains("easy"); };
       // (with the year when it isn't this year's)
       var fmtDateY = function (iso) { return B.nice(iso) + (String(iso).slice(0, 4) !== String(now()).slice(0, 4) ? " " + String(iso).slice(0, 4) : ""); };
 
@@ -56,7 +57,8 @@
         var title = waiting ? "Moves for payday" : list.length === 1 ? "One move to make" : list.length + " moves to make";
         var html = '<div class="row"><h2>' + E(title) + '</h2><span class="tiny muted">' + E(items.length + (items.length === 1 ? " item in To do" : " items in To do")) + "</span></div>";
         html += '<ol class="h-moves">' + list.map(function (m) { return "<li><span>" + E(B.accName(d, m.from)) + " → " + E(B.accName(d, m.to)) + '</span><span class="num">' + M(m.amount) + "</span></li>"; }).join("") + "</ol>";
-        html += '<p class="h-note">' + (waiting ? "Ready for when your pay arrives. Every pot settles with " + E(B.accName(d, main)) + " once, so this is as few moves as there can be."
+        html += '<p class="h-note">' + (easy() ? (waiting ? "Ready for when your pay comes." : "Do these in order. After them, " + E(B.accName(d, main)) + " has " + M(after) + ".")
+          : waiting ? "Ready for when your pay arrives. Every pot settles with " + E(B.accName(d, main)) + " once, so this is as few moves as there can be."
           : "Top to bottom. Every pot settles with " + E(B.accName(d, main)) + " once, so this is as few moves as there can be. " + E(B.accName(d, main)) + " keeps " + M(after) + ".") + "</p>";
         if (after < -0.004 && !waiting) html += '<p class="h-note" style="color:var(--bad)">' + E(B.accName(d, main)) + " would be " + M(-after) + " short. Check Payday before moving anything.</p>";
         html += '<div class="two fit" style="margin-top:12px">' + (waiting ? btn("See Payday", "go", "payday", "ghost") : btn("I've done these", "hMovesDone", undefined, "") + btn(S.ui.hEach ? "Hide each item" : "Each item", "hShowEach", undefined, "ghost")) + "</div>";
@@ -106,7 +108,7 @@
         });
         sharesNow(d, p, date).forEach(function (s) {
           var mine = s.t.from === p, who = mine ? "You pay" : E(qn) + " pays";
-          rows += row(E(s.t.name || "Regular payment") + " " + M(s.t.amount), (s.last ? "Paid for " + E(fmtDate(s.last.orig || s.last.date)) + ". " : "") + (s.next ? (s.next.date < date ? "Not seen yet: it was due " + E(fmtDate(s.next.date)) : who + " the next on " + E(fmtDate(s.next.date))) : ""), "");
+          rows += row(E(s.t.name || "Regular payment") + " " + M(s.t.amount), (s.last ? "Paid for " + E(fmtDate(s.last.orig || s.last.date)) + ". " : "") + (s.next ? (s.next.date < date ? (mine ? "Not paid yet: it was due " : "Not seen yet: it was due ") + E(fmtDate(s.next.date)) : who + " the next on " + E(fmtDate(s.next.date))) : ""), "");
         });
         html += '<div class="list">' + rows + "</div>";
         var recent = (d.settlements || []).filter(function (s) { return !s.deleted && ((s.from === p && s.to === q) || (s.from === q && s.to === p)) && s.date >= B.addDays(date, -75); });
@@ -150,6 +152,21 @@
         A.bankCall("settle.retag", extra).then(function () { A.toast("Put right"); return A.sync(false); }, function (e) { A.toast(e && e.message ? e.message : "That didn't work"); });
       };
 
+      // ---------- food for the two of you ----------
+      // What's left for food, yours and your partner's (when they share their budgets), and what that is a week until
+      // each of your paydays: the "how much have we got for food this week" question.
+      function foodCard(d, p, date) {
+        var t = B.today(d, p, date), mine = (t.tiles || []).filter(function (x) { return /food|grocer/i.test(x.name); });
+        if (!mine.length) return "";
+        // (with less than a week to go, a week's worth is all of it)
+        var perWeek = function (left, next) { var days = Math.max(1, B.diff(date, next)), l = Math.max(0, left); return Math.min(l, l / days * 7); };
+        var rows = "", week = 0;
+        mine.forEach(function (x) { var w = perWeek(x.left, t.nextPay); week += w; rows += row("You: " + M(x.left) + " left", "About " + M(w) + " a week until " + E(fmtDate(B.addDays(t.nextPay, -1))), ""); });
+        var q = A.partner(), sm = S.data && S.data.summary, theirs = sm && sm.tiles ? sm.tiles.filter(function (x) { return /food|grocer/i.test(x.name); }) : [];
+        if (q && theirs.length && sm.nextPay) theirs.forEach(function (x) { var w = perWeek(x.left, sm.nextPay); week += w; rows += row(E(partnerName(q)) + ": " + M(x.left) + " left", "About " + M(w) + " a week until " + E(fmtDate(B.addDays(sm.nextPay, -1))), ""); });
+        return '<section id="h-food">' + card('<div class="row"><h2>Food</h2>' + (theirs.length ? '<span class="tiny muted">' + M(week) + " a week together</span>" : "") + '</div><div class="list">' + rows + "</div>") + "</section>";
+      }
+
       // ---------- savings and the year ahead ----------
       var SAVE_KINDS = /^(saving|isa)$/;
       function savingsNow(d, p, date) {
@@ -162,9 +179,17 @@
         out.savings = B.round(out.savings); out.lisa = B.round(out.lisa);
         return out;
       }
-      var aheadMemo = {at: null, p: null, v: null};
+      var aheadMemo = {at: null, p: null, v: null}, aheadSoon = null;
+      function aheadStamp(date) { return String(S.lastSync || "") + "|" + date + "|" + (S.data && S.data.queue ? S.data.queue.length : 0) + "|" + (S.data && S.data.since || ""); }
+      // (Home doesn't wait for 13 pay months to be worked out: it shows what it has, works the rest out just after, and
+      // draws again)
+      function aheadLater(d, p, date) {
+        if (aheadMemo.at === aheadStamp(date) && aheadMemo.p === p) return aheadMemo.v;
+        if (!aheadSoon) aheadSoon = setTimeout(function () { aheadSoon = null; try { ahead(db(), me(), now()); render(true); } catch (e) { console.error(e); } }, 30);
+        return null;
+      }
       function ahead(d, p, date) {
-        var stamp = String(S.lastSync || "") + "|" + date + "|" + (S.data && S.data.queue ? S.data.queue.length : 0);
+        var stamp = aheadStamp(date);
         if (aheadMemo.at === stamp && aheadMemo.p === p) return aheadMemo.v;
         var per = B.periodAt(d, p, date), rows = [];
         for (var i = 0; i < 13 && per; i++) {
@@ -180,7 +205,7 @@
         return rows;
       }
       function savingsCard(d, p, date) {
-        var sv = savingsNow(d, p, date), rows = ahead(d, p, date), cur = rows[0], year = rows.slice(1, 13).reduce(function (n, r) { return n + r.left; }, 0);
+        var sv = savingsNow(d, p, date), rows = aheadLater(d, p, date) || [], cur = rows[0], year = rows.slice(1, 13).reduce(function (n, r) { return n + r.left; }, 0);
         var html = '<div class="row"><h2>Savings</h2></div><div class="list">' + row("In savings now", sv.names.length ? E(sv.names.join(", ")) : "", A.num(M(sv.savings))) +
           (sv.lisa > 0.004 ? row("Lifetime ISA", "", A.num(M(sv.lisa))) : "") +
           (cur ? row(cur.left >= 0 ? "Left to save this pay month" : "Short this pay month", "By " + E(fmtDate(B.addDays(cur.next, -1))), A.num(M(Math.abs(cur.left)), cur.left < 0 ? "bad" : "")) : "") +
@@ -204,11 +229,23 @@
       };
 
       // ---------- questions for Claude ----------
-      function asks() { return (db().challenges || []).filter(function (c) { return c.person === me() && c.key === "ask" && !c.deleted; }).sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : -1; }); }
+      function answered() {
+        var seen = +A.getSetting("ask.seen", 0) || 0;
+        return (db().challenges || []).filter(function (c) { return c.person === me() && !c.deleted && c.status === "done" && c.reply && (+c.updated || 0) > seen; })
+          .sort(function (a, b) { return (+b.updated || 0) - (+a.updated || 0); });
+      }
+      ACT.hAskSeen = function () { var a = answered(); if (a.length) A.setting("ask.seen", String(+a[0].updated || Date.now())); render(); };
+      function asks() { return (db().challenges || []).filter(function (c) { return c.person === me() && !c.deleted && (c.key === "ask" || c.reply || c.status !== "done"); }).sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : -1; }); }
       function askCard() {
-        var open = asks().filter(function (c) { return c.status !== "done"; }).length, answered = asks().filter(function (c) { return c.status === "done" && c.reply; }).length;
-        return '<section id="h-ask">' + card('<div class="row"><h2>Ask Claude</h2></div><p class="small muted">A question, or something Budgie should do differently. Claude reads these and answers here.' + (open ? " " + open + " waiting." : "") + (answered ? " " + answered + " answered." : "") + "</p>" +
-          '<div class="two fit" style="margin-top:10px">' + btn("Ask a question", "go", "ask", "ghost") + "</div>") + "</section>";
+        var open = asks().filter(function (c) { return c.status !== "done"; }).length, fresh = answered(), html = '<div class="row"><h2>Ask Claude</h2></div>';
+        if (fresh.length) {
+          var c = fresh[0];
+          html += '<div class="list"><div class="li" style="display:block"><span class="what">' + E(c.key === "ask" ? c.note : "About a move of " + M(c.amount) + ": " + (c.note || "")) + '</span><div class="h-reply small">' + E(c.reply) + "</div></div></div>" +
+            (fresh.length > 1 ? '<p class="h-note">' + (fresh.length - 1) + " more answered.</p>" : "") +
+            '<div class="two fit" style="margin-top:10px">' + btn("Got it", "hAskSeen", undefined, "") + btn("See all", "go", "ask", "ghost") + "</div>";
+        } else html += '<p class="small muted">' + (easy() ? "Ask a question or ask for a change. Claude will answer here." : "A question, or something Budgie should do differently. Claude reads these and answers here.") + (open ? " " + open + " waiting." : "") + "</p>" +
+          '<div class="two fit" style="margin-top:10px">' + btn("Ask a question", "go", "ask", "ghost") + "</div>";
+        return '<section id="h-ask">' + card(html) + "</section>";
       }
       A.TITLES.ask = function () { return ["Ask Claude", "Questions and requests"]; };
       V.ask = function () {
@@ -216,7 +253,7 @@
         var html = card('<div class="h-ask"><label class="f" for="hAskText">What would you like to ask or change?</label><textarea id="hAskText" placeholder="For example: can I afford a £40 meal on Saturday?"></textarea></div>' +
           '<div class="two fit" style="margin-top:10px">' + btn("Send", "hAsk", undefined, "") + "</div>");
         html += list.length ? card("<h2>Your questions</h2>" + '<div class="list">' + list.map(function (c) {
-          return '<div class="li" style="display:block"><span class="what">' + E(c.note) + '</span><span class="why">' + E(fmtDate(c.date)) + " · " + (c.status === "done" ? "Answered" : "Waiting for Claude") + "</span>" + (c.reply ? '<div class="h-reply small">' + E(c.reply) + "</div>" : "") + "</div>";
+          return '<div class="li" style="display:block"><span class="what">' + E(c.key === "ask" ? c.note : "About a move of " + M(c.amount) + ": " + (c.note || "")) + '</span><span class="why">' + E(fmtDate(c.date)) + " · " + (c.status === "done" ? "Answered" : "Waiting for Claude") + "</span>" + (c.reply ? '<div class="h-reply small">' + E(c.reply) + "</div>" : "") + "</div>";
         }).join("") + "</div>") : "";
         return html;
       };
@@ -301,6 +338,7 @@
           if (acts && !acts.querySelector(".c-action,.li,button.li")) acts.remove();
         }
         var guide = box.querySelector("#c-guide"), html = box.innerHTML, extra = "";
+        try { extra += foodCard(d, p, date); } catch (e) { console.error(e); }
         try { extra += betweenCard(d, p, date); } catch (e) { console.error(e); }
         try { extra += savingsCard(d, p, date); } catch (e) { console.error(e); }
         extra += askCard();
