@@ -801,7 +801,10 @@ function bankGuess_(db, p, name, category, date, card, acc) {
     var parts = String(rule).split("|"), b = db.byId[parts[0]], sp = parts[1] ? db.byId[parts[1]] : null;
     // the split is only a hint until you confirm the payment (splitting shares it with your partner)
     // (a shop you've told Budgie about is filed with nothing to check: rule says so)
-    if (b && b.person === p && db.budgets.indexOf(b) >= 0) return {budget: b.id, split: "", splitHint: sp && db.splits.indexOf(sp) >= 0 ? sp.id : "", rule: !(sp && db.splits.indexOf(sp) >= 0)};
+    // (only a budget that's running on the payment's date: one that has ended counts nothing, so the payment would be
+    // lost from every total with nothing to say so. Then the shop is guessed as if it had no rule)
+    var running = b && db.budgets.indexOf(b) >= 0 && Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date)).indexOf(b) >= 0;
+    if (b && b.person === p && running) return {budget: b.id, split: "", splitHint: sp && db.splits.indexOf(sp) >= 0 ? sp.id : "", rule: !(sp && db.splits.indexOf(sp) >= 0)};
     // a payee you said is part of a pooled bill (the flat bills): it's counted against it straight away, with nothing
     // more to ask (its split is the bill's own)
     // (only in its pooled months: a payment from before pooling began is the old way's)

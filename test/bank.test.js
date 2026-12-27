@@ -1390,6 +1390,19 @@ const grow = (G, t) => { G.c.CACHE_ = {}; return G.c.readTable_(t).rows; };
   ok("AUTO: a guess with a budget isn't something the monthly check calls a problem", !(B.checks ? B.checks(db, "ethan", "2026-11-17") : []).some(c => /Odd New Shop|Hardware Barn/.test(c.t || "")), B.checks ? B.checks(db, "ethan", "2026-11-17") : null);
 }
 {
+  // AUTO2: a rule that points at a budget that has ended (a catch-up budget, say) doesn't file a payment into a budget
+  // nothing counts any more: the shop is guessed again, from its history or the everyday budget, and stays a guess
+  freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  monzo.txns = monzoData(planned).concat([mtx("tx_b1", "2026-11-16", -700, {merchant: merchant("Gone Shop", "general"), category: "general"})]);
+  const G = bankEnv(t => {
+    t.budgets.push({id: "e-old-b", person: "ethan", name: "Old catch-up", amount: 50, mode: "daily", account: "e-main", start: "2026-10-26", end: "2026-11-01"});
+    t.settings.push({id: "ethan:bank.rule.gone shop", person: "ethan", key: "bank.rule.gone shop", value: "e-old-b"});
+  });
+  connectMonzo(G, {acc_00009main: "e-main"});
+  const one = grow(G, "transactions").find(r => r.id === "bk-monzo-tx_b1") || {};
+  ok("AUTO2: a rule for a budget that has ended doesn't file into it unseen", one.budget !== "e-old-b" && one.review === true, one);
+}
+{
   // U7: Apps Script stops a run at 6 minutes, and nothing after that point happens: not the status, not counting the
   // failure. A first import whose saving is cut off like that every time (too much read in one go) would run every
   // minute for ever, using up the day's trigger time. The next run sees the last one never finished and reads less.
