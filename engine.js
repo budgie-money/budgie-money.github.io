@@ -634,7 +634,29 @@
       var carryOut = carries ? Math.min(Math.max(0, avail - spent), Math.max(amt, budgetAmount(db, b, {start: per.next, next: addDays(per.next, 30)})) * (b.carryMonths || 1)) : 0;
       res[b.id] = {budget: b, period: per, amount: amt, carryIn: round(carryIn), spent: spent, avail: round(avail), left: round(avail - spent), over: round(over), carryOut: round(carryOut), current: true};
     });
+    // the budget for things you didn't plan (Unplanned) covers going over anywhere else first, as far as it has money;
+    // only what it can't cover falls to the pot that covers going over. What it covers comes off what it has left and
+    // what it carries on, never off what was spent (so spending still adds up to what was really spent)
+    var cov = coverBudget(db, p, per, res);
+    if (cov) {
+      var c = res[cov];
+      Object.keys(res).filter(function (id) { return id !== cov && res[id].over > 0.004; }).sort(function (a, b2) { return res[b2].over - res[a].over; }).forEach(function (id) {
+        var o = res[id], take = round(Math.min(o.over, Math.max(0, c.left))); if (!(take > 0.004)) return;
+        o.over = round(o.over - take); o.left = round(o.left + take); o.covered = take; o.coveredBy = cov;
+        c.left = round(c.left - take); c.absorbed = round((c.absorbed || 0) + take); (c.covers = c.covers || []).push({id: id, name: o.budget.name, amount: take});
+      });
+      if (c.absorbed) c.carryOut = round(Math.min(c.carryOut, Math.max(0, c.left)));
+    }
     return res;
+  }
+  // the budget that covers going over in the others: one named in settings "cover.budget", else a once-a-month budget
+  // called Unplanned (it has to be one of yours that's running this pay period, and one that spends)
+  function coverBudget(db, p, per, res) {
+    var id = setting(db, p, "cover.budget", "");
+    if (id === "none") return "";
+    if (id && res[id] && res[id].budget.mode === "oneoff") return id;
+    var hit = Object.keys(res).filter(function (k) { var b = res[k].budget; return b.mode === "oneoff" && /^\s*unplanned\b/i.test(String(b.name || "")); })[0];
+    return hit || "";
   }
   // what was in each account at the start of the day tracking started (a balance checked that day, less what
   // happened that day, so payday on the first day isn't counted twice)
@@ -1037,7 +1059,7 @@
       var foldHeld = function () { accountsOf(db, p).forEach(function (a) { var h = holdOf(db, a.id); if (h && bal[h] !== undefined) { bal[a.id] = round((bal[a.id] || 0) + bal[h]); bal[h] = 0; } }); };
       // what each budget keeps in its pot: what carries over, and before payday whatever is still left to spend
       // (including "whatever is left" budgets, which can still be spent until payday)
-      keepOf = function (accId) { var k = 0; Object.keys(bst).forEach(function (id) { var s = bst[id]; if ((s.budget.account || main) !== accId || s.budget.mode === "saving") return; k += upcoming ? Math.max(s.carryOut || 0, (s.avail || 0) - (s.spent || 0), 0) : (s.carryOut || 0); }); return k; };
+      keepOf = function (accId) { var k = 0; Object.keys(bst).forEach(function (id) { var s = bst[id]; if ((s.budget.account || main) !== accId || s.budget.mode === "saving") return; k += upcoming ? Math.max(s.carryOut || 0, s.left !== undefined ? s.left : (s.avail || 0) - (s.spent || 0), 0) : (s.carryOut || 0); }); return k; };
       // what you owe your partner when the period starts stays in the main account (where settling up happens), rather
       // than counting as left over: so settling up after payday doesn't take it from this month's budgets
       owe = partnerOf(db, p) && !first ? Math.max(0, -owedAt(db, p, dayBefore)) : 0; keepBud = keepOf;
@@ -1330,7 +1352,10 @@
         // a refund that landed somewhere else goes back to the budget's pot (on a credit account like Flex it only lowers
         // what's owed: there's no money there to move, and the pot keeps what it didn't have to pay off)
         payers.forEach(function (payer) { var a = round(byPayer[payer]); if (a < -0.004) { if ((db.byId[payer] || {}).kind !== "credit") bump("refund:" + b.id + ":" + pk.start + ":" + payer, payer, home, -a, "refund", payerDate[payer]); left += -a; } });
-        if (left < 0 && home === main && fb) bump("cover:" + b.id + ":" + pk.start + ":" + main, fb, main, -left, "over", lastDate);
+        // (what Unplanned covered comes from its pot, not the pot that covers going over)
+        var cvd = budgetState(db, p, pk)[b.id] || {};
+        if (left < 0 && home === main && cvd.covered > 0.004) { var cvb = db.byId[cvd.coveredBy], cvh = cvb ? cvb.account || main : main, cvt = round(Math.min(-left, cvd.covered)); if (cvh !== main) bump("cover:" + b.id + ":" + pk.start + ":" + cvh, cvh, main, cvt, "over", lastDate); left += cvt; }
+        if (left < -0.004 && home === main && fb) bump("cover:" + b.id + ":" + pk.start + ":" + main, fb, main, -left, "over", lastDate);
         left = Math.max(0, left);
         var giveMain = 0;
         payers.forEach(function (payer) {
@@ -1503,7 +1528,8 @@
           txs.forEach(function (x) { spent += myShare(db, p, x); });
           row("Your " + b.name.toLowerCase() + " budget", -(amt + carry), carry ? "including " + money(carry) + " carried over" : "");
           row("Spent on " + b.name.toLowerCase(), spent, txs.length + (txs.length === 1 ? " payment" : " payments") + " since payday");
-          notes.push("You went over, so " + accName(db, from) + " covers the difference and your next pay tops it back up.");
+          var cvS = budgetState(db, p, per)[b.id] || {}, cvB = cvS.coveredBy ? db.byId[cvS.coveredBy] : null;
+          notes.push(cvB && (cvB.account || main) === from ? "You went over, so your " + cvB.name + " budget covers the difference from " + accName(db, from) + ". That's what it's for." : "You went over, so " + accName(db, from) + " covers the difference and your next pay tops it back up.");
           var done2 = ticked(db, p, k); if (done2 > 0.004) row("Already moved", -done2, "ticked off before");
           var rest = round(spent - amt - carry - done2 - amount);
           if (rest > 0.004) row("The rest of the overspend", -rest, "paid from other accounts: its own step, or already sorted");
@@ -2083,7 +2109,7 @@
     var from0 = maxS(per.start, startOf(db, p)), dayNo = diff(from0, date) + 1, days = Math.max(1, diff(from0, per.next));
     budgetsOf(db, p, per).forEach(function (b) {
       var s = stt[b.id]; if (!s || !s.current) return;
-      var mode = b.mode || "daily", tile = {id: b.id, name: b.name, mode: mode, amount: s.avail, spent: s.spent, left: s.left, over: s.over, pct: s.avail > 0 ? Math.min(100, Math.round(s.spent / s.avail * 100)) : (s.spent > 0 ? 100 : 0)};
+      var mode = b.mode || "daily", tile = {id: b.id, name: b.name, mode: mode, amount: s.avail, spent: s.spent, left: s.left, over: s.over, covered: s.covered || 0, coveredBy: s.coveredBy || "", absorbed: s.absorbed || 0, pct: s.avail > 0 ? Math.min(100, Math.round(s.spent / s.avail * 100)) : (s.spent > 0 ? 100 : 0)};
       if (mode === "daily" || mode === "remainder") {
         var paceAmt = s.avail * dayNo / days; tile.day = round(Math.max(0, s.left) / daysLeft); tile.pace = round(paceAmt - s.spent); safe += tile.day;
       } else if (mode === "weekly") {

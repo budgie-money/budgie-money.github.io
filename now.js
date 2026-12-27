@@ -290,15 +290,21 @@
         // what isn't in your accounts yet but the moves bring over (from savings, say) still counts: only when even the
         // moves can't cover it is what's left cut to the money that's really there
         var covered = pc && !pc.waiting && !(pc.short > 0.004), arriving = false;
-        var tiles = t.tiles.filter(function (x) { return /^(daily|weekly|oneoff)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004); }).map(function (x) {
+        // (a "whatever is left" budget you spend from, fun say, is one of them: the engine's Today only has those that are
+        // spending, never one that's saved)
+        var tiles = t.tiles.filter(function (x) { return /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004 || x.planLeft > 0.004); }).map(function (x) {
           var y = Object.assign({}, x, {name: String(x.name).replace(/ \(what's left\)/, ""), carry: ((st[x.id] || {}).carryIn) || 0});
           if (covered && x.planLeft !== undefined && x.notThere > 0.004) {
             arriving = true; y.left = x.planLeft;
-            if (y.mode === "daily") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
+            if (y.mode === "remainder") y.amount = B.round(x.spent + x.planLeft);
+            if (y.mode === "daily" || y.mode === "remainder") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
             if (y.mode === "weekly") { var len = Math.max(1, B.diff(per.start, per.next)), dn = B.diff(per.start, today()) + 1, allowed = Math.min(x.amount, x.amount * 7 / len * Math.ceil(dn / 7)); y.weekLeft = B.round(Math.max(0, Math.min(allowed - x.spent, y.left))); }
           }
           return y;
         });
+        // (what covered going over: the engine's Unplanned takes it from what it has left)
+        var nameOf = {}; tiles.forEach(function (x) { nameOf[x.id] = x.name; });
+        tiles.forEach(function (x) { if (x.covered > 0.004) x.coverName = nameOf[x.coveredBy] || "Unplanned"; });
         var left = B.round(tiles.reduce(function (s0, x) { return s0 + Math.max(0, x.left); }, 0));
         return {t: t, per: per, tiles: tiles, left: left, arriving: arriving, days: Math.max(1, B.diff(today(), per.next))};
       }
@@ -306,21 +312,20 @@
       function okStatus(pc, d, p, ar) {
         var per = pc.period, days = B.diff(today(), per.next), tiles = ar.tiles, un = unplannedOf(ar);
         var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
-        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly") && x.pace < -1 && x.left >= 0; }).sort(function (a, b) { return a.pace - b.pace; })[0];
+        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") && x.pace < -1 && x.left >= 0; }).sort(function (a, b) { return a.pace - b.pace; })[0];
+        var covers = tiles.filter(function (x) { return x.covered > 0.004; });
         var head, sub, cls;
         if (overs.length) {
           var o = overs[0], by = -o.left;
-          var allBy = B.round(overs.reduce(function (t0, x) { return t0 - x.left; }, 0));
-          if (un && overs.every(function (x) { return x.id !== un.id; }) && un.left >= allBy - 0.004) {
-            // covered by Unplanned: that's what it's for, so you're OK
-            head = "You're OK"; cls = "n-ok";
-            sub = (overs.length === 1 ? o.name + " is " + M(by) + " over" : overs.length + " areas are " + M(allBy) + " over") + ", and Unplanned covers it.";
-            if (fast) sub += " Go easier on " + fast.name + ": about " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day.";
-          } else {
-            head = o.name + " is " + M(by) + " over"; cls = "n-bad";
-            sub = "Unless something else gives, it comes out of your savings.";
-            if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
-          }
+          // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
+          head = o.name + " is " + M(by) + " over"; cls = "n-bad";
+          sub = (un ? "Unplanned can't cover it, so it" : "It") + " comes out of your savings unless something else gives.";
+          if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
+        } else if (covers.length) {
+          // gone over somewhere, and Unplanned covered it: that's what it's for, so you're OK
+          head = "You're OK"; cls = "n-ok";
+          sub = (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it.";
+          if (fast) sub += " Go easier on " + fast.name + ": about " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day.";
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
           sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
@@ -332,9 +337,9 @@
       // each area: what's left, and a bar of what's spent against where you'd be by today if you spent evenly
       function areaRow(x) {
         var pct = x.amount > 0 ? Math.min(100, Math.max(0, x.spent / x.amount * 100)) : (x.spent > 0 ? 100 : 0);
-        var mark = (x.mode === "daily" || x.mode === "weekly") ? x.paceMark : null;
+        var mark = (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") ? x.paceMark : null;
         var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
-        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.mode === "daily" ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "This pay month";
+        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " went on covering" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "This pay month";
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
           '<span class="s">' + E(sub) + '</span><span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span></button>";
@@ -354,7 +359,7 @@
         var fits = ar.tiles.filter(function (x) { return x.left >= amount - 0.004; }).sort(function (a, b) { return pref(a) - pref(b) || b.left - a.left; }).slice(0, 3);
         if (fits.length) return '<div class="n-answer"><b>Yes</b>' + fits.map(function (x) {
           var after = B.round(x.left - amount);
-          return "From " + E(x.name) + ": " + M(x.left) + " now, " + M(after) + " after" + (x.mode === "daily" && after > 0 ? " (about " + M(after / days) + " a day)" : "") + ".";
+          return "From " + E(x.name) + ": " + M(x.left) + " now, " + M(after) + " after" + ((x.mode === "daily" || x.mode === "remainder") && after > 0 ? " (about " + M(after / days) + " a day)" : "") + ".";
         }).join("<br>") + "</div>";
         var top = ar.tiles.filter(function (x) { return x.left > 0.004; }).sort(function (a, b) { return b.left - a.left; });
         if (top.length > 1 && top[0].left + top[1].left >= amount - 0.004) {
@@ -362,7 +367,11 @@
           return '<div class="n-answer"><b>Yes, split across two</b>' + M(a1) + " from " + E(top[0].name) + " and " + M(a2) + " from " + E(top[1].name) + ". Both would be empty until payday.</div>";
         }
         var have = B.round(top.reduce(function (t0, x) { return t0 + x.left; }, 0)), gap = B.round(amount - have), fb = B.fallbackOf(d, p), fbRow = pc.accounts.filter(function (r) { return r.id === fb; })[0];
-        return '<div class="n-answer no"><b>Only with savings</b>Your spending areas have ' + M(have) + " between them. The other " + M(gap) + " would come from " + E(fbRow ? fbRow.name : "your savings") + (fbRow ? ", which has " + M(fbRow.has) : "") + ". If it can wait, payday is " + day(pc.period.next) + ".</div>" +
+        // (what the fallback pot has once the moves have taken what they need from it: never money that's already spoken for)
+        var fbFree = fbRow ? B.round(Math.max(0, fbRow.after !== undefined ? fbRow.after : fbRow.has)) : 0;
+        if (!fbRow || fbFree < gap - 0.004) return '<div class="n-answer no"><b>Not before payday</b>Your spending areas have ' + M(have) + " between them" + (fbRow ? " and " + E(fbRow.name) + " has " + M(fbFree) + " free after the moves" : "") + ", so " + M(amount) + " doesn't fit. Payday is " + day(pc.period.next) + ".</div>" +
+          (V.cooldown ? '<div class="two fit" style="margin-top:10px">' + btn("Park it in Cooldown", "go", "cooldown", "ghost") + "</div>" : "");
+        return '<div class="n-answer no"><b>Only with savings</b>Your spending areas have ' + M(have) + " between them. The other " + M(gap) + " would come from " + E(fbRow.name) + ", which has " + M(fbFree) + " free after the moves. If it can wait, payday is " + day(pc.period.next) + ".</div>" +
           (V.cooldown ? '<div class="two fit" style="margin-top:10px">' + btn("Park it in Cooldown", "go", "cooldown", "ghost") + "</div>" : "");
       }
       // the latest payments, each with where Budgie filed it and what that area has left: tap one to move it
@@ -373,10 +382,13 @@
         if (!rows.length) return "";
         var html = rows.map(function (x) {
           var b = x.budget ? d.byId[x.budget] : null, tile = b ? byId[b.id] : null, bill = x.billId ? d.byId[x.billId] : null;
-          var where = bill ? "Bill: " + bill.name : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
-          var tail = tile ? (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "";
+          var li = x.loanItem ? (d.loanItems || []).filter(function (it) { return it.id === x.loanItem; })[0] : null, ln = li ? d.byId[li.loan] || (d.loans || []).filter(function (l0) { return l0.id === li.loan; })[0] : null;
+          var nParts = 0; try { nParts = x.parts ? (typeof x.parts === "string" ? JSON.parse(x.parts) : x.parts).length || 0 : 0; } catch (e) { nParts = 0; }
+          var known = bill || li || x.planId || nParts > 1;
+          var where = bill ? "Bill: " + bill.name : li ? "IOU: " + ((ln && ln.name) || li.name || "lent") : x.planId ? "Payment plan" : nParts > 1 ? "Split across " + nParts : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
+          var tail = tile && !known ? (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "";
           var guessed = x.review === true || /^true$/i.test(String(x.review));
-          return '<button type="button" class="n-pay' + (!b && !bill ? " none" : "") + '" data-a="nPay" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(x.amount) + "</span>" +
+          return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(x.amount) + "</span>" +
             '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
         }).join("");
         return A.card('<h2>Latest payments</h2><p class="n-sub">Budgie files them for you. Tap one to move it.</p><div class="n-pays">' + html + '</div><button type="button" class="n-more" data-a="go" data-v="payments">All payments</button>');
@@ -390,19 +402,20 @@
         if (!phone.length) return "It's for " + (rest.length === 1 ? rest[0].name : rest.length + " things") + " (" + M(sum(rest)) + ").";
         return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and the furniture and other bits (" + M(sum(rest)) + ")" : "") + ".";
       }
-      // how far along a monthly IOU should be by now
-      function iouDue(raw, date) {
-        var amt = +raw.amount || 0, rep = +raw.repay || 0, from = raw.repayFrom; if (!rep || !from || date < from) return 0;
-        var n = 0, d0 = from; while (d0 <= date && n < 600) { n++; var y = +d0.slice(0, 4), m = +d0.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } var dd = Math.min(+raw.repayDay || +from.slice(8, 10), new Date(Date.UTC(y, m, 0)).getUTCDate()); d0 = y + "-" + String(m).padStart(2, "0") + "-" + String(dd).padStart(2, "0"); }
-        return B.round(Math.min(amt, n * rep));
+      // how far along an IOU should be by now, from the engine's own repayment plan (so the last, smaller payment and
+      // month ends are its): a payment due in the last three days isn't counted yet, as the bank can take that long to show it
+      function iouDue(l, date) {
+        var grace = B.addDays(date, -3), due = 0, soon = null;
+        (l.plan || []).forEach(function (r) { if (r.date <= grace) due += +r.amount || 0; else if (r.date <= date && !r.paid && !soon) soon = r; });
+        return {due: B.round(Math.min(+l.amount || 0, due)), soon: soon};
       }
       function iouCards(d, p) {
         var ls = B.loans ? B.loans(d, p, today()).filter(function (l) { return l.left > 0.004; }) : [];
         return ls.map(function (l) {
-          var raw = d.loans.filter(function (x) { return x.id === l.id; })[0] || {}, lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "";
+          var lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "";
           var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
-          var due = iouDue(raw, today()), behind = B.round(due - l.paid);
-          var state = behind > 0.5 ? M(behind) + " behind" : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
+          var dd = iouDue(l, today()), behind = B.round(dd.due - l.paid);
+          var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date) : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
           return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + '</h2><span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
             '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
@@ -434,7 +447,9 @@
           '<text x="' + (W - R) + '" y="' + (Y(x.amount) - 4) + '" text-anchor="end">' + E(M(x.amount)) + '</text><text x="' + L + '" y="' + (H - 6) + '">' + E(B.nice(per.start)) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + E(B.nice(B.addDays(per.next, -1))) + "</text></svg>";
         var pays = d.transactions.filter(function (t0) { return t0.person === p && !t0.deleted && !t0.partOf && t0.budget === id && t0.date >= per.start && t0.date < per.next; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
         var list = pays.slice(0, 8).map(function (t0) { return '<button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(t0.amount) + '</span><span class="s">' + E(day(t0.date)) + "</span></button>"; }).join("");
-        A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + svg +
+        var cvs = (B.budgetState(d, p, per)[id] || {}).covers || [];
+        var cvLine = cvs.length ? '<p class="n-quiet" style="margin:2px 0 0">' + E(M(x.absorbed) + " of it covered going over in " + cvs.map(function (c0) { return c0.name + " (" + M(c0.amount) + ")"; }).join(" and ") + ".") + "</p>" : x.covered > 0.004 ? '<p class="n-quiet" style="margin:2px 0 0">' + E("It went " + M(x.covered) + " over, and " + x.coverName + " covered it.") + "</p>" : "";
+        A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + cvLine + svg +
           '<p class="n-quiet" style="margin:4px 0 0"><span class="n-key act"></span>Spent so far' + (x.mode === "oneoff" ? "" : ' <span class="n-key pace"></span>Even pace') + ' <span class="n-key cap"></span>The most there is</p>' +
           (list ? '<div class="n-pays" style="margin-top:10px">' + list + "</div>" : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
           '<div class="two fit" style="margin-top:12px">' + btn("Change the budget", "edit", "budgets:" + id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
@@ -449,8 +464,16 @@
       };
       ACT.nPick = function (v) {
         var i = v.indexOf("|"), id = v.slice(0, i), bid = v.slice(i + 1), d = db(), b = d.byId[bid], x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!b || !x) return;
-        A.reviewSave(id, {budget: bid, review: false}, true); A.closeSheet();
-        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (x.note ? ". " + x.note + " will go there from now on" : "")); render();
+        A.reviewSave(id, {budget: bid, review: false, parts: ""}, true);
+        // (Budgie's other guesses at the same shop this pay month go too: you've said where that shop goes)
+        var key = A.merchantKey ? A.merchantKey(x.note || "") : "", per = B.periodAt(d, me(), today()), also = 0;
+        if (key) d.transactions.forEach(function (t0) {
+          if (t0.id === id || t0.person !== x.person || t0.deleted || t0.partOf || t0.parts || t0.billId || t0.loanItem || t0.planId || t0.split || !(+t0.amount > 0) || t0.date < per.start) return;
+          if (!(t0.review === true || /^true$/i.test(String(t0.review))) || t0.budget === bid || A.merchantKey(t0.note || "") !== key) return;
+          A.reviewSave(t0.id, {budget: bid, review: false}, false); also++;
+        });
+        A.closeSheet();
+        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (also ? ", with " + (also === 1 ? "1 other" : also + " others") + " from " + x.note : "") + (x.note ? ". " + x.note + " will go there from now on" : "")); render();
       };
 
       // ---------- Home ----------

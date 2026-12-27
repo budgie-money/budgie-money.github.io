@@ -36,8 +36,10 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": £5 is a yes, from an area", /^Yes/.test(await p.locator(".n-answer b").innerText()) && /From /.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "450"); await tap(p, "nAfford");
       ok(width + ": more than any one area has is split across two", /split across two/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      await p.fill("#nAffordAmt", "1000"); await tap(p, "nAfford");
+      ok(width + ": a bit more than the areas have is only with savings, from what savings has free", /savings/i.test(await p.locator(".n-answer b").innerText()) && /free after the moves/.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "99999"); await tap(p, "nAfford");
-      ok(width + ": £99,999 isn't", /savings/i.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      ok(width + ": £99,999 isn't, even with savings", /Not before payday/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       ok(width + ": buttons fit after an answer", (await fit(p)).length === 0, await fit(p));
       // an area opens its chart: spent so far against an even pace and the most there is
       await tap(p, "nArea", await p.evaluate(() => document.querySelector(".n-ar").dataset.v)); await p.waitForTimeout(100);
@@ -119,6 +121,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie: easy read writes the payday out in full", /Thursday 24 December/.test(home), home.slice(0, 300));
       ok("Sophie: her tab is Spaces", (await p.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.innerText.trim())))[1] === "Spaces");
       ok("Sophie: buttons fit", (await fit(p)).length === 0, await fit(p));
+      ok("Sophie: her whatever-is-left spending (Fun) is one of her areas", (await p.evaluate(() => [...document.querySelectorAll(".n-ar .k")].map(x => x.innerText))).some(n => /Fun/.test(n)), await p.evaluate(() => [...document.querySelectorAll(".n-ar .k")].map(x => x.innerText)));
       ok("Sophie: what she owes Ethan is on her Home, in full words", /Paying Ethan back/.test(home) && /Monday 28 December/.test(home), home.slice(-500));
       if (out) await p.screenshot({path: path.join(out, "now-sophie.png"), fullPage: true});
       // the old layout is one switch away, and back

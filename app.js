@@ -1613,7 +1613,7 @@
             return '<option value="' + o[0] + '"' + (o[0] === cm || (cm && [3, 6, 12].indexOf(cm) < 0 && o[0] === 6) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>";
         }
         if (!/^(daily|weekly)$/.test(r.mode || "daily")) return "";
-        var rem = B.budgetsIn(db(), me(), B.periodAt(db(), me(), todayIso())).filter(function (b) { return b.person === me() && b.mode === "remainder"; })[0], keeps = v === true || /^true$/i.test(String(v));
+        var rem = B.budgetsIn(db(), me(), B.periodAt(db(), me(), todayIso())).filter(function (b) { return b.person === me() && b.mode === "remainder"; })[0], keeps = v === true || /^true$/i.test(String(v)) || +v > 0;
         return '<label class="f">Unspent on payday' + infoBtn("carry") + '<select data-f="carry"><option value="true"' + (keeps ? " selected" : "") + '>Keep it for next month</option><option value="false"' + (keeps ? "" : " selected") + ">Let it go to " + esc(rem ? budName(rem) : "what\'s left") + "</option></select></label>";
       case "loanitems":
         var its = EDIT.items || [], sts = B.itemStates(its, EDIT.paid || 0), bw = iouBorrower(r.direction), tot = B.round(its.reduce(function (t, x) { return t + (+x.share || 0); }, 0));
@@ -1680,7 +1680,7 @@
     Object.keys(multi).forEach(function (k) { r[k] = multi[k].join(", "); });
     var sh = root.querySelector('[data-sh="mode"]');
     if (sh) { var fixed = sh.value === "fixed", bits = []; root.querySelectorAll("[data-sh]").forEach(function (el) { if (el.dataset.sh !== "mode" && el.value.trim()) bits.push(el.dataset.sh + (fixed ? "=" : ":") + el.value.trim().replace(/[£,]/g, "")); }); r.shares = bits.join(", "); }
-    if (EDIT.table === "budgets" && r.carry !== undefined) { if (/^\d+$/.test(String(r.carry))) { r.carry = +r.carry > 0 ? +r.carry : false; delete r.carryMonths; } else r.carry = r.carry === true || r.carry === "true"; }
+    if (EDIT.table === "budgets" && r.carry !== undefined) { if (/^\d+$/.test(String(r.carry))) { r.carry = +r.carry > 0 ? +r.carry : false; delete r.carryMonths; } else { r.carry = r.carry === true || r.carry === "true"; delete r.carryMonths; } }
     // (a typo isn't saved as £0: it's kept as typed, and saving says so)
     EDIT.badNum = "";
     ["amount", "target", "extra", "limit", "cost", "repay", "price"].forEach(function (k) { if (r[k] !== undefined && r[k] !== "") { var n = +String(r[k]).replace(/[£,\s]/g, ""); if (!isFinite(n) || Math.abs(n) > 1e7) EDIT.badNum = k; else r[k] = B.round(n); } });
