@@ -88,7 +88,7 @@
         ".n-pot{padding:14px 0;border-top:1px solid var(--line2)}.n-pot:first-child{border-top:0}.n-pot .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}",
         ".n-pot .nm{font-weight:700;font-size:16px}.n-pot .has{font-family:var(--display);font-size:20px;font-weight:700}",
         ".n-bar{position:relative;height:10px;border-radius:6px;background:var(--track);margin:10px 0 8px;overflow:visible}.n-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
-        ".n-bar.short i{background:var(--bad)}.n-bar.extra i{background:var(--accent)}.n-bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}",
+        ".n-bar.short i{background:var(--bad)}.n-bar.extra i,.n-bar.due i{background:var(--accent)}.n-bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}",
         ".n-pot .say{font-size:14px;line-height:1.4}.n-pot .say.short{color:var(--bad);font-weight:600}.n-pot .say.extra{color:var(--accent);font-weight:600}",
         ".n-pot details{margin-top:6px}.n-pot summary{cursor:pointer;font-size:13.5px;color:var(--muted);list-style:none}.n-pot summary::-webkit-details-marker{display:none}",
         ".n-pot summary:before{content:'+ ';font-weight:700}.n-pot details[open] summary:before{content:'– '}",
@@ -117,7 +117,7 @@
         ".n-ar .bar{grid-column:1 / 3;position:relative;height:10px;border-radius:6px;background:var(--track);margin:4px 0 2px}.n-ar .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
         ".n-ar .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}",
         ".n-ar.fast .bar i{background:var(--warn)}.n-ar.over .bar i{background:var(--bad)}.n-ar.over .v{color:var(--bad)}",
-        ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:first-of-type{color:var(--bad);font-weight:700}",
+        ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:not(.r){color:var(--bad);font-weight:700}",
         // latest payments
         ".n-pays{margin-top:2px}.n-pay{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:11px 0;text-align:left;color:inherit;font:inherit}",
         ".n-pay:first-child{border-top:0}.n-pay .k{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n-pay .v{font-family:var(--display);font-weight:700;font-size:16px;text-align:right}",
@@ -128,18 +128,21 @@
         ".n-pick span:last-child{color:var(--muted);font-weight:500}.n-pick[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft)}",
         // an IOU in plain words
         ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
-        ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 16%,var(--card));color:var(--good);white-space:nowrap}",
-        ".n-st.bad{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}",
+        ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 12%,var(--card));color:color-mix(in srgb,var(--good) 78%,var(--ink));white-space:nowrap}",
+        ".n-st.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:color-mix(in srgb,var(--bad) 78%,var(--ink))}",
         ".row2{display:flex;align-items:baseline;gap:8px;margin-top:6px}.row2 b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.4px}.row2 span{color:var(--muted);font-size:14px}",
         // payday jobs, one line
         ".n-jobs{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;border-left:4px solid var(--accent)}.n-jobs .k{font-weight:700;font-size:15.5px}.n-jobs .s{font-size:13.5px;color:var(--muted)}",
         ".n-jobs.bad{border-left-color:var(--bad)}",
         // one area's chart
-        ".n-chart{width:100%;height:auto;margin-top:8px;overflow:visible}.n-chart .cap{stroke:var(--line);stroke-width:2;stroke-dasharray:4 4}.n-chart .pace{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 4}",
+        ".n-chart{width:100%;height:auto;margin-top:8px;overflow:visible}.n-chart .cap{stroke:var(--muted);stroke-opacity:.55;stroke-width:2;stroke-dasharray:5 4}.n-chart .pace{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 4}",
         ".n-chart .act{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.n-chart.over .act{stroke:var(--bad)}.n-chart .dot{fill:var(--accent)}.n-chart.over .dot{fill:var(--bad)}",
-        ".n-chart text{font-size:11px;fill:var(--muted);font-family:inherit}",
-        ".n-key{display:inline-block;width:14px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin:0 4px 0 8px}.n-key:first-child{margin-left:0}.n-key.pace{border-top:2px dotted var(--muted)}.n-key.cap{border-top:2px dashed var(--line)}",
-        ".n-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:12px 0 2px;border:0;border-top:1px solid var(--line2);background:none;color:var(--accent);font:inherit;font-weight:700;font-size:15px}"
+        ".n-chart text{font-size:13px;fill:var(--muted);font-family:inherit}",
+        ".n-axis{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:2px 0 0}.n-axis span:last-child{text-align:right}",
+        ".n-fact .nw{white-space:nowrap}body.easy .n-fact b{font-size:clamp(14px,4.6vw,19px)}",
+        ".n-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--muted)}.n-legend span{white-space:nowrap}",
+        ".n-key{display:inline-block;width:14px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin:0 6px 0 0}.n-key.pace{border-top:2px dotted var(--muted)}.n-key.cap{border-top:2px dashed color-mix(in srgb,var(--muted) 55%,transparent)}",
+        ".n-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:6px;padding:10px 0 0;border:0;border-top:1px solid var(--line2);background:none;color:var(--accent);font:inherit;font-weight:700;font-size:15px}"
       ].join("");
       document.head.appendChild(css);
 
@@ -190,7 +193,7 @@
       }
 
       // ---------- the moves ----------
-      function movesCard(pc, d) {
+      function movesCard(pc, d, inSheet) {
         var list = pc.moves.filter(function (m) { return !done(m); });
         if (!list.length || pc.waiting) return "";
         var rows = list.map(function (m) {
@@ -198,9 +201,11 @@
           return '<li><span class="ft">' + E(short(d, m.from)) + ' <span>to</span> ' + E(short(d, m.to)) + '</span><span class="am">' + M(m.amount) + "</span>" + (why ? '<span class="wy">' + E(why) + "</span>" : "") + "</li>";
         }).join("");
         var bank = pc.accounts.some(function (r) { return r.bank; }), first = "";
-        return A.card('<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
-          '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>" +
-          '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
+        var body = '<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
+          '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>";
+        if (inSheet) return body + '<button type="button" class="n-more" data-a="nWhy">Why these moves?</button>' +
+          '<div class="two fit" style="margin-top:8px">' + btn(bank ? "Done in my bank" : list.length === 1 ? "I've done it" : "I've done these", "nMovesDone", "", "") + btn("Close", "sheetclose", "", "ghost") + "</div>";
+        return A.card(body + '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
       }
 
       // ---------- spending money ----------
@@ -319,7 +324,7 @@
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
           head = o.name + " is " + M(by) + " over"; cls = "n-bad";
-          sub = (un ? "Unplanned can't cover it, so it" : "It") + " comes out of your savings unless something else gives.";
+          sub = (un ? "Unplanned can't cover it all. " : "") + "Spend less elsewhere to cover it. If not, it comes out of savings.";
           if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
         } else if (covers.length) {
           // gone over somewhere, and Unplanned covered it: that's what it's for, so you're OK
@@ -329,9 +334,14 @@
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
           sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
-        } else { head = "You're on track"; sub = M(ar.left) + " left to spend until payday."; cls = "n-ok"; }
+        } else {
+          head = "You're on track"; cls = "n-ok";
+          var todo = pc.waiting ? 0 : pc.moves.filter(function (m) { return !done(m); }).length;
+          sub = todo ? (todo === 1 ? "Just one move to make in your bank." : "Just " + todo + " moves to make in your bank.") : "Nothing needs you today.";
+        }
         var pay = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : easy() ? day(per.next) : "In " + days + " days";
-        var facts = '<div class="n-fact"><span>Payday</span><b>' + E(pay) + '</b></div><div class="n-fact"><span>Left to spend</span><b>' + M(ar.left) + "</b></div>";
+        var payHtml = E(pay).replace(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (.+)$/, '$1<br><span class="nw">$2</span>');
+        var facts = '<div class="n-fact"><span>Payday</span><b>' + payHtml + '</b></div><div class="n-fact"><span>Left to spend</span><b>' + M(ar.left) + "</b></div>";
         return '<section class="n-status n-hero ' + cls + '"><h2>' + E(head) + "</h2><p>" + E(sub) + '</p><div class="n-facts n-tags">' + facts + "</div></section>";
       }
       // each area: what's left, and a bar of what's spent against where you'd be by today if you spent evenly
@@ -339,7 +349,7 @@
         var pct = x.amount > 0 ? Math.min(100, Math.max(0, x.spent / x.amount * 100)) : (x.spent > 0 ? 100 : 0);
         var mark = (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") ? x.paceMark : null;
         var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
-        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " went on covering" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "This pay month";
+        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " went on covering" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
           '<span class="s">' + E(sub) + '</span><span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span></button>";
@@ -419,7 +429,7 @@
           return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + '</h2><span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
             '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
-            (next ? '<p class="n-quiet" style="margin:2px 0 0">Next: ' + M(next.left || next.amount) + " " + when(next.date) + ". " + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ", the last " + day(last.date) : "") + ".</p>" : "") +
+            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + " " + when(next.date) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ", the last " + day(last.date) : "") + ".</p>" : "") +
             '<p class="n-quiet" style="margin:4px 0 0">' + E(iouWhat(l, !lender, other)) + "</p></button>";
         }).join("");
       }
@@ -431,26 +441,27 @@
         return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length ? (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" : M(pc.short) + " short before payday") + '</span><span class="s">' +
           (pc.short ? M(pc.short) + " short before payday, even after the moves" : "So every " + potsWord().toLowerCase().replace(/s$/, "") + " has what it needs until payday") + "</span></button>";
       }
-      ACT.nMoves = function () { var pc = check(), d = db(); var c = movesCard(pc, d); A.openSheet((c || '<h2>No moves</h2><p class="n-quiet">Every ' + potsWord().toLowerCase().replace(/s$/, "") + " has what it needs.</p>") + '<div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
+      ACT.nMoves = function () { var pc = check(), d = db(); var c = movesCard(pc, d, true); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">Every ' + potsWord().toLowerCase().replace(/s$/, "") + ' has what it needs.</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
       // one area: a chart of spending so far against an even pace and the most there is, and its payments
       ACT.nArea = function (id) {
         var d = db(), p = me(), ar = areas(d, p), x = ar.tiles.filter(function (t0) { return t0.id === id; })[0], b = d.byId[id]; if (!x || !b) return;
         var per = ar.per, len = Math.max(1, B.diff(per.start, per.next)), upto = Math.min(len, B.diff(per.start, today()) + 1), pts = [];
         for (var i = 0; i <= upto; i++) pts.push(B.spentOn ? B.spentOn(d, p, b, per.start, B.addDays(per.start, i)) : 0);
-        var W = 320, H = 150, L = 6, R = 6, T = 14, Bm = 22, top = Math.max(x.amount, pts[pts.length - 1] || 0, 1) * 1.08;
+        var W = 320, H = 140, L = 6, R = 6, T = 18, Bm = 8, top = Math.max(x.amount, pts[pts.length - 1] || 0, 1) * 1.08;
         var X = function (i) { return L + (W - L - R) * i / len; }, Y = function (v) { return T + (H - T - Bm) * (1 - v / top); };
         var even = x.mode === "oneoff" ? "" : '<line class="pace" x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(len) + '" y2="' + Y(x.amount) + '"/>';
         var path = pts.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join(" ");
         var svg = '<svg class="n-chart' + (x.left < -0.004 ? " over" : "") + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Spent ' + E(M(x.spent)) + " of " + E(M(x.amount)) + '">' +
           '<line class="cap" x1="' + X(0) + '" y1="' + Y(x.amount) + '" x2="' + X(len) + '" y2="' + Y(x.amount) + '"/>' + even + '<path class="act" d="' + path + '"/>' +
           '<circle class="dot" cx="' + X(upto).toFixed(1) + '" cy="' + Y(pts[pts.length - 1] || 0).toFixed(1) + '" r="4"/>' +
-          '<text x="' + (W - R) + '" y="' + (Y(x.amount) - 4) + '" text-anchor="end">' + E(M(x.amount)) + '</text><text x="' + L + '" y="' + (H - 6) + '">' + E(B.nice(per.start)) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + E(B.nice(B.addDays(per.next, -1))) + "</text></svg>";
+          '<text x="' + (W - R) + '" y="' + (Y(x.amount) - 5) + '" text-anchor="end">' + E(M(x.amount)) + "</text></svg>" +
+          '<div class="n-axis"><span>' + E(day(per.start)) + "</span><span>" + E(day(B.addDays(per.next, -1))) + "</span></div>";
         var pays = d.transactions.filter(function (t0) { return t0.person === p && !t0.deleted && !t0.partOf && t0.budget === id && t0.date >= per.start && t0.date < per.next; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
         var list = pays.slice(0, 8).map(function (t0) { return '<button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(t0.amount) + '</span><span class="s">' + E(day(t0.date)) + "</span></button>"; }).join("");
         var cvs = (B.budgetState(d, p, per)[id] || {}).covers || [];
         var cvLine = cvs.length ? '<p class="n-quiet" style="margin:2px 0 0">' + E(M(x.absorbed) + " of it covered going over in " + cvs.map(function (c0) { return c0.name + " (" + M(c0.amount) + ")"; }).join(" and ") + ".") + "</p>" : x.covered > 0.004 ? '<p class="n-quiet" style="margin:2px 0 0">' + E("It went " + M(x.covered) + " over, and " + x.coverName + " covered it.") + "</p>" : "";
         A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + cvLine + svg +
-          '<p class="n-quiet" style="margin:4px 0 0"><span class="n-key act"></span>Spent so far' + (x.mode === "oneoff" ? "" : ' <span class="n-key pace"></span>Even pace') + ' <span class="n-key cap"></span>The most there is</p>' +
+          '<p class="n-legend"><span><i class="n-key act"></i>Spent so far</span>' + (x.mode === "oneoff" ? "" : '<span><i class="n-key pace"></i>Even pace</span>') + '<span><i class="n-key cap"></i>The most there is</span></p>' +
           (list ? '<div class="n-pays" style="margin-top:10px">' + list + "</div>" : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
           '<div class="two fit" style="margin-top:12px">' + btn("Change the budget", "edit", "budgets:" + id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
@@ -458,7 +469,7 @@
       ACT.nPay = function (id) {
         var d = db(), p = me(), x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!x) return;
         var ar = areas(d, p), cur = x.budget || "";
-        var picks = ar.tiles.map(function (t0) { return '<button type="button" class="n-pick" data-a="nPick" data-v="' + E(id + "|" + t0.id) + '" aria-pressed="' + (cur === t0.id) + '"><span>' + E(t0.name) + "</span><span>" + M(Math.max(0, t0.left)) + " left</span></button>"; }).join("");
+        var picks = ar.tiles.map(function (t0) { return '<button type="button" class="n-pick" data-a="nPick" data-v="' + E(id + "|" + t0.id) + '" aria-pressed="' + (cur === t0.id) + '"><span>' + E(t0.name) + "</span><span>" + (t0.left < -0.004 ? M(-t0.left) + " over" : M(t0.left) + " left") + "</span></button>"; }).join("");
         A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + M(x.amount) + " " + E(when(x.date)) + (x.account ? ", from " + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
           '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
@@ -523,7 +534,8 @@
           if (other) say += " Together they have " + B.money(B.round(r.has + other.has)) + (g >= -PC_MIN0 ? ", enough for every bill until payday." : ", " + B.money(-g) + " short of the bills until payday.");
         }
         else if (r.role === "main" && !pc.short && pc.moves.length && Math.abs(r.after - r.has) > 0.004) say = M(r.after) + " once the moves are made, which is what it needs";
-        else if (r.status === "short") say = M(-r.diff) + " short of what it needs" + (pc.moves.some(function (m) { return m.to === r.id; }) ? ". The moves put it right." : "");
+        else if (r.status === "short" && !pc.short && pc.moves.some(function (m) { return m.to === r.id; })) { say = M(-r.diff) + " to come from the moves"; cls = "due"; }
+        else if (r.status === "short") say = M(-r.diff) + " short of what it needs";
         else if (r.status === "extra") say = M(r.diff) + " more than it needs";
         else if (r.need > 0) say = "Has what it needs";
         else if (r.role === "main") say = "Nothing it has to cover";

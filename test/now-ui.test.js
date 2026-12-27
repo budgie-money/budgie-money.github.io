@@ -13,6 +13,24 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
 (async () => {
   const browser = await chromium.launch();
   try {
+    // the moves sheet is the list itself, and a pot the moves fill isn't shown as short
+    {
+      const ctx = await browser.newContext({viewport: {width: 390, height: 854}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
+      await p.goto(links.ethan); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      ok("on track: the top line doesn't repeat the left-to-spend figure", !/left to spend until payday/.test(await p.locator(".n-status p").innerText()), await p.locator(".n-status p").innerText());
+      await tap(p, "nMoves"); await p.waitForTimeout(100);
+      ok("the moves sheet has no card inside it", await p.locator("#sheets .card").count() === 0 && await p.locator("#sheets [data-a=nWhy]").count() === 1);
+      ok("the moves sheet's buttons sit on one row", await p.evaluate(() => { const b = [...document.querySelectorAll("#sheets .two button")]; return b.length === 2 && Math.abs(b[0].getBoundingClientRect().top - b[1].getBoundingClientRect().top) < 2; }));
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      await tap(p, "tab", "pots"); await p.waitForTimeout(100);
+      const pots = await text(p);
+      ok("Pots: a pot the moves fill says so, calmly", /to come from the moves/.test(pots) && !/short of what it needs/.test(pots), pots.slice(0, 500));
+      ok("moves sheet and pots: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     for (const width of [320, 384, 412]) {
       const ctx = await browser.newContext({viewport: {width, height: 854}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
       p.on("pageerror", e => errors.push(e.message));
@@ -128,10 +146,22 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
       await p.evaluate(() => { const a = BudgieThemes.apply; BudgieThemes.apply = t => a(Object.assign({}, t, {easy: true})); BudgieApp.render(); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); });
       const home = await text(p);
-      ok("Sophie: easy read writes the payday out in full", /Thursday 24 December/.test(home), home.slice(0, 300));
+      ok("Sophie: easy read writes the payday out in full", /Thursday\s+24 December/.test(home), home.slice(0, 300));
       ok("Sophie: her tab is Spaces", (await p.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.innerText.trim())))[1] === "Spaces");
       ok("Sophie: buttons fit", (await fit(p)).length === 0, await fit(p));
       ok("Sophie: her whatever-is-left spending (Fun) is one of her areas", (await p.evaluate(() => [...document.querySelectorAll(".n-ar .k")].map(x => x.innerText))).some(n => /Fun/.test(n)), await p.evaluate(() => [...document.querySelectorAll(".n-ar .k")].map(x => x.innerText)));
+      // every date, on every screen and sheet, in full
+      const shortDate = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d|\d (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/;
+      for (const v of ["today", "pots", "partner", "plan", "payments", "bills", "goals"]) {
+        await p.evaluate(v => BudgieApp.go(v), v); await p.waitForTimeout(120);
+        const t = await p.evaluate(() => document.querySelector("#top").innerText + "\n" + document.querySelector("#main").innerText);
+        ok("Sophie: easy read has no short dates on " + v, !shortDate.test(t), (t.match(new RegExp(".{0,30}(" + shortDate.source + ").{0,10}")) || [""])[0]);
+      }
+      await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(100);
+      await tap(p, "nArea", await p.evaluate(() => document.querySelector(".n-ar").dataset.v)); await p.waitForTimeout(150);
+      ok("Sophie: easy read has no short dates in an area's chart", !shortDate.test(await p.locator("#sheets").innerText()), await p.locator("#sheets").innerText());
+      ok("Sophie: buttons fit in an area", (await fit(p)).length === 0, await fit(p));
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
       ok("Sophie: what she owes Ethan is on her Home, in full words", /Paying Ethan back/.test(home) && /Monday 28 December/.test(home), home.slice(-500));
       if (out) await p.screenshot({path: path.join(out, "now-sophie.png"), fullPage: true});
       // the old layout is one switch away, and back

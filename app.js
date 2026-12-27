@@ -185,6 +185,22 @@
     TH.apply({mode: S.prefs.mode, colour: col, special: S.prefs.special, easy: easy, size: S.prefs.size});
   }
   var isEasy = function () { return document.body.classList.contains("easy"); };
+  // Easy read writes every date in full, whichever screen wrote it: "Wed 23 Dec" reads "Wednesday 23 December",
+  // "Dec 2026" reads "December 2026". Only date-shaped words change (a day before a number, a month next to one).
+  var FULL_DAY = {Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday"};
+  var FULL_MONTH = {Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Sept: "September", Oct: "October", Nov: "November", Dec: "December"};
+  var EASY_DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?= \d)|(\d )(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b|\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?= \d{4}\b)/g;
+  function easyDates(root) {
+    if (!root || !isEasy()) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, t;
+    while ((n = w.nextNode())) {
+      t = n.nodeValue; if (!/(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(t)) continue;
+      var u = t.replace(EASY_DATE, function (all, dd, pre, mm, my) { return dd ? FULL_DAY[dd] : mm ? pre + FULL_MONTH[mm] : FULL_MONTH[my]; });
+      if (u !== t) n.nodeValue = u;
+    }
+  }
+  if (window.MutationObserver) new MutationObserver(function () { if (!isEasy()) return; ["top", "main", "sheets", "toast"].forEach(function (id) { easyDates(document.getElementById(id)); }); })
+    .observe(document.documentElement, {childList: true, subtree: true, characterData: true});
 
   // ---------- navigation ----------
   // History: the phone's Back button walks back through screens and sheets. `depth` counts the history
