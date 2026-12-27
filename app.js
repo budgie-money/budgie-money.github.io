@@ -1285,7 +1285,7 @@
     }).join("") + '<p class="tiny muted" style="text-align:center;margin:18px 0">Budgie ' + APP_VERSION + " · engine " + B.VERSION + " · Google Calendar coming soon</p>";
   };
   function challengeLabel() { var n = (db().challenges || []).filter(function (c) { return c.person === me() && c.status !== "done"; }).length; return n ? n + " waiting for a look" : "To do workings you’ve questioned"; }
-  function themeLabel() { var sp = Object.prototype.hasOwnProperty.call(TH.SPECIAL, S.prefs.special) ? TH.SPECIAL[S.prefs.special] : null; return sp ? sp.name : (S.prefs.mode === "dark" ? "Dark" : S.prefs.mode === "light" ? "Light" : "Matches your phone") + ", " + ((Object.prototype.hasOwnProperty.call(TH.COLOURS, S.prefs.colour) ? TH.COLOURS[S.prefs.colour] : {}).name || (/^#/.test(S.prefs.colour || "") ? "your own colour" : "standard colour")); }
+  function themeLabel() { var sp = Object.prototype.hasOwnProperty.call(TH.SPECIAL, S.prefs.special) ? TH.SPECIAL[S.prefs.special] : null; return sp ? sp.name : (S.prefs.mode === "dark" ? "Dark" : S.prefs.mode === "light" ? "Light" : "Matches your phone") + ", " + ((Object.prototype.hasOwnProperty.call(TH.COLOURS, S.prefs.colour) ? TH.COLOURS[S.prefs.colour] : {}).name || (/^#/.test(S.prefs.colour || "") ? (TH.nameOf(S.prefs.colour) || "your own colour") : "standard colour")); }
   function syncLabel() { return S.lastError ? "Not synced: " + S.lastError : S.lastSync ? "Synced " + ago(S.lastSync) : "Connected"; }
   function ago(t) { var s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
 
@@ -1295,9 +1295,16 @@
     var curHex = own.call(TH.COLOURS, cur) ? TH.COLOURS[cur].light : /^#[0-9a-f]{6}$/i.test(cur) ? cur.toUpperCase() : TH.COLOURS.blue.light;
     var onPalette = TH.PALETTE.some(function (h) { return h.toUpperCase() === curHex.toUpperCase(); });
     var html = card('<h2>Light or dark</h2><div class="seg" style="margin-top:10px" role="group">' + [["light", "Light"], ["dark", "Dark"], ["system", "Auto", "Match your phone"]].map(function (m) { return '<button type="button" data-a="tmode" data-v="' + m[0] + '"' + (m[2] ? ' aria-label="' + m[2] + '"' : "") + ' aria-pressed="' + (p.mode === m[0] && !p.special) + '">' + m[1] + "</button>"; }).join("") + "</div>" +
-      '<h2 style="margin-top:20px">Colour</h2><div class="swatches">' + TH.PALETTE.map(function (h) { var k = keyOf(h), nm = own.call(TH.COLOURS, k) ? TH.COLOURS[k].name : "Colour " + h; return '<button type="button" data-a="tcolour" data-v="' + k + '" aria-label="' + esc(nm) + '" aria-pressed="' + (!p.special && h.toUpperCase() === curHex.toUpperCase()) + '" style="background:' + h + '"></button>'; }).join("") + "</div>" +
+      '<h2 style="margin-top:20px">Colour</h2><div class="swatches" role="group" aria-label="Colours">' + TH.PALETTE.map(function (h) { var k = keyOf(h), nm = TH.nameOf(h) || (own.call(TH.COLOURS, k) ? TH.COLOURS[k].name : "Colour"); return '<button type="button" data-a="tcolour" data-v="' + k + '" aria-label="' + esc(nm) + '" title="' + esc(nm) + '" aria-pressed="' + (!p.special && h.toUpperCase() === curHex.toUpperCase()) + '" style="background:' + h + '"></button>'; }).join("") + "</div>" +
+      (!p.special && onPalette ? '<p class="swname">' + esc(TH.nameOf(curHex) || "") + "</p>" : "") +
       '<label class="pickcol' + (!p.special && !onPalette ? " on" : "") + '"><span class="dot"' + (!p.special && !onPalette ? ' style="background:' + curHex + '"' : "") + '></span><span class="grow"><span class="what">Pick any colour</span><span class="why">' + (!onPalette ? "Yours: " + curHex : "Everything takes a hint of it") + '</span></span><input type="color" data-c="tcustom" value="' + curHex.toLowerCase() + '" aria-label="Pick any colour"></label>');
-    html += '<h2 class="h2">Themes</h2><div class="tgrid">' + Object.keys(TH.SPECIAL).map(function (k) {
+    // the themes, in three groups: the one you're using opens first
+    var curSp = own.call(TH.SPECIAL, p.special) ? TH.SPECIAL[p.special] : null, grp = S.ui.tgroup || (curSp && curSp.group) || "light";
+    var inGrp = Object.keys(TH.SPECIAL).filter(function (k) { return TH.SPECIAL[k].group === grp; });
+    html += '<h2 class="h2">Themes</h2><div class="seg tgroups" role="group" aria-label="Kinds of theme">' + TH.GROUPS.map(function (g) {
+      var n = Object.keys(TH.SPECIAL).filter(function (k) { return TH.SPECIAL[k].group === g[0]; }).length;
+      return '<button type="button" data-a="tgroup" data-v="' + g[0] + '" aria-label="' + esc(g[1]) + ", " + n + ' themes" aria-pressed="' + (grp === g[0]) + '">' + esc(g[1].split(" ")[0]) + "</button>";
+    }).join("") + '</div><div class="tgrid">' + inGrp.map(function (k) {
       var t = TH.SPECIAL[k], v = t.vars;
       return '<button type="button" class="tcard" data-a="tspecial" data-v="' + k + '" aria-pressed="' + (p.special === k) + '"><span class="tprev" style="background:' + v.bg + ";border-radius:" + v.radius + '"><span class="tbar" style="background:' + v.hero + ";color:" + v["hero-ink"] + ";font-family:" + v.head + '">£245</span><span class="tmini" style="background:' + v.card + ";color:" + v.ink + ";border:1px solid " + v.line + '"><i style="background:' + v.good + '"></i><i style="background:' + v.bad + '"></i><b style="background:' + v.accent + '"></b></span></span>' +
         '<span class="what" style="font-family:' + v.head + '">' + esc(t.name) + '</span><span class="why">' + esc(t.note) + "</span></button>";
@@ -2156,7 +2163,7 @@
     },
     disconnect2: function () { S.cfg = null; LS.set("budgie.cfg", null); S.data = {tables: {}, since: 0, me: "", summary: null, queue: []}; store.set("data", S.data); dirty(); go("today"); },
     tmode: function (v) { S.prefs.mode = v; S.prefs.special = ""; themeSaved(); }, tcolour: function (v) { S.prefs.colour = v; S.prefs.special = ""; themeSaved(); },
-    tspecial: function (v) { S.prefs.special = v; themeSaved(); }, tsize: function (v) { S.prefs.size = v; themeSaved(); },
+    tspecial: function (v) { S.prefs.special = v; themeSaved(); }, tgroup: function (v) { S.ui.tgroup = v; render(); }, tsize: function (v) { S.prefs.size = v; themeSaved(); },
     hprice: function (v) { S.ui.house.price = +v; render(); }, hdep: function (v) { S.ui.house.dep = +v; render(); },
     impsave: function () {
       var im = S.ui.imp, n = 0; im.rows.forEach(function (r) { if (!r.on) return; put("transactions", {id: newId("t"), date: r.date, person: me(), amount: r.amount, budget: r.budget, account: im.account, note: r.name, source: "import"}, true); n++; });

@@ -100,13 +100,23 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const gaps = await p.evaluate(() => { const cs = [...document.querySelectorAll("#main .card")]; return cs.slice(1).map((c, i) => c.getBoundingClientRect().top - cs[i].getBoundingClientRect().bottom); });
       ok(width + ": no two blocks on More touch", gaps.every(g => g >= 8), gaps);
       await tap(p, "go", "themes"); await p.waitForTimeout(100);
-      ok(width + ": Look and colours has 16 colours, any colour, and 14 themes", await p.locator(".swatches button").count() === 16 && await p.locator("input[type=color]").count() === 1 && await p.locator(".tcard").count() === 14);
-      ok(width + ": buttons fit on Look and colours", (await fit(p)).length === 0, await fit(p));
+      ok(width + ": Look and colours has 32 named colours and any colour", await p.locator(".swatches button").count() === 32 && await p.locator("input[type=color]").count() === 1 && await p.evaluate(() => [...document.querySelectorAll(".swatches button")].every(b => /^[A-Z][a-z]+( [a-z]+)?$/.test(b.getAttribute("aria-label")))));
+      ok(width + ": swatches are all the same size and in full rows", await p.evaluate(() => { const r = [...document.querySelectorAll(".swatches button")].map(b => b.getBoundingClientRect()), tops = {}; r.forEach(x => tops[Math.round(x.top)] = (tops[Math.round(x.top)] || 0) + 1); const c = Object.values(tops); return r.every(x => Math.abs(x.width - r[0].width) < 1) && c.every(n => n === c[0]); }));
+      ok(width + ": themes come in three groups", await p.locator(".tgroups button").count() === 3);
+      let themeCount = 0;
+      for (const g of ["light", "dark", "bold"]) {
+        await tap(p, "tgroup", g); await p.waitForTimeout(80);
+        themeCount += await p.locator(".tcard").count();
+        ok(width + ": buttons fit on Look and colours (" + g + ")", (await fit(p)).length === 0, await fit(p));
+        if (out && width === 384) await p.screenshot({path: path.join(out, "now-themes-" + g + ".png"), fullPage: true});
+      }
+      ok(width + ": 30 themes in all", themeCount === 30, themeCount);
       await p.evaluate(() => { const i = document.querySelector("input[type=color]"); i.value = "#d84315"; i.dispatchEvent(new Event("change", {bubbles: true})); }); await p.waitForTimeout(100);
       ok(width + ": a colour picked by hand is kept and used", await p.evaluate(() => BudgieApp.S.prefs.colour) === "#D84315" && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()) !== "#2F4FD8");
+      await tap(p, "tgroup", "dark"); await p.waitForTimeout(80);
       await p.locator(".tcard[data-v=pine]").click(); await p.waitForTimeout(100);
       ok(width + ": a theme can be picked", await p.evaluate(() => BudgieApp.S.prefs.special) === "pine" && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()) === "#0E1712");
-      await p.evaluate(() => { BudgieApp.S.prefs.special = ""; BudgieApp.S.prefs.colour = ""; BudgieThemes.apply({}); });
+      await p.evaluate(() => { BudgieApp.S.prefs.special = ""; BudgieApp.S.prefs.colour = ""; BudgieApp.S.ui.tgroup = ""; BudgieThemes.apply({}); });
       ok(width + ": no errors", errors.length === 0, errors);
       await ctx.close();
     }

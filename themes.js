@@ -1,10 +1,10 @@
 /* Budgie themes: light, dark, a choice of colour, and a few special looks. */
 (function () {
   // Budgie 2: night royal blue, with lime for "enough" and magenta for "short" (the app icons' colours)
-  var LIGHT = {bg: "#EEF1FA", card: "#FFFFFF", ink: "#121A3A", muted: "#525D86", line: "#D6DCF0", line2: "#E7EBF7", track: "#E1E6F5", good: "#3F7A00", warn: "#9A5800", bad: "#B5165F", "accent-ink": "#FFFFFF", "hero-ink": "#FFFFFF",
+  var LIGHT = {bg: "#EEF1FA", card: "#FFFFFF", ink: "#121A3A", muted: "#525D86", line: "#D6DCF0", line2: "#E7EBF7", track: "#E1E6F5", good: "#3A7000", warn: "#9A5800", bad: "#B5165F", "accent-ink": "#FFFFFF", "hero-ink": "#FFFFFF",
     // each kind of money has its own colour everywhere it shows: coming in, bills, spending, saving (the same whatever the theme colour)
-    "k-in": "#3F7A00", "k-bill": "#7A3FC2", "k-spend": "#2F4FD8", "k-save": "#A86A00"};
-  var DARK = {bg: "#0D1530", card: "#162048", ink: "#EEF2FF", muted: "#A9B3DA", line: "#29356E", line2: "#1F2A5A", track: "#25306A", good: "#A6E04A", warn: "#F5B54A", bad: "#F25FA6", "accent-ink": "#0D1530", "hero-ink": "#0D1530",
+    "k-in": "#3F7A00", "k-bill": "#7A3FC2", "k-spend": "#2F4FD8", "k-save": "#A36700"};
+  var DARK = {bg: "#0D1530", card: "#162048", ink: "#EEF2FF", muted: "#A9B3DA", line: "#29356E", line2: "#1F2A5A", track: "#25306A", good: "#A6E04A", warn: "#F5B54A", bad: "#F472B0", "accent-ink": "#0D1530", "hero-ink": "#0D1530",
     "k-in": "#A6E04A", "k-bill": "#C3A6FF", "k-spend": "#8DA4FF", "k-save": "#F5C661"};
   var COLOURS = {
     blue: {name: "Royal blue", light: "#2F4FD8", dark: "#8DA4FF", softL: "#E4E9FC", softD: "#1E2A5E"},
@@ -18,11 +18,11 @@
   var svg = function (s) { return "url(\"data:image/svg+xml," + encodeURIComponent(s) + "\")"; };
   var SPECIAL = {
     dreamland: {name: "Dreamland", note: "Inspired by Disenchantment: royal purple, gold and parchment",
-      vars: {bg: "#F4EAD5", card: "#FFF8EA", ink: "#2B1B3D", muted: "#6A5878", line: "#E3D5B8", line2: "#EFE4CD", track: "#E8DCC3", accent: "#6B3FA0", "accent-ink": "#FFF8EA", soft: "#EDE1F3", hero: "#3E2465", "hero-ink": "#F5C451", good: "#2E6B3A", warn: "#8F4A00", bad: "#9E2626", "k-in": "#2E6B3A", "k-bill": "#8A3F8F", "k-spend": "#2F5E9E", "k-save": "#A8790A",
+      vars: {bg: "#F4EAD5", card: "#FFF8EA", ink: "#2B1B3D", muted: "#6A5878", line: "#E3D5B8", line2: "#EFE4CD", track: "#E8DCC3", accent: "#6B3FA0", "accent-ink": "#FFF8EA", soft: "#EDE1F3", hero: "#3E2465", "hero-ink": "#F5C451", good: "#2E6B3A", warn: "#8F4A00", bad: "#9E2626", "k-in": "#2E6B3A", "k-bill": "#8A3F8F", "k-spend": "#2F5E9E", "k-save": "#906809",
         font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Fredoka', 'Plus Jakarta Sans', sans-serif", radius: "20px",
         pattern: svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><g fill='#C9A64D' opacity='.22'><path d='M20 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/><path d='M84 66l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z'/><circle cx='60' cy='30' r='1.6'/><circle cx='100' cy='100' r='1.6'/><circle cx='30' cy='90' r='1.2'/></g></svg>")}},
     hunter: {name: "Monster hunter", note: "Inspired by The Witcher: dark steel, silver and amber",
-      vars: {bg: "#121314", card: "#1C1E21", ink: "#E7E3DA", muted: "#A39E93", line: "#2E3136", line2: "#26292D", track: "#2E3136", accent: "#C9A24A", "accent-ink": "#121314", soft: "#2B2720", hero: "#3A1C18", "hero-ink": "#F0E6D2", good: "#8FC79A", warn: "#E3B067", bad: "#E07A6E", "k-in": "#8FC79A", "k-bill": "#B9A0D8", "k-spend": "#8FB4DD", "k-save": "#D9B45E",
+      vars: {bg: "#121314", card: "#1C1E21", ink: "#E7E3DA", muted: "#A39E93", line: "#2E3136", line2: "#26292D", track: "#2E3136", accent: "#C9A24A", "accent-ink": "#121314", soft: "#2B2720", hero: "#3A1C18", "hero-ink": "#F0E6D2", good: "#8FC79A", warn: "#E3B067", bad: "#E17E72", "k-in": "#8FC79A", "k-bill": "#B9A0D8", "k-spend": "#8FB4DD", "k-save": "#D9B45E",
         font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Cinzel', Georgia, serif", radius: "10px",
         pattern: svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><path d='M0 45h90M45 0v90' stroke='#FFFFFF' stroke-opacity='.025'/></svg>")}},
     dragon: {name: "Dragon rider", note: "Inspired by Fourth Wing: black, gold and dragon scales",
@@ -32,7 +32,7 @@
   };
   SPECIAL.nebula = {"name":"Nebula","note":"Deep space, electric violet and distant stars","vars":{"bg":"#101024","card":"#1C1B35","ink":"#F0EEFF","muted":"#B9B4D7","line":"#3D375B","line2":"#2D2947","track":"#3D375B","accent":"#BCA1FF","accent-ink":"#190D36","soft":"#32264F","hero":"#34215C","hero-ink":"#F4EAFF","good":"#8ADBBE","warn":"#F3BC83","bad":"#FF9DAD","k-in":"#8ADBBE","k-bill":"#C9ADFF","k-spend":"#8ACBFF","k-save":"#F0D181","font":"'Plus Jakarta Sans', system-ui, sans-serif","head":"'Plus Jakarta Sans', system-ui, sans-serif","radius":"18px","pattern":"none"}};
   SPECIAL.hyperspace = {"name":"Hyperspace","note":"Inspired by Star Wars: midnight blue, starlight and blue sabres","vars":{"bg":"#080F1D","card":"#111F34","ink":"#EBF4FF","muted":"#A4BBD7","line":"#2D4566","line2":"#21334E","track":"#2B4264","accent":"#65C6FF","accent-ink":"#071725","soft":"#173653","hero":"#123F69","hero-ink":"#EBF8FF","good":"#87DBB5","warn":"#F5C46B","bad":"#FF9D97","k-in":"#87DBB5","k-bill":"#B6AFFF","k-spend":"#65C6FF","k-save":"#F5C46B","font":"'Plus Jakarta Sans', system-ui, sans-serif","head":"'Plus Jakarta Sans', system-ui, sans-serif","radius":"12px","pattern":"none"}};
-  SPECIAL.winter = {"name":"Winter morning","note":"Snow, frosted pine and crisp blue skies","vars":{"bg":"#EDF5F8","card":"#FCFEFF","ink":"#173541","muted":"#4D6C78","line":"#CDDFE6","line2":"#E1EBEF","track":"#D9E6EC","accent":"#226C92","accent-ink":"#FFFFFF","soft":"#DCEEF5","hero":"#CDE7F0","hero-ink":"#153F53","good":"#20654A","warn":"#8A480D","bad":"#A52B32","k-in":"#20654A","k-bill":"#6A5196","k-spend":"#226C92","k-save":"#95600B","font":"'Plus Jakarta Sans', system-ui, sans-serif","head":"'Plus Jakarta Sans', system-ui, sans-serif","radius":"20px","pattern":"none"}};
+  SPECIAL.winter = {"name":"Winter morning","note":"Snow, frosted pine and crisp blue skies","vars":{"bg":"#EDF5F8","card":"#FCFEFF","ink":"#173541","muted":"#4B6975","line":"#CDDFE6","line2":"#E1EBEF","track":"#D9E6EC","accent":"#226C92","accent-ink":"#FFFFFF","soft":"#DCEEF5","hero":"#CDE7F0","hero-ink":"#153F53","good":"#20654A","warn":"#8A480D","bad":"#A52B32","k-in":"#20654A","k-bill":"#6A5196","k-spend":"#226C92","k-save":"#95600B","font":"'Plus Jakarta Sans', system-ui, sans-serif","head":"'Plus Jakarta Sans', system-ui, sans-serif","radius":"20px","pattern":"none"}};
   SPECIAL.nebula.vars.pattern = svg("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g fill='#BAA5F5' opacity='.12'><circle cx='18' cy='25' r='1'/><circle cx='92' cy='46' r='1.4'/><circle cx='54' cy='126' r='1'/><circle cx='142' cy='115' r='.7'/></g></svg>");
   SPECIAL.hyperspace.vars.pattern = svg("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='160'><g stroke='#65C6FF' stroke-opacity='.08'><path d='M16 20l5 18M120 84l4 14M50 128l2 8M164 14l2 10'/></g></svg>");
   SPECIAL.winter.vars.pattern = svg("<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><g fill='#538CA1' opacity='.11'><circle cx='20' cy='18' r='1.5'/><circle cx='95' cy='70' r='2'/><circle cx='48' cy='112' r='1'/></g></svg>");
@@ -50,7 +50,7 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g fill='none' stroke='#63E3F0' stroke-opacity='.05'><circle cx='80' cy='80' r='30'/><circle cx='80' cy='80' r='46'/></g></svg>"));
   SPECIAL.brick = look("Brick by brick", "Toy-brick blue, red and sunny yellow on white",
     {bg: "#FFF7D9", card: "#FFFFFF", ink: "#1B1B1B", muted: "#5E5745", line: "#EADFB3", line2: "#F4ECCB", track: "#F1E7BE", accent: "#0055BF", "accent-ink": "#FFFFFF", soft: "#E3EDFB", hero: "#C4100F", "hero-ink": "#FFF7D9",
-      good: "#1F7A3E", warn: "#8A5A00", bad: "#B0005A", "k-in": "#1F7A3E", "k-bill": "#6B3FB0", "k-spend": "#0055BF", "k-save": "#8A5A00"}, J, FD, "10px",
+      good: "#1D723A", warn: "#8A5A00", bad: "#B0005A", "k-in": "#1F7A3E", "k-bill": "#6B3FB0", "k-spend": "#0055BF", "k-save": "#8A5A00"}, J, FD, "10px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><g fill='#F2CD37' fill-opacity='.22'><circle cx='9' cy='9' r='5'/><circle cx='27' cy='27' r='5'/></g></svg>"));
   SPECIAL.studio = look("Night studio", "A late-night mixing desk: charcoal, meter green and orange",
     {bg: "#131417", card: "#1E2024", ink: "#ECEDEF", muted: "#AAAEB6", line: "#35383E", line2: "#282A2F", track: "#2F3237", accent: "#FF8C2B", "accent-ink": "#1A0E00", soft: "#3A2918", hero: "#26292E", "hero-ink": "#FFB067",
@@ -58,7 +58,7 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='24'><path d='M0 12h40' stroke='#FFFFFF' stroke-opacity='.03'/></svg>"));
   SPECIAL.blossom = look("Cherry blossom", "Soft petal pink, plum and spring leaves",
     {bg: "#FBF0F3", card: "#FFFFFF", ink: "#3A1F2B", muted: "#7A5765", line: "#F0D8E0", line2: "#F6E7EC", track: "#F3DFE6", accent: "#A8386A", "accent-ink": "#FFFFFF", soft: "#F8E2EB", hero: "#6E2C4F", "hero-ink": "#FFE9F1",
-      good: "#3B7A2C", warn: "#8C5A00", bad: "#B3261E", "k-in": "#3B7A2C", "k-bill": "#6D4BB0", "k-spend": "#2F5FB8", "k-save": "#8C5A00"}, J, FR, "22px",
+      good: "#377329", warn: "#8C5A00", bad: "#B3261E", "k-in": "#3B7A2C", "k-bill": "#6D4BB0", "k-spend": "#2F5FB8", "k-save": "#8C5A00"}, J, FR, "22px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><g fill='#E79BB8' fill-opacity='.18'><ellipse cx='22' cy='20' rx='4' ry='2.4' transform='rotate(30 22 20)'/><ellipse cx='88' cy='76' rx='3.4' ry='2' transform='rotate(-20 88 76)'/></g></svg>"));
   SPECIAL.pine = look("Pine forest", "Deep evergreen, moss and woodsmoke",
     {bg: "#0E1712", card: "#16231B", ink: "#EAF2EC", muted: "#A8BBAE", line: "#2C3E32", line2: "#213027", track: "#29392E", accent: "#9DD68B", "accent-ink": "#0E1712", soft: "#24392B", hero: "#2E5A3C", "hero-ink": "#F2F8EC",
@@ -66,12 +66,79 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><path d='M30 30l6 12h-12zM90 84l5 10h-10z' fill='#9DD68B' fill-opacity='.05'/></svg>"));
   SPECIAL.seaside = look("Seaside", "South coast sand, sea glass and beach-hut blue",
     {bg: "#F5EFE3", card: "#FFFDF8", ink: "#14303A", muted: "#4E6570", line: "#E5DAC4", line2: "#EFE7D6", track: "#EAE0CB", accent: "#0E6B88", "accent-ink": "#FFFFFF", soft: "#DCEEF1", hero: "#1F4E79", "hero-ink": "#FFF8E8",
-      good: "#2D7A3B", warn: "#8A5A00", bad: "#B3263A", "k-in": "#2D7A3B", "k-bill": "#6E4AA8", "k-spend": "#1F5FBF", "k-save": "#8F6000"}, J, BG, "20px",
+      good: "#296F36", warn: "#8A5A00", bad: "#B3263A", "k-in": "#2D7A3B", "k-bill": "#6E4AA8", "k-spend": "#1F5FBF", "k-save": "#8F6000"}, J, BG, "20px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='80' height='24'><path d='M0 12q10-6 20 0t20 0 20 0 20 0' fill='none' stroke='#0E6B88' stroke-opacity='.06'/></svg>"));
   SPECIAL.paper = look("Paper and ink", "Calm cream paper, black ink and one red pen",
     {bg: "#F6F3EC", card: "#FFFEFA", ink: "#1C1B19", muted: "#5F5B53", line: "#E2DDD1", line2: "#EDE9DF", track: "#E7E2D6", accent: "#1C1B19", "accent-ink": "#FFFEFA", soft: "#ECE8DE", hero: "#1C1B19", "hero-ink": "#FFFEFA",
       good: "#2F6B2F", warn: "#8A5A00", bad: "#B8261B", "k-in": "#2F6B2F", "k-bill": "#5B4A8A", "k-spend": "#2C4F8C", "k-save": "#8A5A00"}, J, FR, "8px");
 
+  // Budgie 2.2: sixteen more looks, so there's one for every mood. Every look is checked, light text to dark, in
+  // test/themes-contrast.test.js, and apply() below nudges any colour that would fall short on the screens that use it.
+  var AT = "'Atkinson Hyperlegible Next', 'Plus Jakarta Sans', system-ui, sans-serif", CZ = "'Cinzel', Georgia, serif";
+  SPECIAL.oat = look("Oat milk", "Warm oat, toasted coffee and cream",
+    {bg: "#F3ECE2", card: "#FFFCF7", ink: "#2B2118", muted: "#6A5A4B", line: "#E4D8C8", line2: "#EEE5D8", track: "#E9DFD1", accent: "#7A4A26", "accent-ink": "#FFFCF7", soft: "#F1E4D6", hero: "#5B3A22", "hero-ink": "#FFF4E6",
+      good: "#2F6B33", warn: "#8A5300", bad: "#A82E2E", "k-in": "#2F6B33", "k-bill": "#6A4A9A", "k-spend": "#2E5A99", "k-save": "#875A00"}, J, FR, "18px");
+  SPECIAL.mint = look("Mint tea", "Fresh mint, garden green and a little honey",
+    {bg: "#ECF5F0", card: "#FFFFFF", ink: "#14302A", muted: "#4B655D", line: "#D2E5DB", line2: "#E2EEE8", track: "#DAEAE2", accent: "#1F6F55", "accent-ink": "#FFFFFF", soft: "#DDF0E6", hero: "#1F6F55", "hero-ink": "#FFFFFF",
+      good: "#2A6A1F", warn: "#8A5400", bad: "#B0293B", "k-in": "#2A6A1F", "k-bill": "#6748A6", "k-spend": "#22609E", "k-save": "#865A00"}, AT, BG, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><path d='M24 30q8-10 16 0q-8 10-16 0zM84 86q7-9 14 0q-7 9-14 0z' fill='#1F6F55' fill-opacity='.05'/></svg>"));
+  SPECIAL.lavender = look("Lilac", "Soft lilac, deep violet and quiet grey",
+    {bg: "#F2EFF9", card: "#FFFFFF", ink: "#251E3B", muted: "#5D5675", line: "#DFD8EE", line2: "#EBE6F5", track: "#E5DFF2", accent: "#5B3FA8", "accent-ink": "#FFFFFF", soft: "#ECE5FA", hero: "#4A3390", "hero-ink": "#F7F2FF",
+      good: "#2E6B3A", warn: "#875500", bad: "#B0284F", "k-in": "#2E6B3A", "k-bill": "#7A3F9E", "k-spend": "#2F57B0", "k-save": "#855900"}, J, BG, "20px");
+  SPECIAL.autumn = look("Autumn leaves", "Rust, conker brown and golden leaves",
+    {bg: "#F7EFE4", card: "#FFFBF5", ink: "#2E1D12", muted: "#6E5442", line: "#EAD9C5", line2: "#F2E6D6", track: "#EEE0CD", accent: "#A33F12", "accent-ink": "#FFFBF5", soft: "#F7E2D2", hero: "#7A2F0E", "hero-ink": "#FFE9C7",
+      good: "#3D6B1E", warn: "#855000", bad: "#A8233A", "k-in": "#3D6B1E", "k-bill": "#6E479E", "k-spend": "#2D5A9A", "k-save": "#835500"}, J, FR, "16px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><path d='M30 26q10 2 8 14q-12-2-8-14zM104 92q9 3 6 13q-10-3-6-13z' fill='#C8701E' fill-opacity='.09'/></svg>"));
+  SPECIAL.contrast = look("High contrast", "Pure white, black text and strong colours: the easiest to read",
+    {bg: "#FFFFFF", card: "#FFFFFF", ink: "#000000", muted: "#333333", line: "#1A1A1A", line2: "#6B6B6B", track: "#D0D0D0", accent: "#0033B3", "accent-ink": "#FFFFFF", soft: "#E3E9FA", hero: "#000000", "hero-ink": "#FFFFFF",
+      good: "#005A00", warn: "#6B3E00", bad: "#A3001B", "k-in": "#005A00", "k-bill": "#5A1F99", "k-spend": "#0033B3", "k-save": "#6B4300"}, AT, AT, "12px");
+  SPECIAL.midnight = look("Midnight", "True black for night time, with a soft blue glow",
+    {bg: "#000000", card: "#0E1016", ink: "#EEF1F7", muted: "#A3A9B8", line: "#262A35", line2: "#191C24", track: "#232733", accent: "#8AB4FF", "accent-ink": "#000000", soft: "#16213A", hero: "#14203A", "hero-ink": "#DCE7FF",
+      good: "#7FD9A0", warn: "#F2C46D", bad: "#FF8A9A", "k-in": "#7FD9A0", "k-bill": "#C3AAFF", "k-spend": "#8AB4FF", "k-save": "#F2C46D"}, AT, BG, "16px");
+  SPECIAL.ocean = look("Deep ocean", "Deep navy water, sea foam and coral",
+    {bg: "#071B26", card: "#0E2633", ink: "#E6F4F7", muted: "#9DBBC4", line: "#20414F", line2: "#173342", track: "#1D3C4A", accent: "#4FD1C5", "accent-ink": "#05202A", soft: "#123B45", hero: "#0B4D5C", "hero-ink": "#E6FFFB",
+      good: "#8EE3A8", warn: "#F6C86E", bad: "#FF9580", "k-in": "#8EE3A8", "k-bill": "#C4AEFF", "k-spend": "#7FC2FF", "k-save": "#F6C86E"}, J, BG, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='80' height='30'><path d='M0 15q10-8 20 0t20 0 20 0 20 0' fill='none' stroke='#4FD1C5' stroke-opacity='.06'/></svg>"));
+  SPECIAL.ember = look("Ember", "A fire on a cold night: charcoal, glowing orange and ash",
+    {bg: "#15100D", card: "#211915", ink: "#F6ECE4", muted: "#BEAA9C", line: "#3D2F27", line2: "#2D231E", track: "#382B24", accent: "#FF9A52", "accent-ink": "#1E0E03", soft: "#3A2518", hero: "#5A2410", "hero-ink": "#FFE2CC",
+      good: "#A6DB7E", warn: "#F7D06B", bad: "#FF8C8C", "k-in": "#A6DB7E", "k-bill": "#D2B2FF", "k-spend": "#8EC1FF", "k-save": "#F7D06B"}, J, FR, "14px");
+  SPECIAL.moon = look("Moonlight", "Cool silver grey with a touch of lavender",
+    {bg: "#16171C", card: "#212329", ink: "#ECEDF2", muted: "#A9ACB8", line: "#363944", line2: "#2A2C34", track: "#323540", accent: "#B9A8FF", "accent-ink": "#16171C", soft: "#2E2B44", hero: "#2E2B44", "hero-ink": "#ECE8FF",
+      good: "#86D9A8", warn: "#EBC27A", bad: "#FF97A8", "k-in": "#86D9A8", "k-bill": "#B9A8FF", "k-spend": "#8EB8F5", "k-save": "#EBC27A"}, AT, BG, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g fill='#FFFFFF' opacity='.05'><circle cx='30' cy='30' r='1.2'/><circle cx='120' cy='60' r='1'/><circle cx='70' cy='130' r='.8'/></g></svg>"));
+  SPECIAL.contrastdark = look("High contrast night", "Black, white and bright colours: the easiest to read in the dark",
+    {bg: "#000000", card: "#000000", ink: "#FFFFFF", muted: "#D6D6D6", line: "#E6E6E6", line2: "#8A8A8A", track: "#3A3A3A", accent: "#FFE14D", "accent-ink": "#000000", soft: "#262200", hero: "#FFFFFF", "hero-ink": "#000000",
+      good: "#5CF07A", warn: "#FFC23D", bad: "#FF7A8A", "k-in": "#5CF07A", "k-bill": "#D9B8FF", "k-spend": "#7CC4FF", "k-save": "#FFC23D"}, AT, AT, "12px");
+  SPECIAL.arcade = look("Retro arcade", "Neon pink and cyan on a dark purple screen",
+    {bg: "#140A24", card: "#1F1236", ink: "#F7EEFF", muted: "#BDA9D6", line: "#3E2A63", line2: "#2D1E4B", track: "#3A2860", accent: "#FF5FCB", "accent-ink": "#1A0526", soft: "#3E1A4F", hero: "#2A1658", "hero-ink": "#6FF3FF",
+      good: "#6FF3FF", warn: "#FFD84D", bad: "#FF8A5C", "k-in": "#6FF3FF", "k-bill": "#D3A8FF", "k-spend": "#8FB0FF", "k-save": "#FFD84D"}, J, CP, "6px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><path d='M0 31h32M31 0v32' stroke='#FF5FCB' stroke-opacity='.05'/></svg>"));
+  SPECIAL.sweets = look("Sweet shop", "Strawberry pink, mint and sugar paper",
+    {bg: "#FFF0F5", card: "#FFFFFF", ink: "#3A1630", muted: "#7A4F6C", line: "#F6D3E2", line2: "#FBE5EE", track: "#F8DCE8", accent: "#C2185B", "accent-ink": "#FFFFFF", soft: "#FCE1EC", hero: "#0F7564", "hero-ink": "#FFFFFF",
+      good: "#1E6E46", warn: "#8A5200", bad: "#B3261E", "k-in": "#1E6E46", "k-bill": "#7442B0", "k-spend": "#2A5DB5", "k-save": "#875800"}, J, FD, "24px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><g fill-opacity='.14'><circle cx='15' cy='18' r='4' fill='#F48FB1'/><circle cx='62' cy='54' r='4' fill='#80CBC4'/><circle cx='40' cy='82' r='3' fill='#FFE082'/></g></svg>"));
+  SPECIAL.comic = look("Comic book", "Bold black lines, red and blue on newsprint yellow",
+    {bg: "#FFF6CC", card: "#FFFFFF", ink: "#111111", muted: "#4A4636", line: "#111111", line2: "#D9CF9E", track: "#EFE6B8", accent: "#D7141A", "accent-ink": "#FFFFFF", soft: "#FFE3E0", hero: "#1546B8", "hero-ink": "#FFFFFF",
+      good: "#1B6E2A", warn: "#7A4A00", bad: "#C2001F", "k-in": "#1B6E2A", "k-bill": "#6A2FA8", "k-spend": "#1546B8", "k-save": "#7D5100"}, J, BG, "4px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><circle cx='6' cy='6' r='1.3' fill='#111111' fill-opacity='.06'/></svg>"));
+  SPECIAL.sunset = look("Sunset", "Peach sky, coral and deep magenta",
+    {bg: "#FFF1E8", card: "#FFFFFF", ink: "#331725", muted: "#77505F", line: "#F5D9CB", line2: "#FAE7DD", track: "#F7DFD2", accent: "#B8265E", "accent-ink": "#FFFFFF", soft: "#FBE1E6", hero: "#B8265E", "hero-ink": "#FFF1E8",
+      good: "#2C6B35", warn: "#8A4E00", bad: "#B12A1C", "k-in": "#2C6B35", "k-bill": "#6E45A8", "k-spend": "#2D5BB0", "k-save": "#845600"}, J, FR, "22px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='200' height='60'><path d='M0 40h200M0 50h200' stroke='#F08A5D' stroke-opacity='.06'/></svg>"));
+  SPECIAL.jungle = look("Jungle", "Dense green leaves, parrot yellow and tropical orange",
+    {bg: "#0B1A10", card: "#13261A", ink: "#ECF7EE", muted: "#A6C2AD", line: "#24412D", line2: "#1B3223", track: "#21402B", accent: "#F5D547", "accent-ink": "#0B1A10", soft: "#2F3A16", hero: "#1D5A32", "hero-ink": "#FFF3B0",
+      good: "#8BE08F", warn: "#FFB35C", bad: "#FF8B7A", "k-in": "#8BE08F", "k-bill": "#CFB0FF", "k-spend": "#8CC6FF", "k-save": "#F5D547"}, J, FD, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><path d='M20 40q20-30 40 0q-20 10-40 0zM90 110q16-24 32 0q-16 8-32 0z' fill='#8BE08F' fill-opacity='.05'/></svg>"));
+  SPECIAL.station = look("Space station", "Clean white panels, safety orange and mission blue",
+    {bg: "#EEF0F2", card: "#FFFFFF", ink: "#141A22", muted: "#4F5966", line: "#D5DAE0", line2: "#E4E8EC", track: "#DDE2E7", accent: "#C24A00", "accent-ink": "#FFFFFF", soft: "#FBE6D9", hero: "#0B3D91", "hero-ink": "#FFFFFF",
+      good: "#1F6B3A", warn: "#7F5200", bad: "#B0172E", "k-in": "#1F6B3A", "k-bill": "#6440A6", "k-spend": "#0B3D91", "k-save": "#7F5500"}, AT, CP, "8px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60'><path d='M0 0h60v60' fill='none' stroke='#141A22' stroke-opacity='.035'/></svg>"));
+  // the looks in three groups on the Look and colours screen
+  var GROUPS = [["light", "Light and calm"], ["dark", "Dark"], ["bold", "Bold and playful"]];
+  var GROUPED = {light: ["winter", "blossom", "seaside", "paper", "oat", "mint", "lavender", "autumn", "contrast"],
+    dark: ["hunter", "nebula", "pine", "studio", "hyperspace", "midnight", "ocean", "ember", "moon", "contrastdark"],
+    bold: ["dreamland", "dragon", "cherries", "arc", "brick", "arcade", "sweets", "comic", "sunset", "jungle", "station"]};
+  Object.keys(GROUPED).forEach(function (g) { GROUPED[g].forEach(function (k) { if (SPECIAL[k]) SPECIAL[k].group = g; }); });
   // ---------- colour maths: any colour you pick becomes a whole look ----------
   var hex2rgb = function (h) { h = String(h).replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); return [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16) || 0; }); };
   var rgb2hex = function (c) { return "#" + c.map(function (x) { return Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0"); }).join("").toUpperCase(); };
@@ -116,7 +183,39 @@
     return v;
   }
   // the colour choices, ready-made: the seven named ones, nine more, and any you pick yourself
-  var PALETTE = ["#2F4FD8", "#2F7D6D", "#5E43A0", "#A84C08", "#A3346A", "#00766E", "#3D4A5C", "#1B6FB8", "#C2185B", "#D84315", "#B58900", "#558B2F", "#00838F", "#6A1B9A", "#8D6E63", "#263238"];
+  // (in rainbow order, so they're easy to find; each has a plain name for screen readers and Easy read)
+  var NAMED = [["#1A3A7A", "Navy"], ["#2F4FD8", "Royal blue"], ["#1B6FB8", "Ocean blue"], ["#3A8DDE", "Sky blue"], ["#3F3AA6", "Indigo"], ["#5E43A0", "Purple"], ["#8A6FD1", "Lavender"], ["#6A1B9A", "Violet"],
+    ["#7B2D6B", "Plum"], ["#A3346A", "Pink"], ["#C2185B", "Raspberry"], ["#D0587E", "Rose"], ["#B71C1C", "Cherry red"], ["#E0604D", "Coral"], ["#D84315", "Tomato"], ["#B5553C", "Terracotta"],
+    ["#A84C08", "Orange"], ["#D98E04", "Amber"], ["#B58900", "Mustard"], ["#6B7A1F", "Olive"], ["#558B2F", "Leaf green"], ["#1E6B3A", "Forest green"], ["#2F7D6D", "Green"], ["#3BAF8C", "Mint"],
+    ["#00766E", "Teal"], ["#00838F", "Lagoon"], ["#6E8B74", "Sage"], ["#8D6E63", "Cocoa"], ["#7A7568", "Stone"], ["#3D4A5C", "Slate"], ["#263238", "Charcoal"], ["#111111", "Black"]];
+  var PALETTE = NAMED.map(function (x) { return x[0]; });
+  var nameOf = function (hex) { var h = String(hex || "").toUpperCase(), n = NAMED.filter(function (x) { return x[0] === h; })[0]; if (n) return n[1]; var k = Object.keys(COLOURS).filter(function (c) { return c === hex || COLOURS[c].light.toUpperCase() === h; })[0]; return k ? COLOURS[k].name : ""; };
+  // Make sure every colour reads where the screens put it: words 4.6:1 (a touch over the 4.5 rule) on cards, tints and
+  // Home's status card, bars and marks 3:1 on their track. A colour that falls short is nudged lighter or darker, keeping
+  // its hue, so a look keeps its character and nothing is ever hard to read.
+  function settle(v) {
+    var away = function (bg) { return lum(bg) > 0.18; };   // true: go darker
+    var nudge = function (key, tests, darker) {
+      var c = rgb2hsl(hex2rgb(v[key])), l = c[2];
+      for (var i = 0; i < 101; i++) {
+        var out = i ? hsl(c[0], c[1], l) : v[key], ok = tests(out).every(function (t) { return ratio(out, t[0]) >= t[1]; });
+        if (ok) { v[key] = out; return; }
+        l += darker ? -0.01 : 0.01;
+      }
+      v[key] = darker ? "#000000" : "#FFFFFF";
+    };
+    var tint = function (c, w) { return mix(c, v.card, w); }, dk = away(v.card);
+    nudge("ink", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.22), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.14), 4.6], [tint(v.warn, 0.18), 4.6], [v.track, 3]]; }, dk);
+    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
+    ["good", "bad"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [v.soft, 4.6], [tint(c, 0.16), 4.6], [tint(c, 0.12), 4.6], [v.track, 3]]; }, dk); });
+    nudge("warn", function () { return [[v.card, 4.6], [v.soft, 4.6], [v.track, 3]]; }, dk);
+    ["k-in", "k-bill", "k-spend", "k-save"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [tint(c, 0.16), 3]]; }, dk); });
+    nudge("accent", function () { return [[v.card, 4.6], [v.track, 3]]; }, dk);
+    nudge("accent-ink", function () { return [[v.accent, 4.6], [v.good, 3]]; }, away(v.accent));
+    nudge("hero-ink", function () { return [[v.hero, 4.6]]; }, away(v.hero));
+    // (after the nudges, the status card's words are checked again: the states they're tinted with may have moved)
+    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
+  }
   function apply(t) {
     t = t || {};
     var mode = t.mode || "system", dark = mode === "dark" || (mode === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -130,6 +229,7 @@
       vars = t.colour === "blue" || !t.colour ? Object.assign({}, dark ? DARK : LIGHT, {accent: dark ? COLOURS.blue.dark : COLOURS.blue.light, soft: dark ? COLOURS.blue.softD : COLOURS.blue.softL, hero: dark ? COLOURS.blue.dark : COLOURS.blue.light}) : fromColour(hex, dark);
       Object.assign(vars, {font: "'Atkinson Hyperlegible Next', 'Plus Jakarta Sans', system-ui, sans-serif", head: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif", radius: "18px", pattern: "none"});
     }
+    settle(vars);
     vars.display = sp ? vars.head || vars.font : vars.head;
     if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; vars.display = vars.head; }
     vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px";
@@ -139,5 +239,5 @@
     document.body.classList.toggle("easy", !!t.easy);
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", vars.bg);
   }
-  window.BudgieThemes = {COLOURS: COLOURS, SPECIAL: SPECIAL, PALETTE: PALETTE, apply: apply, fromColour: fromColour, ratio: ratio};
+  window.BudgieThemes = {COLOURS: COLOURS, SPECIAL: SPECIAL, PALETTE: PALETTE, GROUPS: GROUPS, nameOf: nameOf, settle: settle, apply: apply, fromColour: fromColour, ratio: ratio};
 })();
