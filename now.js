@@ -310,10 +310,17 @@
         var head, sub, cls;
         if (overs.length) {
           var o = overs[0], by = -o.left;
-          head = o.name + " is " + M(by) + " over";
-          if (un && un.id !== o.id && un.left >= by - 0.004) { sub = "Unplanned has " + M(un.left) + ", so it's covered."; cls = "n-act"; }
-          else { sub = "Unless something else gives, it comes out of your savings."; cls = "n-bad"; }
-          if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
+          var allBy = B.round(overs.reduce(function (t0, x) { return t0 - x.left; }, 0));
+          if (un && overs.every(function (x) { return x.id !== un.id; }) && un.left >= allBy - 0.004) {
+            // covered by Unplanned: that's what it's for, so you're OK
+            head = "You're OK"; cls = "n-ok";
+            sub = (overs.length === 1 ? o.name + " is " + M(by) + " over" : overs.length + " areas are " + M(allBy) + " over") + ", and Unplanned covers it.";
+            if (fast) sub += " Go easier on " + fast.name + ": about " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day.";
+          } else {
+            head = o.name + " is " + M(by) + " over"; cls = "n-bad";
+            sub = "Unless something else gives, it comes out of your savings.";
+            if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
+          }
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
           sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";

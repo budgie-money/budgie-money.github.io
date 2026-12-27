@@ -22,7 +22,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const nav = await p.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.innerText.trim()));
       ok(width + ": the tabs are Home, Pots, the partner, Plan and More", JSON.stringify(nav) === JSON.stringify(["Home", "Pots", "Sophie", "Plan", "More"]), nav);
       const home = await text(p);
-      ok(width + ": Home opens with whether you're OK", await p.locator(".n-status h2").count() === 1 && /on track|over|A bit fast/.test(await p.locator(".n-status h2").innerText()), home.slice(0, 200));
+      ok(width + ": Home opens with whether you're OK", await p.locator(".n-status h2").count() === 1 && /on track|over|A bit fast|OK/.test(await p.locator(".n-status h2").innerText()), home.slice(0, 200));
       ok(width + ": each spending area shows what's left, with a bar", await p.locator(".n-ar").count() >= 3 && await p.locator(".n-ar .bar i").count() >= 3, home.slice(0, 400));
       ok(width + ": Home keeps to what's left, can I afford it, payments and the moves in one line", /Left to spend/.test(home) && /Can I afford it\?/.test(home) && (width !== 320 || /moves? to make in your bank/.test(home)) && !/Spare/.test(home) && !/Things to check|payments? to check|Check them/i.test(home), home);
       ok(width + ": what Sophie owes is on Home, with what's left", /Sophie pays you back/.test(home) && /left of £/.test(home), home.slice(-400));
