@@ -115,7 +115,7 @@
         ".n-ars{margin-top:2px}.n-ar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:12px 0;text-align:left;color:inherit;font:inherit}",
         ".n-ar:first-child{border-top:0}.n-ar .k{font-weight:700;font-size:15.5px}.n-ar .v{font-family:var(--display);font-weight:700;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}",
         ".n-ar .bar{grid-column:1 / 3;position:relative;height:10px;border-radius:6px;background:var(--track);margin:4px 0 2px}.n-ar .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
-        ".n-ar .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}",
+        ".n-ar .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 1.5px var(--card)}",
         ".n-ar.fast .bar i{background:var(--warn)}.n-ar.over .bar i{background:var(--bad)}.n-ar.over .v{color:var(--bad)}",
         ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:not(.r){color:var(--bad);font-weight:700}",
         // latest payments
@@ -127,6 +127,7 @@
         ".n-picks{display:flex;flex-direction:column;gap:8px;margin-top:6px}.n-pick{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:left}",
         ".n-pick span:last-child{color:var(--muted);font-weight:500}.n-pick[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft)}",
         // an IOU in plain words
+        ".n-fact small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--muted)}",
         ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
         ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 12%,var(--card));color:color-mix(in srgb,var(--good) 78%,var(--ink));white-space:nowrap}",
         ".n-st.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:color-mix(in srgb,var(--bad) 78%,var(--ink))}",
@@ -305,6 +306,8 @@
             if (y.mode === "daily" || y.mode === "remainder") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
             if (y.mode === "weekly") { var len = Math.max(1, B.diff(per.start, per.next)), dn = B.diff(per.start, today()) + 1, allowed = Math.min(x.amount, x.amount * 7 / len * Math.ceil(dn / 7)); y.weekLeft = B.round(Math.max(0, Math.min(allowed - x.spent, y.left))); }
           }
+          // (a weekly budget's next week, for when this week's is used up)
+          if (y.mode === "weekly") { var wk = B.addDays(per.start, 7 * Math.ceil((B.diff(per.start, today()) + 1) / 7)); if (wk < per.next) y.nextWeek = wk; }
           return y;
         });
         // (what covered going over: the engine's Unplanned takes it from what it has left)
@@ -319,29 +322,40 @@
         var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
         var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") && x.pace < -1 && x.left >= 0; }).sort(function (a, b) { return a.pace - b.pace; })[0];
         var covers = tiles.filter(function (x) { return x.covered > 0.004; });
-        var head, sub, cls;
-        if (overs.length) {
+        var head, sub, cls, short = !pc.waiting && pc.short > 0.004;
+        var todo = pc.waiting ? 0 : pc.moves.filter(function (m) { return !done(m); }).length;
+        var bills = todo ? "Every bill to payday is covered once you make the " + (todo === 1 ? "move." : todo + " moves.") : "Every bill to payday is covered.";
+        var coverLine = covers.length ? (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it." : "";
+        var fastLine = fast ? "About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day on " + fast.name + " from now keeps it on track." : "";
+        // well ahead of an even pace (more than a quarter of the month's money): that's worth the headline
+        var veryFast = fast && -fast.pace > 0.25 * Math.max(1, fast.amount);
+        if (short) {
+          head = M(pc.short) + " short before payday"; cls = "n-bad";
+          sub = "Even after the moves. Spend less until payday, or it comes out of savings.";
+        } else if (overs.length) {
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
           head = o.name + " is " + M(by) + " over"; cls = "n-bad";
           sub = (un ? "Unplanned can't cover it all. " : "") + "Spend less elsewhere to cover it. If not, it comes out of savings.";
           if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
+        } else if (veryFast) {
+          head = "A bit fast on " + fast.name; cls = "n-act";
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". " + fastLine + (coverLine ? " " + coverLine : "");
         } else if (covers.length) {
           // gone over somewhere, and Unplanned covered it: that's what it's for, so you're OK
           head = "You're OK"; cls = "n-ok";
-          sub = (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it.";
-          if (fast) sub += " Go easier on " + fast.name + ": about " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day.";
+          sub = coverLine + (fast ? " " + fastLine : " " + bills);
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
-          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". " + fastLine;
         } else {
-          head = "You're on track"; cls = "n-ok";
-          var todo = pc.waiting ? 0 : pc.moves.filter(function (m) { return !done(m); }).length;
-          sub = todo ? (todo === 1 ? "Just one move to make in your bank." : "Just " + todo + " moves to make in your bank.") : "Nothing needs you today.";
+          head = "You're on track"; cls = "n-ok"; sub = bills;
         }
         var pay = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : easy() ? day(per.next) : "In " + days + " days";
         var payHtml = E(pay).replace(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (.+)$/, '$1<br><span class="nw">$2</span>');
-        var facts = '<div class="n-fact"><span>Payday</span><b>' + payHtml + '</b></div><div class="n-fact"><span>Left to spend</span><b>' + M(ar.left) + "</b></div>";
+        // Unplanned is the safety net for surprises, so it isn't counted as money to spend: it's shown beside it
+        var unLeft = un ? Math.max(0, un.left) : 0, spend = B.round(ar.left - unLeft);
+        var facts = '<div class="n-fact"><span>Payday</span><b>' + payHtml + '</b></div><div class="n-fact"><span>Left to spend</span><b>' + M(spend) + "</b>" + (unLeft > 0.004 ? "<small>+ " + M(unLeft) + " Unplanned</small>" : "") + "</div>";
         return '<section class="n-status n-hero ' + cls + '"><h2>' + E(head) + "</h2><p>" + E(sub) + '</p><div class="n-facts n-tags">' + facts + "</div></section>";
       }
       // each area: what's left, and a bar of what's spent against where you'd be by today if you spent evenly
@@ -349,14 +363,14 @@
         var pct = x.amount > 0 ? Math.min(100, Math.max(0, x.spent / x.amount * 100)) : (x.spent > 0 ? 100 : 0);
         var mark = (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") ? x.paceMark : null;
         var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
-        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " went on covering" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
+        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " went on covering" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? ((x.weekLeft || 0) > 0.004 ? M(x.weekLeft) + " left this week" : x.nextWeek ? "Next week's from " + day(x.nextWeek) : "This week's used") : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
           '<span class="s">' + E(sub) + '</span><span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span></button>";
       }
       function areasCard(ar) {
         if (!ar.tiles.length) return "";
-        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it comes over with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>");
+        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it comes over with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>" + (unplannedOf(ar) || S.prefs.demo ? "" : '<button type="button" class="n-more" data-a="nAddUn">Add an Unplanned budget, for surprises</button>'));
       }
       // can I afford it: the areas it could come from, and what each would have left
       function affordCard() {
@@ -365,7 +379,7 @@
       function affordAny(amount) {
         var d = db(), p = me(), pc = check(), ar = areas(d, p), days = ar.days;
         if (!(amount > 0)) return "";
-        var pref = function (x) { return /unplanned/i.test(x.name) ? 0 : /fun|spend/i.test(x.name) ? 1 : 2; };
+        var pref = function (x) { return /fun|spend/i.test(x.name) ? 0 : /unplanned/i.test(x.name) ? 1 : 2; };
         var fits = ar.tiles.filter(function (x) { return x.left >= amount - 0.004; }).sort(function (a, b) { return pref(a) - pref(b) || b.left - a.left; }).slice(0, 3);
         if (fits.length) return '<div class="n-answer"><b>Yes</b>' + fits.map(function (x) {
           var after = B.round(x.left - amount);
@@ -410,7 +424,10 @@
         var sum = function (a) { return B.round(a.reduce(function (t0, x) { return t0 + (+x.share || 0); }, 0)); }, whose = mine ? "your" : (other ? other + "\u2019s" : "their");
         if (!its.length) return l.notes ? l.notes.split(/[.;\n]/)[0] : "";
         if (!phone.length) return "It's for " + (rest.length === 1 ? rest[0].name : rest.length + " things") + " (" + M(sum(rest)) + ").";
-        return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and the furniture and other bits (" + M(sum(rest)) + ")" : "") + ".";
+        // (named from what the rest is: furniture if any of it is, else the one thing, else how many things)
+        var furn = rest.some(function (x) { return /sofa|drawer|wardrobe|bookcase|table|chair|stand|bed|desk|shel|ikea|furniture/i.test(x.name); });
+        var restName = furn ? "the furniture and other bits" : rest.length === 1 ? rest[0].name : rest.length + " other things";
+        return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and " + restName + " (" + M(sum(rest)) + ")" : "") + ".";
       }
       // how far along an IOU should be by now, from the engine's own repayment plan (so the last, smaller payment and
       // month ends are its): a payment due in the last three days isn't counted yet, as the bank can take that long to show it
@@ -465,6 +482,12 @@
           (list ? '<div class="n-pays" style="margin-top:10px">' + list + "</div>" : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
           '<div class="two fit" style="margin-top:12px">' + btn("Change the budget", "edit", "budgets:" + id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
+      // an Unplanned budget: money for the things you didn't plan, that builds up while it isn't needed
+      ACT.nAddUn = function () {
+        var d = db(), p = me(), fun = d.budgets.filter(function (b) { return b.person === p && /fun|spend/i.test(b.name); })[0];
+        S.ui.preset = {table: "budgets", row: {name: "Unplanned", mode: "oneoff", carry: 6, account: fun ? fun.account || "" : "", notes: "For things you didn't plan. What isn't spent builds up for later."}};
+        ACT["new"]("budgets");
+      };
       // move a payment to another area (Budgie remembers the shop for next time)
       ACT.nPay = function (id) {
         var d = db(), p = me(), x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!x) return;
@@ -475,16 +498,22 @@
       };
       ACT.nPick = function (v) {
         var i = v.indexOf("|"), id = v.slice(0, i), bid = v.slice(i + 1), d = db(), b = d.byId[bid], x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!b || !x) return;
+        // (what it was, so Undo can put it all back: the payment, the others moved with it, and what Budgie knew of the shop)
+        var key = A.merchantKey ? A.merchantKey(x.note || "") : "", per = B.periodAt(d, me(), today()), also = 0;
+        var ruleKey = "bank.rule." + key, ruleWas = key && x.note ? A.getSetting(ruleKey, "") : null, was = [{id: id, budget: x.budget || "", review: x.review, parts: x.parts || ""}];
         A.reviewSave(id, {budget: bid, review: false, parts: ""}, true);
         // (Budgie's other guesses at the same shop this pay month go too: you've said where that shop goes)
-        var key = A.merchantKey ? A.merchantKey(x.note || "") : "", per = B.periodAt(d, me(), today()), also = 0;
         if (key) d.transactions.forEach(function (t0) {
           if (t0.id === id || t0.person !== x.person || t0.deleted || t0.partOf || t0.parts || t0.billId || t0.loanItem || t0.planId || t0.split || !(+t0.amount > 0) || t0.date < per.start) return;
           if (!(t0.review === true || /^true$/i.test(String(t0.review))) || t0.budget === bid || A.merchantKey(t0.note || "") !== key) return;
-          A.reviewSave(t0.id, {budget: bid, review: false}, false); also++;
+          was.push({id: t0.id, budget: t0.budget || "", review: t0.review}); A.reviewSave(t0.id, {budget: bid, review: false}, false); also++;
         });
         A.closeSheet();
-        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (also ? ", with " + (also === 1 ? "1 other" : also + " others") + " from " + x.note : "") + (x.note ? ". " + x.note + " will go there from now on" : "")); render();
+        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (also ? ", with " + (also === 1 ? "1 other" : also + " others") + " from " + x.note : "") + (x.note ? ". " + x.note + " will go there from now on" : ""), {fn: function () {
+          was.forEach(function (w) { var patch = {budget: w.budget, review: w.review}; if (w.parts !== undefined) patch.parts = w.parts; A.reviewSave(w.id, patch, false); });
+          if (ruleWas !== null) A.setting(ruleKey, ruleWas);
+          A.toast("Put back as it was");
+        }}); render();
       };
 
       // ---------- Home ----------

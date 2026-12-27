@@ -72,6 +72,13 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": a payment offers every area", await p.locator("#sheets .n-pick").count() >= 3);
       ok(width + ": buttons fit in a payment", (await fit(p)).length === 0, await fit(p));
       const fun = await p.evaluate(() => [...document.querySelectorAll("#sheets .n-pick")].filter(b => /Fun/.test(b.innerText))[0].dataset.v);
+      const ruleBefore = await p.evaluate(() => window.Budgie.setting(BudgieApp.db(), "ethan", "bank.rule.corner shop", ""));
+      await tap(p, "nPick", fun); await p.waitForTimeout(150);
+      ok(width + ": moving a payment offers Undo", await p.locator("#toast [data-a=undo]").count() === 1);
+      await p.locator("#toast [data-a=undo]").click(); await p.waitForTimeout(150);
+      const back = await p.evaluate(() => { const d = BudgieApp.db(), x = d.transactions.filter(t => t.id === "t-ui-" + innerWidth)[0]; return {b: x.budget, r: x.review, rule: window.Budgie.setting(d, "ethan", "bank.rule.corner shop", "")}; });
+      ok(width + ": Undo puts the payment and the shop back as they were", back.b === tx && (back.r === true || back.r === "true") && back.rule === ruleBefore, {back, tx, ruleBefore});
+      await tap(p, "nPay", "t-ui-" + width); await p.waitForTimeout(100);
       await tap(p, "nPick", fun); await p.waitForTimeout(150);
       const moved = await p.evaluate(() => { const d = BudgieApp.db(), x = d.transactions.filter(t => t.id === "t-ui-" + innerWidth)[0]; return {b: x.budget, r: x.review, rule: window.Budgie.setting(d, "ethan", "bank.rule.corner shop", "")}; });
       ok(width + ": moving it files it and remembers the shop", moved.b === fun.split("|")[1] && (moved.r === false || moved.r === "false") && moved.rule === fun.split("|")[1], moved);
@@ -162,6 +169,10 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie: easy read has no short dates in an area's chart", !shortDate.test(await p.locator("#sheets").innerText()), await p.locator("#sheets").innerText());
       ok("Sophie: buttons fit in an area", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      ok("Sophie: with no Unplanned budget, Home offers one", await p.locator("[data-a=nAddUn]").count() === 1);
+      await tap(p, "nAddUn"); await p.waitForTimeout(150);
+      ok("Sophie: the offer opens a new budget called Unplanned that builds up", await p.evaluate(() => { const n = document.querySelector('#sheets [data-f=name], #main [data-f=name]'), c = document.querySelector('#sheets select[data-f=carry], #main select[data-f=carry]'); return !!n && n.value === "Unplanned" && !!c && c.value === "6"; }), await p.evaluate(() => (document.querySelector("#sheets") || {}).innerText + "|" + document.querySelector("#main").innerText.slice(0, 300)));
+      await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("today"); }); await p.waitForTimeout(100);
       ok("Sophie: what she owes Ethan is on her Home, in full words", /Paying Ethan back/.test(home) && /Monday 28 December/.test(home), home.slice(-500));
       if (out) await p.screenshot({path: path.join(out, "now-sophie.png"), fullPage: true});
       // the old layout is one switch away, and back

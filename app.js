@@ -1577,6 +1577,8 @@
   function splitUsed(id) { var d = db(), now = todayIso(); return d.bills.some(function (b) { return b.split === id && (b.start || "") < now; }) || d.transactions.some(function (x) { return x.split === id && x.date < now; }); }
   function openEditor(table, id) {
     var row = id ? Object.assign({}, (tables()[table] || []).filter(function (r) { return r.id === id; })[0] || {}) : {};
+    // (a new row can start filled in, from an offer like "Add an Unplanned budget")
+    if (!id && S.ui.preset && S.ui.preset.table === table) { Object.assign(row, S.ui.preset.row); S.ui.preset = null; }
     // (a split shows how it's shared today, which may come from a dated change)
     if (table === "splits" && id) row.shares = B.sharesAt(db(), id, todayIso());
     if (id && !canEditRow(table, row)) { toast("That belongs to " + (person(row.person || row.from || row.owner).name || "your partner") + ", so only they can change it"); return; }
@@ -1632,7 +1634,7 @@
         // a one-off budget (Unplanned, Car upkeep) can build up over months instead of starting fresh
         if (r.mode === "oneoff") {
           var cm = (v === true || /^true$/i.test(String(v))) ? (+r.carryMonths || 0) : (+v > 0 ? +v : 0);
-          return '<label class="f">Unspent on payday' + infoBtn("carry") + '<select data-f="carry">' + [[0, "Start fresh each month"], [3, "Build up, to 3 months\u2019 worth"], [6, "Build up, to 6 months\u2019 worth"], [12, "Build up, to 12 months\u2019 worth"]].map(function (o) {
+          return '<label class="f">Unspent on payday' + infoBtn("carry") + '<select data-f="carry">' + [[0, "Start fresh each month"], [3, "Build up, keep up to 3 months spare"], [6, "Build up, keep up to 6 months spare"], [12, "Build up, keep up to 12 months spare"]].map(function (o) {
             return '<option value="' + o[0] + '"' + (o[0] === cm || (cm && [3, 6, 12].indexOf(cm) < 0 && o[0] === 6) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>";
         }
         if (!/^(daily|weekly)$/.test(r.mode || "daily")) return "";
@@ -2094,6 +2096,8 @@
     },
     undo: function () {
       var u = S.ui.undo; if (!u) return;
+      // (a change that knows how to put itself back: moving a payment to another area, say)
+      if (u.fn) { S.ui.undo = null; $("#toast").innerHTML = ""; u.fn(); render(); return; }
       u.ids.forEach(function (id) {
         if (u.restore) { var r = (tables()[u.t] || []).filter(function (x) { return x.id === id; })[0]; if (r) put(u.t, Object.assign({}, r, {deleted: false}), true); }
         else del(u.t, id, true);
