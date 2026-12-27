@@ -1,7 +1,7 @@
 /* Budgie app: screens, syncing and offline queue. The maths lives in engine.js. */
 (function () {
   "use strict";
-  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.1.0";
+  var B = window.Budgie, TH = window.BudgieThemes, APP_VERSION = "2.2.0";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
   // wiped: Budgie's copy at the old address has been wiped (it's moving across), so nothing is saved here again
@@ -78,6 +78,9 @@
     var keyF = t === "meta" ? "key" : "id", was = (tables()[t] || []).filter(function (r) { return r[keyF] === row[keyF]; })[0], changed = [];
     if (was) Object.keys(row).forEach(function (k) { if (k !== "updated" && k !== "by" && JSON.stringify(row[k]) !== JSON.stringify(was[k])) changed.push(k); });
     row = Object.assign({}, row, {updated: Date.now(), by: me()});
+    // a budget that builds up over months keeps how many in its carry column (the engine reads the number back)
+    if (t === "budgets" && row.carry === true && +row.carryMonths > 0) row.carry = +row.carryMonths;
+    if (t === "budgets") delete row.carryMonths;
     // a setting, or a change to one date, has an id made from what it is: making it again after it was taken off
     // (Undo, or in the sheet) brings it back, rather than leaving it off on the phone and in the sheet
     if ((t === "settings" || t === "exceptions") && row.deleted === undefined) row.deleted = false;
@@ -242,7 +245,7 @@
     bankmap: ["Which is which", "Tell Budgie which of its accounts each one is. Moves between them tick off your payday list by themselves."],
     modes: ["How budgets work", "Day to day builds up each day. Weekly is paced week by week, good for food shops. One-offs have no daily pace. Saving is moved on payday. Whatever is left gets what's left after everything else."],
     rate: ["Saving rate", "How much of what comes in each month is saved. Coming in is your pay and money paid to you, not money carried over from last month. Money put by for yearly bills isn't counted as saved. The month still going is the lighter bar."],
-    carry: ["Unspent on payday", "Keep it: what you don't spend stays in this budget's pot for next month, up to one month's worth. Let it go: on payday it counts as already in the pot, so less is moved in and the same amount more goes to whatever is left."],
+    carry: ["Unspent on payday", "Keep it: what you don't spend stays in this budget's pot for next month, up to one month's worth. Let it go: on payday it counts as already in the pot, so less is moved in and the same amount more goes to whatever is left. Build up (one-off budgets like Unplanned): what you don't spend keeps adding up, to the number of months you pick, so there's money there when something comes up."],
     changes: ["Changes coming", "A change counts from its date. Months before it keep what they had. Budgets are worked out a pay period at a time, so a change counts from the first pay period that is mostly after its date."],
     direct: ["Straight to this goal", "When this is on, one-off money into your bank (with no budget) and what your partner pays back to you show up in To do, to move into this goal's first account as soon as it lands. Payday then leaves that money out of what's left, so it's never counted twice. It starts from the day you turn it on."],
     pots: ["Where this comes from", "Budgie works out what should be in each one from your rules and what you've logged. Tap one if your bank app shows something different, and tell Budgie what it says."]
@@ -1321,6 +1324,8 @@
   }
   function bankName() { var b = (S.bank && S.bank.provider) || (/starling/i.test(person().bank || "") ? "starling" : "monzo"); return b === "starling" ? "Starling" : "Monzo"; }
   function bankLabel() { var b = S.bank; if (demoOn()) return "Not used in Show and tell"; if (!b || !b.provider) return "Payments and balances from " + (person().bank || "your bank") + ", read-only"; if (b.needsReconnect) return bankName() + ": needs reconnecting"; return bankName() + (b.connected ? ": connected" + (b.lastSync ? ", checked " + ago(b.lastSync) : "") : ": not finished setting up"); }
+  // the ones Budgie couldn't place at all: its guesses already count, so only these need you
+  function unplacedRows() { return reviewRows().filter(function (x) { return !x.budget && !x.billId && !x.partOf && +x.amount > 0; }); }
   function reviewRows() { var p = me(); return (tables().transactions || []).filter(function (x) { return x.person === p && !x.deleted && (x.review === true || /^true$/i.test(String(x.review))); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }); }
   SCREENS.bank = function () {
     if (demoOn()) return card("<p>Show and tell is on, so there's no bank to connect.</p>");
@@ -1361,11 +1366,11 @@
         '<select data-c="bankmap" data-v="' + esc(x.extId) + '" aria-label="Which Budgie account is ' + esc(x.name) + '" style="flex:1 1 100%;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px;max-width:100%">' + (unset ? '<option value="" selected disabled>Choose…</option>' : "") + '<option value=""' + (cur === "" ? " selected" : "") + ">Ignore it</option>" + fits(x).map(function (a) { return '<option value="' + esc(a.id) + '"' + (cur === a.id ? " selected" : "") + ">" + esc(a.name) + "</option>"; }).join("") + "</select></div>";
     }).join("");
     var nGuess = Object.keys(S.ui.bankGuess).length;
-    var reN = reviewRows().length;
+    var reN = unplacedRows().length;
     return card('<div class="row"><h2>' + esc(bankName()) + '</h2><span class="small ' + (b.needsReconnect ? "bad" : "good") + '" style="font-weight:700">' + (b.needsReconnect ? "Needs reconnecting" : "Connected") + "</span></div>" +
         '<div class="small muted">' + (b.lastSync ? "Last checked " + esc(ago(b.lastSync)) + ". " : "") + "Budgie checks every 15 minutes." + (b.reapproveBy ? " Approve it again in the Monzo app by " + esc(B.nice(String(b.reapproveBy).slice(0, 10))) + "." : "") + "</div>" +
         (b.lastError ? '<p class="small bad">' + esc(b.lastError) + "</p>" : "") +
-        (reN ? '<button type="button" class="btn wide" style="margin-top:12px" data-a="go" data-v="review">Check ' + reN + " new payment" + (reN === 1 ? "" : "s") + "</button>" : "") +
+        (reN ? '<button type="button" class="btn wide" style="margin-top:12px" data-a="go" data-v="review">Place ' + reN + " payment" + (reN === 1 ? "" : "s") + "</button>" : "") +
         '<div class="two fit" style="margin-top:12px"><button type="button" class="btn ghost" data-a="banksync"' + (S.bankSyncing ? ' disabled aria-busy="true"' : "") + '>' + (S.bankSyncing ? "Checking…" : "Check now") + '</button>' + (b.needsReconnect && b.provider === "monzo" ? '<button type="button" class="btn" data-a="bankmonzo2">Reconnect</button>' : "") + "</div>") +
       (rows ? '<h2 class="h2">Which is which' + infoBtn("bankmap") + "</h2>" + card('<div class="list">' + rows + "</div>", "flush") + (nGuess ? '<button type="button" class="btn wide" style="margin-top:10px" data-a="bankguess">Match ' + (nGuess === 1 ? "it" : "all " + nGuess) + " as suggested</button>" : "") : "") +
       safety + '<button type="button" class="btn danger wide" style="margin-top:14px" data-a="bankoff">Disconnect ' + esc(bankName()) + "</button>";
@@ -1601,6 +1606,12 @@
         return '<label class="check"><input type="checkbox" data-f="directOn"' + (v === true ? " checked" : "") + ">Send one-off money and repayments here straight away" + "</label>" + '<div style="margin:-6px 0 0 36px">' + infoBtn("direct") + "</div>";
       case "unspent":
         // only for budgets that can have something left: day to day and weekly. Where it goes is the "whatever is left" budget
+        // a one-off budget (Unplanned, Car upkeep) can build up over months instead of starting fresh
+        if (r.mode === "oneoff") {
+          var cm = (v === true || /^true$/i.test(String(v))) ? (+r.carryMonths || 0) : (+v > 0 ? +v : 0);
+          return '<label class="f">Unspent on payday' + infoBtn("carry") + '<select data-f="carry">' + [[0, "Start fresh each month"], [3, "Build up, to 3 months\u2019 worth"], [6, "Build up, to 6 months\u2019 worth"], [12, "Build up, to 12 months\u2019 worth"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + (o[0] === cm || (cm && [3, 6, 12].indexOf(cm) < 0 && o[0] === 6) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>";
+        }
         if (!/^(daily|weekly)$/.test(r.mode || "daily")) return "";
         var rem = B.budgetsIn(db(), me(), B.periodAt(db(), me(), todayIso())).filter(function (b) { return b.person === me() && b.mode === "remainder"; })[0], keeps = v === true || /^true$/i.test(String(v));
         return '<label class="f">Unspent on payday' + infoBtn("carry") + '<select data-f="carry"><option value="true"' + (keeps ? " selected" : "") + '>Keep it for next month</option><option value="false"' + (keeps ? "" : " selected") + ">Let it go to " + esc(rem ? budName(rem) : "what\'s left") + "</option></select></label>";
@@ -1669,7 +1680,7 @@
     Object.keys(multi).forEach(function (k) { r[k] = multi[k].join(", "); });
     var sh = root.querySelector('[data-sh="mode"]');
     if (sh) { var fixed = sh.value === "fixed", bits = []; root.querySelectorAll("[data-sh]").forEach(function (el) { if (el.dataset.sh !== "mode" && el.value.trim()) bits.push(el.dataset.sh + (fixed ? "=" : ":") + el.value.trim().replace(/[£,]/g, "")); }); r.shares = bits.join(", "); }
-    if (EDIT.table === "budgets" && r.carry !== undefined) r.carry = r.carry === true || r.carry === "true";
+    if (EDIT.table === "budgets" && r.carry !== undefined) { if (/^\d+$/.test(String(r.carry))) { r.carry = +r.carry > 0 ? +r.carry : false; delete r.carryMonths; } else r.carry = r.carry === true || r.carry === "true"; }
     // (a typo isn't saved as £0: it's kept as typed, and saving says so)
     EDIT.badNum = "";
     ["amount", "target", "extra", "limit", "cost", "repay", "price"].forEach(function (k) { if (r[k] !== undefined && r[k] !== "") { var n = +String(r[k]).replace(/[£,\s]/g, ""); if (!isFinite(n) || Math.abs(n) > 1e7) EDIT.badNum = k; else r[k] = B.round(n); } });
@@ -2397,7 +2408,7 @@
     if (jump && me() && (jump === "add" || jump === "payday" || TABS.indexOf(jump) >= 0) && jump !== "today") go(jump);
     sync(false);
   }
-  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, bankName: bankName, merchantKey: merchantKey, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
+  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, unplacedRows: unplacedRows, bankName: bankName, merchantKey: merchantKey, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
   window.BudgieApp = {S: S, db: db, render: render, go: go, sync: sync, setDemo: setDemo, put: put};   // (put: for checking and correcting data by hand, from the browser's console)
   start();
 })();

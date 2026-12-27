@@ -144,5 +144,26 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("a pot's keep is its need", pc.accounts.filter(a => a.role !== "main").every(a => a.keep === a.need));
 }
 
+// --- Unplanned (a once-a-month budget that carries over, up to a number of months' worth): what isn't spent builds up
+{
+  const t = fixture();
+  t.budgets.push({id: "e-unpl", person: "ethan", name: "Unplanned", amount: 100, mode: "oneoff", account: "e-main", carry: 3, start: "2026-10-01"});
+  t.budgets.push({id: "e-old", person: "ethan", name: "Old style", amount: 50, mode: "oneoff", account: "e-main", carry: true, start: "2026-10-01"});
+  const db = B.load(t, "2027-06-01");
+  let per = B.periodAt(db, "ethan", "2026-12-04"); const st1 = B.budgetState(db, "ethan", per);
+  const nx = B.nextPeriod(db, "ethan", per), st2 = B.budgetState(db, "ethan", nx);
+  ok("Unplanned carries what wasn't spent into the next month", st2["e-unpl"].carryIn > 0 && near(st2["e-unpl"].carryIn, Math.min(300, st1["e-unpl"].left)) && near(st2["e-unpl"].avail, st2["e-unpl"].carryIn + 100), [st1["e-unpl"], st2["e-unpl"]]);
+  let p2 = nx; for (let i = 0; i < 6; i++) p2 = B.nextPeriod(db, "ethan", p2);
+  const st9 = B.budgetState(db, "ethan", p2);
+  ok("and builds up to three months' worth on top of this month's, no more", near(st9["e-unpl"].avail, 400), st9["e-unpl"]);
+  ok("a once-a-month budget marked carry: yes still starts fresh each month, as before", near(st2["e-old"].carryIn, 0) && near(st2["e-old"].avail, 50), st2["e-old"]);
+  // spending from it counts, and the next month only carries what's left
+  const t2 = fixture(); t2.budgets.push({id: "e-unpl", person: "ethan", name: "Unplanned", amount: 100, mode: "oneoff", account: "e-main", carry: 6, start: "2026-10-01"});
+  const db2a = B.load(t2, "2027-06-01"), perA = B.periodAt(db2a, "ethan", "2026-12-04");
+  t2.transactions.push({id: "x-tools", date: perA.start, person: "ethan", amount: 60, budget: "e-unpl", account: "e-main", note: "Tools"});
+  const db2 = B.load(t2, "2027-06-01"), sA = B.budgetState(db2, "ethan", perA)["e-unpl"], sB = B.budgetState(db2, "ethan", B.nextPeriod(db2, "ethan", perA))["e-unpl"];
+  ok("tools bought from Unplanned come off it, and only what's left carries", near(sA.spent, 60) && near(sB.carryIn, sA.left), [sA, sB]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

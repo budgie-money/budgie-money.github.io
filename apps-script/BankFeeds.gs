@@ -792,22 +792,42 @@ var BANK_CATS_ = {
   personal_care: /personal|fun/i, holidays: /holiday|travel/i, gifts: /gift|christmas|birthday/i, family: /family|gift/i, home: /household|home/i,
   bills: /bill/i, bills_and_services: /bill/i, charity: /charity|gift/i, pets: /pet/i
 };
-function bankGuess_(db, p, name, category, date) {
-  var rule = Budgie.setting(db, p, "bank.rule." + bankMerchantKey_(name), "");
+// card: a card payment at a shop (only those fall back to your everyday budget when nothing else knows the shop)
+// acc: the Budgie account it was paid from (a shop's history only counts from the same kind of account: a payment from a
+// bills pot isn't guessed from what you bought on your card)
+function bankGuess_(db, p, name, category, date, card, acc) {
+  var key = bankMerchantKey_(name), rule = Budgie.setting(db, p, "bank.rule." + key, "");
   if (rule) {
     var parts = String(rule).split("|"), b = db.byId[parts[0]], sp = parts[1] ? db.byId[parts[1]] : null;
     // the split is only a hint until you confirm the payment (splitting shares it with your partner)
-    if (b && b.person === p && db.budgets.indexOf(b) >= 0) return {budget: b.id, split: "", splitHint: sp && db.splits.indexOf(sp) >= 0 ? sp.id : ""};
+    // (a shop you've told Budgie about is filed with nothing to check: rule says so)
+    if (b && b.person === p && db.budgets.indexOf(b) >= 0) return {budget: b.id, split: "", splitHint: sp && db.splits.indexOf(sp) >= 0 ? sp.id : "", rule: !(sp && db.splits.indexOf(sp) >= 0)};
     // a payee you said is part of a pooled bill (the flat bills): it's counted against it straight away, with nothing
     // more to ask (its split is the bill's own)
     // (only in its pooled months: a payment from before pooling began is the old way's)
     if (b && b.person === p && db.bills.indexOf(b) >= 0 && Budgie.poolOffer(db, b, date)) return {budget: b.id, split: "", splitHint: "", pool: true};
     if (b && db.bills.indexOf(b) >= 0) return {budget: "", split: "", splitHint: ""};
   }
+  var buds = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date)).filter(function (b) { return b.mode !== "saving" && b.mode !== "remainder"; });
+  // the last time you filed a payment at this shop yourself
+  if (!db.__lastAt) {
+    db.__lastAt = {};
+    db.transactions.forEach(function (x) {
+      if (bankTrue_(x.review) || !x.budget || !(x.amount > 0) || !x.note) return;
+      var k = bankMerchantKey_(x.note), was = db.__lastAt[x.person + "|" + k];
+      if (!was || x.date > was.date) db.__lastAt[x.person + "|" + k] = {date: x.date, budget: x.budget, account: x.account || ""};
+    });
+  }
+  var last = key && db.__lastAt[p + "|" + key], main = Budgie.mainOf(db, p), spendy = function (a) { return !a || a === main || ((db.byId[a] || {}).kind === "credit"); };
+  if (last && buds.some(function (b) { return b.id === last.budget; }) && (last.account === (acc || "") || (spendy(last.account) && spendy(acc)))) return {budget: last.budget, split: "", splitHint: ""};
   var re = BANK_CATS_[String(category || "").toLowerCase()];
-  if (re) {
-    var buds = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date)).filter(function (b) { return b.mode !== "saving"; });
-    for (var i = 0; i < buds.length; i++) if (re.test(String(buds[i].name))) return {budget: buds[i].id, split: "", splitHint: ""};
+  if (re) for (var i = 0; i < buds.length; i++) if (re.test(String(buds[i].name))) return {budget: buds[i].id, split: "", splitHint: ""};
+  // nothing knows this shop: a card payment goes to your everyday spending (your choice in settings "bank.default", or
+  // the budget called fun or spending), so every payment is counted somewhere and none waits to be checked
+  if (card) {
+    var dflt = Budgie.setting(db, p, "bank.default", ""), pick = buds.filter(function (b) { return b.id === dflt; })[0] ||
+      buds.filter(function (b) { return /fun|spend/i.test(String(b.name)) && b.mode !== "oneoff"; })[0] || buds.filter(function (b) { return (b.mode || "daily") === "daily"; })[0];
+    if (pick) return {budget: pick.id, split: "", splitHint: "", fallback: true};
   }
   return {budget: "", split: "", splitHint: ""};
 }
@@ -1704,7 +1724,10 @@ function bankApply_(p, data, windowFrom, payCarry) {
         if (!same(+mine.amount, t.amount)) f.amount = t.amount;      // a pending payment settled at a different amount
         if (paidFrom[t.id] && confirmed && mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // paid from a bills pot
         if (!confirmed) { if (mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // the account was mapped since
-          if (!mine.note && t.name) f.note = t.name; if (!mine.budget) { var g0 = bankGuess_(db, p, t.name, t.category, t.date); if (g0.budget) { f.budget = g0.budget; if (!mine.split && g0.splitHint) f.splitHint = g0.splitHint; if (g0.pool) f.review = false; } } }
+          // (it turned out to be paid from a pot, a bills pot say: Budgie's guess from when it looked like a card payment
+          // from Main no longer holds, so it guesses again for where it was really paid from)
+          if (f.account && !(acc === main || (accRow[acc] || {}).kind === "credit") && mine.budget && !mine.split) { var g1 = bankGuess_(db, p, t.name, t.category, t.date, false, acc); f.budget = g1.budget; if (g1.pool) f.review = false; }
+          if (!mine.note && t.name) f.note = t.name; if (!mine.budget) { var g0 = bankGuess_(db, p, t.name, t.category, t.date, t.card && t.amount > 0 && (acc === main || (accRow[acc] || {}).kind === "credit"), acc); if (g0.budget) { f.budget = g0.budget; if (!mine.split && g0.splitHint) f.splitHint = g0.splitHint; if (g0.pool) f.review = false; } } }
         if (Object.keys(f).length) update("transactions", mine.id, f);
         return;
       }
@@ -1712,9 +1735,12 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // estimate: the shop's name, within 15% or £5, within 3 days): link it instead of adding it twice
       var eid = "bk-" + provider + "-" + t.id, dupe = t.amount ? findDupe(t) : null;
       if (dupe) { linkDupe(t, dupe); return; }
-      var g = bankGuess_(db, p, t.name, t.category, t.date);
+      // (only a card payment from your main account or Flex falls back to everyday spending: one from a bills pot is a bill)
+      var g = bankGuess_(db, p, t.name, t.category, t.date, t.card && t.amount > 0 && (acc === main || (accRow[acc] || {}).kind === "credit"), acc);
+      // review: a guess Budgie made (history, the bank's category, your everyday budget), counted straight away and
+      // shown on Home so it can be changed in one tap. A shop you've set a rule for isn't a guess.
       var row = {id: eid, date: t.date, person: p, amount: t.amount, budget: g.budget, account: acc, split: "", splitHint: g.splitHint || "", note: t.name, source: provider, bankId: t.id,
-        review: t.date >= st && !g.pool};   // payments from before you started Budgie are history, nothing to check
+        review: t.date >= st && !g.pool && !g.rule};   // payments from before you started Budgie are history, nothing to check
       // a card refund of the whole of a payment at the same shop in the last 60 days (an order that failed, say): it's
       // that payment's refund, for the same budget and split, so it puts back what the payment took and needs no check
       if (t.card && t.amount < 0) { var orig = refundFor(t); if (orig) { row.refundOf = orig.id; row.budget = orig.budget || row.budget; row.split = orig.split || ""; row.splitHint = ""; row.review = false; refunded[orig.id] = true; } }

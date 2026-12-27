@@ -28,8 +28,8 @@
     function actionRows(t){
       var money=B.balances(db(),now()), items=t.todo.filter(function(x){return !x.payday;}).map(function(x){var it=Object.assign({},x);if(it.type==='move'&&(money[it.from]||0)<it.amount-.004)it.short=B.round(it.amount-Math.max(0,money[it.from]||0));return it;});
       var spare=B.spareMoney(db(),me(),now());items=items.concat(spare.moves);S.ui.exActions=items;
-      var head='', review=A.reviewRows().length, pay=t.todo.filter(function(x){return x.payday;});
-      if(review)head+=li(review+' new from '+E(A.bankName()),'Check Budgie’s guesses','', 'go','review');
+      var head='', review=(A.unplacedRows?A.unplacedRows():[]).length, pay=t.todo.filter(function(x){return x.payday;});
+      if(review)head+=li(review===1?'1 payment to place':review+' payments to place','Budgie couldn’t tell where '+(review===1?'it goes':'they go'),'', 'go','review');
       if(pay.length)head+=li('Sort your pay',pay.some(function(x){return x.waiting;})?'Waiting for your pay to arrive':pay.length+' moves to check','', 'go','payday');
       if(!spare.configured)head+=li('Give spare money a home','Set your buffer and saving priorities','', 'go','spare');
       var shown=items.filter(function(x){return get('nudge.defer.'+x.key,'')!==now();});

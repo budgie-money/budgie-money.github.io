@@ -6,7 +6,7 @@
   else root.Budgie = factory();
 })(this, function () {
   "use strict";
-  var VERSION = "2.1.0";
+  var VERSION = "2.2.0";
 
   // ---------- dates ----------
   function D(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -196,6 +196,9 @@
       var v = row[k];
       if (NUM.indexOf(k) >= 0) r[k] = v === "" || v === null || v === undefined ? "" : (typeof v === "number" ? v : +String(v).replace(/[£,\s]/g, "") || 0);
       else if (DATE.indexOf(k) >= 0) r[k] = parseDate(v);
+      // carry on a budget: yes (what's unspent carries, up to a month's worth) or a number of months (it builds up to that
+      // many months' worth, and a once-a-month budget, Unplanned say, carries too)
+      else if (k === "carry" && /^\s*\d+(\.\d+)?\s*$/.test(String(v === null || v === undefined ? "" : v)) && +v > 0) { r[k] = true; r.carryMonths = +v; }
       else if (BOOL.indexOf(k) >= 0) r[k] = toBool(v);
       else r[k] = v === null || v === undefined ? "" : (typeof v === "string" ? v.trim() : v);
     });
@@ -623,12 +626,12 @@
       // (only the one "whatever is left" budget the plan gives it to: two can't each have all of it)
       var amt = b.mode === "remainder" ? (!plan.remainderBudget || plan.remainderBudget.id === b.id ? plan.remainder : 0) : budgetAmount(db, b, per);
       // only budgets marked carry keep what's unspent (up to one month's worth); "whatever is left" never piles up
-      var carries = b.carry === true && b.mode !== "oneoff" && b.mode !== "remainder";
+      var carries = b.carry === true && b.mode !== "remainder" && (b.mode !== "oneoff" || b.carryMonths > 0);
       var carryIn = carries ? ((prev[b.id] || {}).carryOut || 0) : 0;
       var spent = spentOn(db, p, b, maxS(per.start, st), per.next);
       var avail = amt + carryIn, over = Math.max(0, spent - avail);
       // what's unspent carries on (up to one month's worth) only for budgets marked carry
-      var carryOut = carries ? Math.min(Math.max(0, avail - spent), Math.max(amt, budgetAmount(db, b, {start: per.next, next: addDays(per.next, 30)}))) : 0;
+      var carryOut = carries ? Math.min(Math.max(0, avail - spent), Math.max(amt, budgetAmount(db, b, {start: per.next, next: addDays(per.next, 30)})) * (b.carryMonths || 1)) : 0;
       res[b.id] = {budget: b, period: per, amount: amt, carryIn: round(carryIn), spent: spent, avail: round(avail), left: round(avail - spent), over: round(over), carryOut: round(carryOut), current: true};
     });
     return res;
@@ -2953,7 +2956,7 @@
   function addMonthsDay(day,n){var y=+day.slice(0,4),m=+day.slice(5,7)-1+n;return dayInMonth(y+Math.floor(m/12),((m%12)+12)%12,+day.slice(8));}
   function reconcile(db,p,date,per) {
     per=per||periodAt(db,p,date);var end=minS(date,addDays(per.next,-1)),issues=[],accounts=[],facts=dict(),paid=dict();
-    db.transactions.forEach(function(x){if(x.person!==p||x.date> end)return;facts[x.id]=true;if(x.date>=per.start&&x.review)issues.push({text:(x.note||'Payment')+' needs checking',kind:'receipt'});});
+    db.transactions.forEach(function(x){if(x.person!==p||x.date> end)return;facts[x.id]=true;if(x.date>=per.start&&x.review&&!x.budget&&+x.amount>0)issues.push({text:(x.note||'Payment')+' needs checking',kind:'receipt'});});
     db.moves.forEach(function(m){if(m.person===p&&!m.dup)facts[m.id]=true;});db.settlements.forEach(function(s){if(s.from===p||s.to===p)facts[s.id]=true;});db.loans.forEach(function(l){if(l.lender===p)facts[l.id]=true;});
     db.income.concat(db.bills).concat(db.transfers).forEach(function(it){if(it.person!==p&&it.from!==p&&it.to!==p)return;occurrences(db,it,addDays(per.start,-400),addDays(end,1)).forEach(function(o){if(o.paid)paid[o.key]=true;});});
     accountsOf(db,p).forEach(function(a){
@@ -2978,7 +2981,7 @@
     db.transactions.forEach(function (x) {
       if (x.person !== p || x.date > date) return;
       if (x.bankId) { if (bankIds[x.bankId]) add("duplicate", "Two receipts have the same bank reference", x.id); bankIds[x.bankId] = x.id; }
-      if (x.review && x.date >= startOf(db, p)) add("review", (x.note || "Payment") + " needs checking", x.id);
+      if (x.review && !x.budget && +x.amount > 0 && x.date >= startOf(db, p)) add("review", (x.note || "Payment") + " needs checking", x.id);
       if (x.budget && !db.byId[x.budget]) add("budget", (x.note || "Payment") + " refers to a missing budget", x.id);
       if (x.refundOf && !db.transactions.some(function (a) { return a.id === x.refundOf; })) add("refund", "A refund refers to a missing purchase", x.id);
     });
@@ -3390,7 +3393,7 @@
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
-    savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spareMoney: spareMoney,
+    savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
     spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,

@@ -111,6 +111,34 @@
         ".n-link{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:14px;align-items:center;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line2);background:none;text-align:left;color:var(--ink);font:inherit}",
         ".n-link:first-child{border-top:0}.n-link .what{display:block;font-weight:700;font-size:15.5px;line-height:1.3}.n-link .why{display:block;font-size:13.5px;color:var(--muted);line-height:1.35;margin-top:1px}",
         ".n-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--gc);background:color-mix(in srgb,var(--gc) 15%,var(--card))}.n-link .cv{color:var(--muted);display:flex}",
+        // the areas: what's left, and spent against an even pace (the line)
+        ".n-ars{margin-top:2px}.n-ar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:12px 0;text-align:left;color:inherit;font:inherit}",
+        ".n-ar:first-child{border-top:0}.n-ar .k{font-weight:700;font-size:15.5px}.n-ar .v{font-family:var(--display);font-weight:700;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}",
+        ".n-ar .bar{grid-column:1 / 3;position:relative;height:10px;border-radius:6px;background:var(--track);margin:4px 0 2px}.n-ar .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
+        ".n-ar .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}",
+        ".n-ar.fast .bar i{background:var(--warn)}.n-ar.over .bar i{background:var(--bad)}.n-ar.over .v{color:var(--bad)}",
+        ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:first-of-type{color:var(--bad);font-weight:700}",
+        // latest payments
+        ".n-pays{margin-top:2px}.n-pay{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:11px 0;text-align:left;color:inherit;font:inherit}",
+        ".n-pay:first-child{border-top:0}.n-pay .k{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n-pay .v{font-family:var(--display);font-weight:700;font-size:16px;text-align:right}",
+        ".n-pay .s{font-size:13px;color:var(--muted)}.n-pay .s.r{text-align:right;white-space:nowrap}",
+        ".n-pay .n-w{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:600;font-size:12.5px}.n-pay .n-w.g{background:transparent;border:1px dashed var(--line)}",
+        ".n-pay.none .n-w{background:color-mix(in srgb,var(--warn) 18%,var(--card));border:0}",
+        ".n-picks{display:flex;flex-direction:column;gap:8px;margin-top:6px}.n-pick{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:left}",
+        ".n-pick span:last-child{color:var(--muted);font-weight:500}.n-pick[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft)}",
+        // an IOU in plain words
+        ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
+        ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 16%,var(--card));color:var(--good);white-space:nowrap}",
+        ".n-st.bad{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}",
+        ".row2{display:flex;align-items:baseline;gap:8px;margin-top:6px}.row2 b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.4px}.row2 span{color:var(--muted);font-size:14px}",
+        // payday jobs, one line
+        ".n-jobs{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;border-left:4px solid var(--accent)}.n-jobs .k{font-weight:700;font-size:15.5px}.n-jobs .s{font-size:13.5px;color:var(--muted)}",
+        ".n-jobs.bad{border-left-color:var(--bad)}",
+        // one area's chart
+        ".n-chart{width:100%;height:auto;margin-top:8px;overflow:visible}.n-chart .cap{stroke:var(--line);stroke-width:2;stroke-dasharray:4 4}.n-chart .pace{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 4}",
+        ".n-chart .act{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.n-chart.over .act{stroke:var(--bad)}.n-chart .dot{fill:var(--accent)}.n-chart.over .dot{fill:var(--bad)}",
+        ".n-chart text{font-size:11px;fill:var(--muted);font-family:inherit}",
+        ".n-key{display:inline-block;width:14px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin:0 4px 0 8px}.n-key:first-child{margin-left:0}.n-key.pace{border-top:2px dotted var(--muted)}.n-key.cap{border-top:2px dashed var(--line)}",
         ".n-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:12px 0 2px;border:0;border-top:1px solid var(--line2);background:none;color:var(--accent);font:inherit;font-weight:700;font-size:15px}"
       ].join("");
       document.head.appendChild(css);
@@ -169,8 +197,7 @@
           var why = (m.why || []).map(function (w) { return w.what; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(". ");
           return '<li><span class="ft">' + E(short(d, m.from)) + ' <span>to</span> ' + E(short(d, m.to)) + '</span><span class="am">' + M(m.amount) + "</span>" + (why ? '<span class="wy">' + E(why) + "</span>" : "") + "</li>";
         }).join("");
-        var bank = pc.accounts.some(function (r) { return r.bank; }), rv = A.reviewRows ? A.reviewRows() : [];
-        var first = rv.length ? '<p class="n-quiet" style="margin:4px 0 6px"><b style="color:var(--ink)">Check the ' + (rv.length === 1 ? "new payment" : rv.length + " new payments") + " first.</b> What " + (rv.length === 1 ? "it was" : "they were") + ' for can change these.</p><div class="two fit" style="margin-bottom:6px">' + btn("Check " + (rv.length === 1 ? "it" : "them"), "go", "review", "") + "</div>" : "";
+        var bank = pc.accounts.some(function (r) { return r.bank; }), first = "";
         return A.card('<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
           '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>" +
           '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
@@ -219,7 +246,9 @@
       function needsYou(d, p) {
         var items = [];
         var pc0 = check(), hasMoves = pc0 && !pc0.waiting && pc0.moves.some(function (m) { return !done(m); });
-        var rv = A.reviewRows ? A.reviewRows() : []; if (rv && rv.length && !hasMoves) items.push(['<b>' + rv.length + (rv.length === 1 ? " payment" : " payments") + "</b> from your bank to check", "go", "review", "Check"]);
+        // (payments from the bank file themselves: they're on Home to change in one tap, never a list to work through)
+        var unfiled = (A.reviewRows ? A.reviewRows() : []).filter(function (x) { return !x.budget && +x.amount > 0 && !x.billId; });
+        if (unfiled.length && !hasMoves) items.push(['<b>' + unfiled.length + (unfiled.length === 1 ? " payment" : " payments") + "</b> Budgie couldn't place", "nPay", unfiled[0].id, "Choose"]);
         try { (B.checks(d, p, today()) || []).forEach(function (c) { if (c && c.t && items.length < 5) items.push([E(c.t), c.a || "go", c.v || "checks", "Open"]); }); } catch (e) {}
         var pc = pc0;
         if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
@@ -244,7 +273,7 @@
         B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) bills.push({what: r.name, amount: +r.amount, date: r.date}); });
         bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
         var steps = [
-          {ok: !rv.length, t: rv.length ? "Check " + rv.length + (rv.length === 1 ? " new payment" : " new payments") : "New payments: all checked", d: rv.length ? "Say what each one was for, so the budgets are right." : "Everything from your bank has a budget.", b: rv.length ? btn("Check them", "go", "review", "") : ""},
+          {ok: true, t: "Payments: filed for you", d: "Anything in the wrong place? Tap it on Home to move it.", b: ""},
           {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every pot has what it needs.", b: moves.length ? btn("See the moves", "tab", "today", "") : ""},
           {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + (n.many ? "" : " " + when(n.date)); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
         ];
@@ -253,21 +282,178 @@
       };
       A.TITLES.checkin = function () { return ["Weekly check-in", "Two minutes, once a week"]; };
 
+      // ---------- Home: am I OK? ----------
+      // the spending areas (budgets you spend from), as the engine's Today works them out, with what carried over
+      function areas(d, p) {
+        var t = B.today(d, p, today()), per = B.periodAt(d, p, today()), st = B.budgetState(d, p, per);
+        var tiles = t.tiles.filter(function (x) { return /^(daily|weekly|oneoff)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004); }).map(function (x) {
+          return Object.assign({}, x, {name: String(x.name).replace(/ \(what's left\)/, ""), carry: ((st[x.id] || {}).carryIn) || 0});
+        });
+        var left = B.round(tiles.reduce(function (s0, x) { return s0 + Math.max(0, x.left); }, 0));
+        return {t: t, per: per, tiles: tiles, left: left, days: Math.max(1, B.diff(today(), per.next))};
+      }
+      var unplannedOf = function (ar) { return ar.tiles.filter(function (x) { return /unplanned/i.test(x.name); })[0]; };
+      function okStatus(pc, d, p, ar) {
+        var per = pc.period, days = B.diff(today(), per.next), tiles = ar.tiles, un = unplannedOf(ar);
+        var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
+        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly") && x.pace < -1 && x.left >= 0; }).sort(function (a, b) { return a.pace - b.pace; })[0];
+        var head, sub, cls;
+        if (overs.length) {
+          var o = overs[0], by = -o.left;
+          head = o.name + " is " + M(by) + " over";
+          if (un && un.id !== o.id && un.left >= by - 0.004) { sub = "Unplanned has " + M(un.left) + ", so it's covered."; cls = "n-act"; }
+          else { sub = "Unless something else gives, it comes out of your savings."; cls = "n-bad"; }
+          if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
+        } else if (fast) {
+          head = "A bit fast on " + fast.name; cls = "n-act";
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
+        } else { head = "You're on track"; sub = M(ar.left) + " left to spend until payday."; cls = "n-ok"; }
+        var pay = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : easy() ? day(per.next) : "In " + days + " days";
+        var facts = '<div class="n-fact"><span>Payday</span><b>' + E(pay) + '</b></div><div class="n-fact"><span>Left to spend</span><b>' + M(ar.left) + "</b></div>";
+        return '<section class="n-status n-hero ' + cls + '"><h2>' + E(head) + "</h2><p>" + E(sub) + '</p><div class="n-facts n-tags">' + facts + "</div></section>";
+      }
+      // each area: what's left, and a bar of what's spent against where you'd be by today if you spent evenly
+      function areaRow(x) {
+        var pct = x.amount > 0 ? Math.min(100, Math.max(0, x.spent / x.amount * 100)) : (x.spent > 0 ? 100 : 0);
+        var mark = (x.mode === "daily" || x.mode === "weekly") ? x.paceMark : null;
+        var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
+        var sub = x.left < -0.004 ? M(-x.left) + " over" : x.mode === "daily" ? M(x.day || 0) + " a day" : x.mode === "weekly" ? M(Math.max(0, x.weekLeft || 0)) + " left this week" : x.carry > 0.004 ? M(x.carry) + " carried over" : "This pay month";
+        return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
+          '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
+          '<span class="s">' + E(sub) + '</span><span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span></button>";
+      }
+      function areasCard(ar) {
+        if (!ar.tiles.length) return "";
+        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>");
+      }
+      // can I afford it: the areas it could come from, and what each would have left
+      function affordCard() {
+        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E((S.ui.afford || {}).amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div id="nAffordAns">' + ((S.ui.afford || {}).answer || "") + "</div>");
+      }
+      function affordAny(amount) {
+        var d = db(), p = me(), pc = check(), ar = areas(d, p), days = ar.days;
+        if (!(amount > 0)) return "";
+        var pref = function (x) { return /unplanned/i.test(x.name) ? 0 : /fun|spend/i.test(x.name) ? 1 : 2; };
+        var fits = ar.tiles.filter(function (x) { return x.left >= amount - 0.004; }).sort(function (a, b) { return pref(a) - pref(b) || b.left - a.left; }).slice(0, 3);
+        if (fits.length) return '<div class="n-answer"><b>Yes</b>' + fits.map(function (x) {
+          var after = B.round(x.left - amount);
+          return "From " + E(x.name) + ": " + M(x.left) + " now, " + M(after) + " after" + (x.mode === "daily" && after > 0 ? " (about " + M(after / days) + " a day)" : "") + ".";
+        }).join("<br>") + "</div>";
+        var top = ar.tiles.filter(function (x) { return x.left > 0.004; }).sort(function (a, b) { return b.left - a.left; });
+        if (top.length > 1 && top[0].left + top[1].left >= amount - 0.004) {
+          var a1 = B.round(top[0].left), a2 = B.round(amount - a1);
+          return '<div class="n-answer"><b>Yes, split across two</b>' + M(a1) + " from " + E(top[0].name) + " and " + M(a2) + " from " + E(top[1].name) + ". Both would be empty until payday.</div>";
+        }
+        var have = B.round(top.reduce(function (t0, x) { return t0 + x.left; }, 0)), gap = B.round(amount - have), fb = B.fallbackOf(d, p), fbRow = pc.accounts.filter(function (r) { return r.id === fb; })[0];
+        return '<div class="n-answer no"><b>Only with savings</b>Your spending areas have ' + M(have) + " between them. The other " + M(gap) + " would come from " + E(fbRow ? fbRow.name : "your savings") + (fbRow ? ", which has " + M(fbRow.has) : "") + ". If it can wait, payday is " + day(pc.period.next) + ".</div>" +
+          (V.cooldown ? '<div class="two fit" style="margin-top:10px">' + btn("Park it in Cooldown", "go", "cooldown", "ghost") + "</div>" : "");
+      }
+      // the latest payments, each with where Budgie filed it and what that area has left: tap one to move it
+      function latestCard(d, p, ar) {
+        var byId = {}; ar.tiles.forEach(function (x) { byId[x.id] = x; });
+        var rows = d.transactions.filter(function (x) { return x.person === p && !x.deleted && !x.partOf && +x.amount > 0 && x.date <= today() && x.date >= B.addDays(today(), -30); })
+          .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (+b.updated || 0) - (+a.updated || 0); }).slice(0, 6);
+        if (!rows.length) return "";
+        var html = rows.map(function (x) {
+          var b = x.budget ? d.byId[x.budget] : null, tile = b ? byId[b.id] : null, bill = x.billId ? d.byId[x.billId] : null;
+          var where = bill ? "Bill: " + bill.name : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
+          var tail = tile ? (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "";
+          var guessed = x.review === true || /^true$/i.test(String(x.review));
+          return '<button type="button" class="n-pay' + (!b && !bill ? " none" : "") + '" data-a="nPay" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(x.amount) + "</span>" +
+            '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
+        }).join("");
+        return A.card('<h2>Latest payments</h2><p class="n-sub">Budgie files them for you. Tap one to move it.</p><div class="n-pays">' + html + '</div><button type="button" class="n-more" data-a="go" data-v="payments">All payments</button>');
+      }
+      // what an IOU is for, from its items: a phone, and the rest
+      function iouWhat(l, mine) {
+        var its = (l.items || []).filter(function (x) { return (+x.share || 0) > 0; }), phone = its.filter(function (x) { return /phone/i.test(x.name); }), rest = its.filter(function (x) { return phone.indexOf(x) < 0; });
+        var sum = function (a) { return B.round(a.reduce(function (t0, x) { return t0 + (+x.share || 0); }, 0)); }, who = mine ? "your" : "their";
+        if (!its.length) return l.notes ? l.notes.split(/[.;\n]/)[0] : "";
+        var parts = [];
+        if (phone.length) parts.push(who + " phone (" + M(sum(phone)) + ")");
+        if (rest.length) parts.push((phone.length ? who + " half of the furniture and other bits" : rest.length === 1 ? rest[0].name : who + " half of " + rest.length + " things") + " (" + M(sum(rest)) + ")");
+        return "It's for " + parts.join(" and ") + ".";
+      }
+      // how far along a monthly IOU should be by now
+      function iouDue(raw, date) {
+        var amt = +raw.amount || 0, rep = +raw.repay || 0, from = raw.repayFrom; if (!rep || !from || date < from) return 0;
+        var n = 0, d0 = from; while (d0 <= date && n < 600) { n++; var y = +d0.slice(0, 4), m = +d0.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } var dd = Math.min(+raw.repayDay || +from.slice(8, 10), new Date(Date.UTC(y, m, 0)).getUTCDate()); d0 = y + "-" + String(m).padStart(2, "0") + "-" + String(dd).padStart(2, "0"); }
+        return B.round(Math.min(amt, n * rep));
+      }
+      function iouCards(d, p) {
+        var ls = B.loans ? B.loans(d, p, today()).filter(function (l) { return l.left > 0.004; }) : [];
+        return ls.map(function (l) {
+          var raw = d.loans.filter(function (x) { return x.id === l.id; })[0] || {}, lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "";
+          var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
+          var due = iouDue(raw, today()), behind = B.round(due - l.paid);
+          var state = behind > 0.5 ? M(behind) + " behind" : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
+          return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + '</h2><span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
+            '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
+            '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
+            (next ? '<p class="n-quiet" style="margin:2px 0 0">Next: ' + M(next.left || next.amount) + " " + when(next.date) + ". " + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ", the last " + day(last.date) : "") + ".</p>" : "") +
+            '<p class="n-quiet" style="margin:4px 0 0">' + E(iouWhat(l, !lender)) + "</p></button>";
+        }).join("");
+      }
+      // payday jobs: the moves, one line here, the list in a sheet
+      function jobsCard(pc, d) {
+        if (pc.waiting) return A.card('<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">Waiting for your pay to land.</b> Nothing to move until it\u2019s in.</p>');
+        var list = pc.moves.filter(function (m) { return !done(m); });
+        if (!list.length && !pc.short) return "";
+        return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length ? (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" : M(pc.short) + " short before payday") + '</span><span class="s">' +
+          (pc.short ? M(pc.short) + " short before payday, even after the moves" : "So every " + potsWord().toLowerCase().replace(/s$/, "") + " has what it needs until payday") + "</span></button>";
+      }
+      ACT.nMoves = function () { var pc = check(), d = db(); var c = movesCard(pc, d); A.openSheet((c || '<h2>No moves</h2><p class="n-quiet">Every ' + potsWord().toLowerCase().replace(/s$/, "") + " has what it needs.</p>") + '<div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
+      // one area: a chart of spending so far against an even pace and the most there is, and its payments
+      ACT.nArea = function (id) {
+        var d = db(), p = me(), ar = areas(d, p), x = ar.tiles.filter(function (t0) { return t0.id === id; })[0], b = d.byId[id]; if (!x || !b) return;
+        var per = ar.per, len = Math.max(1, B.diff(per.start, per.next)), upto = Math.min(len, B.diff(per.start, today()) + 1), pts = [];
+        for (var i = 0; i <= upto; i++) pts.push(B.spentOn ? B.spentOn(d, p, b, per.start, B.addDays(per.start, i)) : 0);
+        var W = 320, H = 150, L = 6, R = 6, T = 14, Bm = 22, top = Math.max(x.amount, pts[pts.length - 1] || 0, 1) * 1.08;
+        var X = function (i) { return L + (W - L - R) * i / len; }, Y = function (v) { return T + (H - T - Bm) * (1 - v / top); };
+        var even = x.mode === "oneoff" ? "" : '<line class="pace" x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(len) + '" y2="' + Y(x.amount) + '"/>';
+        var path = pts.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join(" ");
+        var svg = '<svg class="n-chart' + (x.left < -0.004 ? " over" : "") + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Spent ' + E(M(x.spent)) + " of " + E(M(x.amount)) + '">' +
+          '<line class="cap" x1="' + X(0) + '" y1="' + Y(x.amount) + '" x2="' + X(len) + '" y2="' + Y(x.amount) + '"/>' + even + '<path class="act" d="' + path + '"/>' +
+          '<circle class="dot" cx="' + X(upto).toFixed(1) + '" cy="' + Y(pts[pts.length - 1] || 0).toFixed(1) + '" r="4"/>' +
+          '<text x="' + (W - R) + '" y="' + (Y(x.amount) - 4) + '" text-anchor="end">' + E(M(x.amount)) + '</text><text x="' + L + '" y="' + (H - 6) + '">' + E(B.nice(per.start)) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + E(B.nice(B.addDays(per.next, -1))) + "</text></svg>";
+        var pays = d.transactions.filter(function (t0) { return t0.person === p && !t0.deleted && !t0.partOf && t0.budget === id && t0.date >= per.start && t0.date < per.next; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
+        var list = pays.slice(0, 8).map(function (t0) { return '<button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(t0.amount) + '</span><span class="s">' + E(day(t0.date)) + "</span></button>"; }).join("");
+        A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + svg +
+          '<p class="n-quiet" style="margin:4px 0 0"><span class="n-key act"></span>Spent so far' + (x.mode === "oneoff" ? "" : ' <span class="n-key pace"></span>Even pace') + ' <span class="n-key cap"></span>The most there is</p>' +
+          (list ? '<div class="n-pays" style="margin-top:10px">' + list + "</div>" : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
+          '<div class="two fit" style="margin-top:12px">' + btn("Change the budget", "edit", "budgets:" + id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
+      // move a payment to another area (Budgie remembers the shop for next time)
+      ACT.nPay = function (id) {
+        var d = db(), p = me(), x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!x) return;
+        var ar = areas(d, p), cur = x.budget || "";
+        var picks = ar.tiles.map(function (t0) { return '<button type="button" class="n-pick" data-a="nPick" data-v="' + E(id + "|" + t0.id) + '" aria-pressed="' + (cur === t0.id) + '"><span>' + E(t0.name) + "</span><span>" + M(Math.max(0, t0.left)) + " left</span></button>"; }).join("");
+        A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + M(x.amount) + " " + E(when(x.date)) + (x.account ? ", from " + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
+          '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
+      ACT.nPick = function (v) {
+        var i = v.indexOf("|"), id = v.slice(0, i), bid = v.slice(i + 1), d = db(), b = d.byId[bid], x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!b || !x) return;
+        A.reviewSave(id, {budget: bid, review: false}, true); A.closeSheet();
+        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (x.note ? ". " + x.note + " will go there from now on" : "")); render();
+      };
+
       // ---------- Home ----------
       V.today = function () {
         var d = db(), p = me(); if (!d || !p) return oldToday();
-        var pc;
-        try { pc = check(); } catch (e) { console.error(e); return oldToday(); }
-        var parts = [status(pc, d, p)];
+        var pc, ar;
+        try { pc = check(); ar = areas(d, p); } catch (e) { console.error(e); return oldToday(); }
+        var parts = [okStatus(pc, d, p, ar)];
         try { if (window.BudgieHome && window.BudgieHome.earlyPayCard) parts.push(window.BudgieHome.earlyPayCard(d, p, today())); } catch (e) { console.error(e); }
-        parts.push(movesCard(pc, d));
-        parts.push(needsYou(d, p));
-        // what's left to spend first (the everyday question), then the pots behind it
-        try { parts.push(spendCard(pc, d, p)); } catch (e) { console.error(e); }
-        if (!pc.waiting) parts.push(potsCard(pc, d));
-        parts.push(checkinCard());
         // an answer from Claude you haven't seen yet
-        try { var ask = window.BudgieHome && window.BudgieHome.askCard ? window.BudgieHome.askCard() : ""; if (/hAskSeen/.test(ask)) parts.splice(1, 0, ask); } catch (e) { console.error(e); }
+        try { var ask = window.BudgieHome && window.BudgieHome.askCard ? window.BudgieHome.askCard() : ""; if (/hAskSeen/.test(ask)) parts.push(ask); } catch (e) { console.error(e); }
+        // just after payday the moves come first; the rest of the month they're one line further down
+        var fresh = B.diff(pc.period.start, today()) <= 3, jobs = jobsCard(pc, d);
+        if (fresh) parts.push(jobs);
+        parts.push(areasCard(ar), affordCard());
+        try { parts.push(latestCard(d, p, ar)); } catch (e) { console.error(e); }
+        try { parts.push(iouCards(d, p)); } catch (e) { console.error(e); }
+        if (!fresh) parts.push(jobs);
+        parts.push(needsYou(d, p));
         return parts.join("");
       };
 
@@ -277,7 +463,7 @@
         var groups = [["Day to day", ["main", "spend", "bills"]], ["Savings", ["saving"]], ["Cards", ["credit"]], ["Elsewhere", ["elsewhere"]]];
         var read = pc.accounts.filter(function (r) { return r.bank && r.read; }).map(function (r) { return r.read; }).sort().pop();
         var head = '<p class="n-quiet" style="margin:4px 4px 0">' + (read ? "Balances from your bank, read " + (read === today() ? "today" : day(read)) + ". " : "") + "Each pot against what it has to cover until payday on " + day(pc.period.next) + ".</p>";
-        var html = head;
+        var html = head + (pc.waiting ? "" : '<div class="n-facts" style="margin:12px 0 0"><button type="button" class="n-fact" data-a="nSpare"><span>Spare after everything</span><b>' + M(pc.spare) + '</b></button><button type="button" class="n-fact" data-a="nMoves"><span>Moves to make</span><b>' + pc.moves.length + "</b></button></div>");
         groups.forEach(function (g) {
           var rows = pc.accounts.filter(function (r) { return g[1].indexOf(r.role) >= 0 && (r.role !== "elsewhere" || r.has) && (r.role !== "saving" || r.has || r.need); });
           if (!rows.length) return;
@@ -397,14 +583,13 @@
 
       // ---------- actions ----------
       ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
-      ACT.nBudget = function (id) { go("payments", {budget: id}); };
+      ACT.nBudget = function (id) { ACT.nArea(id); };
       document.addEventListener("change", function (e) { if (e.target && e.target.id === "nAffordB") ACT.nAffordB(e.target.value); });
       ACT.nAffordB = function (id) { var f = S.ui.afford = S.ui.afford || {}; f.budget = id; var el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) { f.answer = afford(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); var ans = document.getElementById("nAffordAns"); if (ans) ans.innerHTML = f.answer; } };
       ACT.nAfford = function () {
         var f = S.ui.afford = S.ui.afford || {}, el = document.getElementById("nAffordAmt"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
         if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
-        if (!f.budget) { var pc = check(), st = B.budgetState(db(), me(), pc.period); f.budget = Object.keys(st)[0]; }
-        f.answer = afford(amt, f.budget); var ans = document.getElementById("nAffordAns"); if (ans) ans.innerHTML = f.answer; else render();
+        f.answer = affordAny(amt); var ans = document.getElementById("nAffordAns"); if (ans) ans.innerHTML = f.answer; else render();
       };
       ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
       ACT.nSpare = function () {
@@ -432,6 +617,7 @@
         A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
       ACT.nMovesDone = function () {
+        A.closeSheet();
         var pc = check(), d = db(), p = me(), bank = pc.accounts.some(function (r) { return r.bank; });
         var w = S.ui.nowDone = {at: Date.now()}; pc.moves.forEach(function (m) { w[m.from + ">" + m.to + ">" + m.amount] = true; });
         if (bank && !S.prefs.demo) {

@@ -991,7 +991,7 @@ const grow = (G, t) => { G.c.CACHE_ = {}; return G.c.readTable_(t).rows; };
   const render = (bank, personBank) => {
     const ctx = {SCREENS: {}, S: {bank: bank, cfg: {u: "https://script.google.com/macros/s/X/exec"}, ui: {}}, B: {accountsOf: () => [{id: "e-main", name: "Main"}], mainOf: () => "e-main", accName: (d, id) => id, nice: (x) => x},
       demoOn: () => false, person: () => ({bank: personBank}), card: (h) => "<div class=card>" + h + "</div>", esc: (x) => String(x), bankRefresh: () => {}, db: () => ({}), me: () => "ethan",
-      M: (n) => "£" + n, ago: () => "now", reviewRows: () => [], infoBtn: () => "", bankName: () => bank.provider === "starling" ? "Starling" : "Monzo"};
+      M: (n) => "£" + n, ago: () => "now", reviewRows: () => [], unplacedRows: () => [], infoBtn: () => "", bankName: () => bank.provider === "starling" ? "Starling" : "Monzo"};
     vm.createContext(ctx); vm.runInContext(src, ctx); return ctx.SCREENS.bank();
   };
   const base = {connected: false, needsReconnect: true, needsSetup: false, accounts: [{extId: "acc_1", name: "Current", kind: "main", mappedTo: "e-main"}], lastError: "Monzo needs reconnecting"};
@@ -1367,6 +1367,27 @@ const grow = (G, t) => { G.c.CACHE_ = {}; return G.c.readTable_(t).rows; };
   NOW += 61 * 60000; G.c.bankPoll();
   ok("U6: and it saves again at least once an hour anyway", a3 === a1 + 2 && applies === a3 + 1, {a3, applies});
   G.c.bankApply_ = real;
+}
+{
+  // AUTO: payments file themselves. A shop with a rule is filed and done; one you filed before goes where you put it
+  // last time; one nobody knows, paid by card from Main, goes to your everyday spending. All are counted straight away,
+  // so nothing waits to be checked.
+  freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  monzo.txns = monzoData(planned).concat([
+    mtx("tx_a1", "2026-11-16", -899, {merchant: merchant("Odd New Shop", "general"), category: "general"}),
+    mtx("tx_a2", "2026-11-16", -450, {merchant: merchant("Corner Shop", "general"), category: "general"}),
+    mtx("tx_a3", "2026-11-16", -1250, {merchant: merchant("Hardware Barn", "general"), category: "general"})]);
+  const G = bankEnv(t => {
+    t.settings.push({id: "ethan:bank.rule.corner shop", person: "ethan", key: "bank.rule.corner shop", value: "e-food-b"});
+    t.transactions.push({id: "old-hw", date: "2026-11-02", person: "ethan", amount: 12, budget: "e-food-b", account: "e-main", note: "Hardware Barn", review: false});
+  });
+  connectMonzo(G, {acc_00009main: "e-main"});
+  const one = id => grow(G, "transactions").find(r => r.id === "bk-monzo-" + id) || {};
+  ok("AUTO: a shop nobody knows goes to everyday spending, counted straight away", one("tx_a1").budget === "e-fun" && one("tx_a1").review === true, one("tx_a1"));
+  ok("AUTO: a shop with a rule is filed with nothing to check", one("tx_a2").budget === "e-food-b" && one("tx_a2").review === false, one("tx_a2"));
+  ok("AUTO: a shop you filed before goes where you put it last time", one("tx_a3").budget === "e-food-b" && one("tx_a3").review === true, one("tx_a3"));
+  const db = B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "goals", "valuations", "amounts", "exceptions", "settings", "meta"].map(t => [t, grow(G, t)])), "2026-11-17");
+  ok("AUTO: a guess with a budget isn't something the monthly check calls a problem", !(B.checks ? B.checks(db, "ethan", "2026-11-17") : []).some(c => /Odd New Shop|Hardware Barn/.test(c.t || "")), B.checks ? B.checks(db, "ethan", "2026-11-17") : null);
 }
 {
   // U7: Apps Script stops a run at 6 minutes, and nothing after that point happens: not the status, not counting the

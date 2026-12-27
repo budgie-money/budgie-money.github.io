@@ -180,10 +180,10 @@
       }
       function actionsCard(t) {
         var rows = feasibleActions(t),
-          review = A.reviewRows().length,
+          review = (A.unplacedRows ? A.unplacedRows() : []).length,
           html = "";
         if (review)
-          html += A.li(review + (review === 1 ? " payment" : " payments") + " to check", "", "", "go", "review");
+          html += A.li(review + (review === 1 ? " payment" : " payments") + " to place", "", "", "go", "review");
         if (
           t.todo.some(function (it) {
             return it.payday && !it.waiting;

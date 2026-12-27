@@ -22,50 +22,61 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const nav = await p.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.innerText.trim()));
       ok(width + ": the tabs are Home, Pots, the partner, Plan and More", JSON.stringify(nav) === JSON.stringify(["Home", "Pots", "Sophie", "Plan", "More"]), nav);
       const home = await text(p);
-      ok(width + ": Home opens with where you stand", await p.locator(".n-status h2").count() === 1 && /moves? to make|All set|short before payday|Waiting for your pay/.test(home), home.slice(0, 200));
-      ok(width + ": every pot is listed with what it has and needs", await p.locator(".n-row").count() >= 3 && /Needs £/.test(home), home.slice(0, 400));
-      ok(width + ": Home keeps to where you stand, the moves, what's left to spend and the pots", /Left to spend/.test(home) && /Can I afford something\?/.test(home) && !/The next seven days/.test(home) && !/Recent/.test(home), home);
+      ok(width + ": Home opens with whether you're OK", await p.locator(".n-status h2").count() === 1 && /on track|over|A bit fast/.test(await p.locator(".n-status h2").innerText()), home.slice(0, 200));
+      ok(width + ": each spending area shows what's left, with a bar", await p.locator(".n-ar").count() >= 3 && await p.locator(".n-ar .bar i").count() >= 3, home.slice(0, 400));
+      ok(width + ": Home keeps to what's left, can I afford it, payments and the moves in one line", /Left to spend/.test(home) && /Can I afford it\?/.test(home) && (width !== 320 || /moves? to make in your bank/.test(home)) && !/Spare/.test(home) && !/Things to check|payments? to check|Check them/i.test(home), home);
+      ok(width + ": what Sophie owes is on Home, with what's left", /Sophie pays you back/.test(home) && /left of £/.test(home), home.slice(-400));
       ok(width + ": Home is short: no more than about three screens", await p.evaluate(() => document.querySelector("#main").scrollHeight) < 854 * 3.2, await p.evaluate(() => document.querySelector("#main").scrollHeight));
       ok(width + ": buttons fit on Home", (await fit(p)).length === 0, await fit(p));
       if (out && width === 384) await p.screenshot({path: path.join(out, "now-home.png"), fullPage: true});
-      // payday and spare sit side by side
       const tags = await p.evaluate(() => [...document.querySelectorAll(".n-status .n-tags > *")].map(x => x.getBoundingClientRect().top));
-      ok(width + ": payday and spare sit side by side", tags.length >= 1 && tags.every(t => Math.abs(t - tags[0]) < 2), tags);
-      // Main is judged on what it has once the moves are made
-      const mainTag = await p.evaluate(() => { const r = [...document.querySelectorAll(".n-row")].filter(x => /Main/.test(x.querySelector(".k").innerText))[0]; return r ? r.querySelector(".t").innerText : null; });
-      ok(width + ": Main's tag says enough, short or after the moves", mainTag !== null && /^(enough|enough after the moves|£[\d,.]+ short|)$/.test(mainTag), mainTag);
-      // can I afford it: a sheet from Left to spend; which budget is a picker, not a wrapping row of buttons
-      await p.locator("[data-a=nAffordOpen]").click(); await p.waitForTimeout(100);
-      ok(width + ": buttons fit in the afford sheet", (await fit(p)).length === 0, await fit(p));
-      ok(width + ": the budgets to check against are a picker", await p.locator("select#nAffordB").count() === 1 && await p.locator(".n-afford ~ .n-chips").count() === 0);
-      const firstB = await p.evaluate(() => document.querySelector("#nAffordB").options[0].value);
-      await p.selectOption("#nAffordB", firstB);
-      ok(width + ": picking a budget keeps it", await p.evaluate(() => document.querySelector("#nAffordB").value) === firstB && await p.evaluate(() => BudgieApp.S.ui.afford.budget) === firstB);
-      const funB = await p.evaluate(() => [...document.querySelector("#nAffordB").options].filter(o => /fun/i.test(o.text))[0].value);
-      await p.selectOption("#nAffordB", funB);
+      ok(width + ": payday and left to spend sit side by side", tags.length === 2 && tags.every(t => Math.abs(t - tags[0]) < 2), tags);
+      // can I afford it: right on Home, against every area
       await p.fill("#nAffordAmt", "5"); await tap(p, "nAfford");
-      ok(width + ": £5 of fun is a yes", /^Yes/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      ok(width + ": £5 is a yes, from an area", /^Yes/.test(await p.locator(".n-answer b").innerText()) && /From /.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      await p.fill("#nAffordAmt", "450"); await tap(p, "nAfford");
+      ok(width + ": more than any one area has is split across two", /split across two/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "99999"); await tap(p, "nAfford");
       ok(width + ": £99,999 isn't", /savings/i.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      ok(width + ": buttons fit after an answer", (await fit(p)).length === 0, await fit(p));
+      // an area opens its chart: spent so far against an even pace and the most there is
+      await tap(p, "nArea", await p.evaluate(() => document.querySelector(".n-ar").dataset.v)); await p.waitForTimeout(100);
+      ok(width + ": an area shows its chart", await p.locator("#sheets svg.n-chart path.act").count() === 1 && await p.locator("#sheets svg.n-chart .cap").count() === 1);
+      ok(width + ": buttons fit in an area", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
-      // the spare money, worked out
-      await p.locator("[data-a=nSpare]").click();
+      // a payment can be moved in one tap, and the shop is remembered
+      const tx = await p.evaluate(() => { const A = BudgieApp, d = A.db(), b = d.budgets.filter(x => x.person === "ethan" && /food/i.test(x.name))[0]; A.put("transactions", {id: "t-ui-" + innerWidth, date: "2026-12-10", person: "ethan", amount: 12.5, note: "Corner Shop", budget: b.id, account: "e-main", review: true}); return b.id; });
+      await p.waitForTimeout(100);
+      ok(width + ": the latest payments show where each went", /Corner Shop/.test(await text(p)) && /Latest payments/.test(await text(p)));
+      await tap(p, "nPay", "t-ui-" + width); await p.waitForTimeout(100);
+      ok(width + ": a payment offers every area", await p.locator("#sheets .n-pick").count() >= 3);
+      ok(width + ": buttons fit in a payment", (await fit(p)).length === 0, await fit(p));
+      const fun = await p.evaluate(() => [...document.querySelectorAll("#sheets .n-pick")].filter(b => /Fun/.test(b.innerText))[0].dataset.v);
+      await tap(p, "nPick", fun); await p.waitForTimeout(150);
+      const moved = await p.evaluate(() => { const d = BudgieApp.db(), x = d.transactions.filter(t => t.id === "t-ui-" + innerWidth)[0]; return {b: x.budget, r: x.review, rule: window.Budgie.setting(d, "ethan", "bank.rule.corner shop", "")}; });
+      ok(width + ": moving it files it and remembers the shop", moved.b === fun.split("|")[1] && (moved.r === false || moved.r === "false") && moved.rule === fun.split("|")[1], moved);
+      await p.evaluate(() => { const d = BudgieApp.db(); const x = d.transactions.filter(t => t.id === "t-ui-" + innerWidth)[0]; BudgieApp.put("transactions", Object.assign({}, x, {deleted: true}), true); });
+      // the moves: one line on Home, the list in a sheet (the first width makes them; the made-up household keeps them)
+      const hasMoves = await p.locator(".n-jobs").count() > 0;
+      if (hasMoves) {
+        await tap(p, "nMoves"); await p.waitForTimeout(100);
+        ok(width + ": the moves open in a sheet", await p.locator("#sheets [data-a=nMovesDone]").count() === 1, await p.locator("#sheets").innerText());
+        ok(width + ": buttons fit in the moves", (await fit(p)).length === 0, await fit(p));
+        await tap(p, "nWhy"); ok(width + ": Why? explains each move", /Why these moves/.test(await p.locator("#sheets").innerText())); await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      }
+      // the pots, and the spare money, on the Pots tab
+      await tap(p, "tab", "pots"); await p.waitForTimeout(150);
+      const pots = await text(p);
+      ok(width + ": Pots lists every pot", /Day to day/.test(pots) && await p.locator(".n-pot").count() >= 3, pots.slice(0, 200));
+      ok(width + ": buttons fit on Pots", (await fit(p)).length === 0, await fit(p));
+      if (out && width === 384) await p.screenshot({path: path.join(out, "now-pots.png"), fullPage: true});
+      await p.locator("[data-a=nSpare]").first().click();
       ok(width + ": spare money shows how it's worked out", /spare is worked out/.test(await p.locator("#sheets").innerText()) && await p.locator("#sheets .n-ledger tr.tot").count() === 1);
       ok(width + ": buttons fit in the spare sheet", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
-      // a pot opens on the Pots tab
-      await p.locator(".n-row").nth(1).click(); await p.waitForTimeout(150);
-      const pots = await text(p);
-      ok(width + ": a pot opens Pots", /Day to day/.test(pots) && await p.locator(".n-pot").count() >= 3, pots.slice(0, 200));
-      ok(width + ": buttons fit on Pots", (await fit(p)).length === 0, await fit(p));
-      if (out && width === 384) await p.screenshot({path: path.join(out, "now-pots.png"), fullPage: true});
-      // the moves: no bank reads this made-up household, so they're saved and the pots follow
       await tap(p, "tab", "today"); await p.waitForTimeout(100);
-      if (await p.locator("[data-a=nMovesDone]").count()) {
-        await tap(p, "nWhy"); ok(width + ": Why? explains each move", /Why these moves/.test(await p.locator("#sheets").innerText())); await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
-        await p.locator("[data-a=nMovesDone]").click(); await p.waitForTimeout(200);
-        ok(width + ": once the moves are made, every pot has what it needs", /All set/.test(await p.locator(".n-status h2").innerText()), await p.locator(".n-status").innerText());
-      } else ok(width + ": no moves to make", /All set/.test(await p.locator(".n-status h2").innerText()));
+      if (hasMoves) { await tap(p, "nMoves"); await p.waitForTimeout(100); await p.locator("#sheets [data-a=nMovesDone]").click(); await p.waitForTimeout(200); }
+      ok(width + ": once the moves are made, the line goes", await p.locator(".n-jobs").count() === 0 && await p.locator("#sheets [data-a=nMovesDone]").count() === 0, await text(p));
       // plan
       await tap(p, "tab", "plan"); await p.waitForTimeout(100);
       const plan = await text(p);
@@ -108,6 +119,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie: easy read writes the payday out in full", /Thursday 24 December/.test(home), home.slice(0, 300));
       ok("Sophie: her tab is Spaces", (await p.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.innerText.trim())))[1] === "Spaces");
       ok("Sophie: buttons fit", (await fit(p)).length === 0, await fit(p));
+      ok("Sophie: what she owes Ethan is on her Home, in full words", /Paying Ethan back/.test(home) && /Monday 28 December/.test(home), home.slice(-500));
       if (out) await p.screenshot({path: path.join(out, "now-sophie.png"), fullPage: true});
       // the old layout is one switch away, and back
       await p.evaluate(() => { localStorage.setItem("budgie.classic", "true"); }); await p.reload(); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
