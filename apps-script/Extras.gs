@@ -74,7 +74,7 @@ function exRecipients_() {
   // (no built-in keys: a row typed in for a "person" called __proto__ is nobody's, and can't stand in for anyone's)
   var set = Object.create(null);
   readTable_("settings").rows.forEach(function (r) {
-    if (exOn_(r.deleted) || !r.person || !/^email\./.test(String(r.key))) return;
+    if (exOn_(r.deleted) || !r.person || !/^(email\.|easy$)/.test(String(r.key))) return;
     (set[r.person] = set[r.person] || Object.create(null))[String(r.key)] = r.value;
   });
   var out = [];
@@ -83,7 +83,7 @@ function exRecipients_() {
     var s = set[p.id] || Object.create(null), to = String(s["email.to"] || "").trim();
     if (!exOn_(s["email.sunday"])) return;
     if (!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(to)) { Logger.log((p.name || p.id) + " turned the Sunday email on but the email address doesn't look right, so nothing was sent."); return; }
-    out.push({id: p.id, name: p.name || p.id, to: to, colour: p.colour});
+    out.push({id: p.id, name: p.name || p.id, to: to, colour: p.colour, easy: exOn_(s.easy)});
   });
   return out;
 }
@@ -159,35 +159,47 @@ function exSend_(r, m) {
 }
 
 // ---------- 1. the Sunday money email ----------
-function exSundayModel_(db, p, today) {
-  var me = Budgie.person(db, p), t = Budgie.today(db, p, today), weekFrom = Budgie.addDays(today, -6), sections = [];
+// easy: the person reads Budgie in Easy read, so dates are written out in full (Sunday 28 December, no short months)
+function exDate_(d, easy) {
+  if (!easy) return Budgie.nice(d);
+  var x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
+  var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return days[x.getUTCDay()] + " " + x.getUTCDate() + " " + months[x.getUTCMonth()] + (d.slice(0, 4) !== exTodayIso_().slice(0, 4) ? " " + d.slice(0, 4) : "");
+}
+function exSundayModel_(db, p, today, easy) {
+  var me = Budgie.person(db, p), t = Budgie.today(db, p, today), weekFrom = Budgie.addDays(today, -6), sections = [], nd = function (d) { return exDate_(d, easy); };
   var daysTo = Budgie.diff(today, t.nextPay);
-  var payLine = daysTo <= 0 ? "Payday is today" : daysTo === 1 ? "Payday is tomorrow" : "Payday is in " + daysTo + " days, " + Budgie.nice(t.nextPay);
+  var payLine = daysTo <= 0 ? "Payday is today" : daysTo === 1 ? "Payday is tomorrow" : "Payday is in " + daysTo + " days, " + nd(t.nextPay);
   if (t.nextPayAmount) payLine += " (" + exMoney_(t.nextPayAmount) + ")";
   // budgets: this week, and what's left until payday
   // (a "whatever is left" budget with nothing in it and nothing spent says nothing, so it's left out)
+  var pc = null; try { pc = Budgie.potCheck(db, p, today); } catch (e) {}
+  var covered = pc && !pc.waiting && !(pc.short > 0.004), leftOf = function (x) { return covered && x.planLeft !== undefined ? x.planLeft : x.left; }, spendLeft = 0;
+  t.tiles.forEach(function (x) { if (/^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && !/unplanned/i.test(String(x.name))) spendLeft += Math.max(0, leftOf(x)); });
+  spendLeft = Budgie.round(spendLeft);
   var rows = t.tiles.filter(function (x) { return x.amount > 0.004 || x.spent > 0.004; }).map(function (x) {
-    var b = db.byId[x.id] || {id: x.id, name: x.name, person: p}, week = exSpent_(db, p, b, weekFrom, today);
+    var b = db.byId[x.id] || {id: x.id, name: x.name, person: p}, week = exSpent_(db, p, b, weekFrom, today), lf = leftOf(x);
     var sub = (week > 0.004 ? exMoney_(week) + " spent this week" : "Nothing spent this week") + " · " + exMoney_(x.spent) + " of " + exMoney_(x.amount) + " since payday";
-    return {label: exName_(x.name), sub: sub, value: x.left < -0.004 ? exMoney_(-x.left) + " over" : exMoney_(x.left) + " left", bad: x.left < -0.004};
+    return {label: exName_(x.name), sub: sub, value: lf < -0.004 ? exMoney_(-lf) + " over" : exMoney_(lf) + " left", bad: lf < -0.004};
   });
-  sections.push({title: "Your budgets", rows: rows, note: rows.length ? "What's left is until payday on " + Budgie.nice(t.nextPay) + "." : "No budgets set up yet."});
+  sections.push({title: "Your budgets", rows: rows, note: rows.length ? "What's left is until payday on " + nd(t.nextPay) + "." : "No budgets set up yet."});
   // the next 7 days
   var coming = Budgie.coming(db, p, today, 7);
-  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.name, sub: Budgie.nice(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
+  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.name, sub: nd(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
     note: coming.length ? "" : "No bills or paydays in the next 7 days."});
-  // to do, counted as Today counts it: the payday moves are one thing, and so are new bank payments to check
+  // to do, counted as Home counts it: the payday moves are one thing, and so are payments Budgie couldn't place at all
+  // (its guesses already count, so they're nothing to do)
   var todo = t.todo || [], n = todo.filter(function (x) { return !x.payday; }).length + (todo.some(function (x) { return x.payday; }) ? 1 : 0) +
-    (db.transactions.some(function (x) { return x.person === p && exOn_(x.review); }) ? 1 : 0);
+    (db.transactions.some(function (x) { return x.person === p && exOn_(x.review) && !exOn_(x.deleted) && !x.budget && !x.billId && !x.partOf && +x.amount > 0; }) ? 1 : 0);
   var mine = exTodoItems_(db, p, today), have = {};
   mine.forEach(function (x) { have[x.sendKey] = true; });
-  sections.push({title: "To do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + Budgie.nice(x.due) : "", bad: x.type === "warn"}; }),
-    note: n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in To do in Budgie, including payments to check." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted."});
+  sections.push({title: "To do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
+    note: n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in Budgie." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted."});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
   for (var dd = 1; dd <= 7; dd++) {
     var day = Budgie.addDays(today, dd);
-    try { exTodoItems_(db, p, day).forEach(function (x) { if (x.type === "move" && (x.hold || x.payday) && !have[x.sendKey]) { have[x.sendKey] = true; ahead.push({label: x.what, sub: (x.hold && x.due ? "Due by " + Budgie.nice(x.due) + ". " : "") + (x.why || ""), value: Budgie.nice(day)}); } }); } catch (e) {}
+    try { exTodoItems_(db, p, day).forEach(function (x) { if (x.type === "move" && (x.hold || x.payday) && !have[x.sendKey]) { have[x.sendKey] = true; ahead.push({label: x.what, sub: (x.hold && x.due ? "Due by " + nd(x.due) + ". " : "") + (x.why || ""), value: nd(day)}); } }); } catch (e) {}
   }
   if (ahead.length) sections.push({title: "Moves coming up this week", rows: ahead, note: "To do asks for each one on the day shown, and you'll get an email then too."});
   // LISA
@@ -209,10 +221,10 @@ function exSundayModel_(db, p, today) {
     return {label: g.name, sub: exMoney_(g.saved) + " of " + exMoney_(g.target) + (moved > 0.5 ? " · up " + exMoney_(moved) + " this week" : moved < -0.5 ? " · down " + exMoney_(-moved) + " this week" : ""), value: g.pct + "%"};
   })});
   return {
-    subject: "Your week in money: " + exMoney_(t.safe) + " to spend today",
+    subject: "Your week in money: " + exMoney_(spendLeft) + " left to spend until payday",
     preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " in To do." : "Nothing in To do."),
-    hello: "Hi " + me.name + ",", intro: "Here's how your money's looking this " + Budgie.nice(today).replace(/^Sun /, "Sunday, ") + ".",
-    hero: {label: "You can spend today", value: exMoney_(t.safe), note: t.status + " · " + payLine},
+    hello: "Hi " + me.name + ",", intro: "Here's how your money's looking this " + (easy ? exDate_(today, true) : Budgie.nice(today).replace(/^Sun /, "Sunday, ")) + ".",
+    hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." : ".")},
     sections: sections,
     why: "You get this every Sunday because you turned on the Sunday email in Budgie. You can turn it off there in Settings."
   };
@@ -226,7 +238,7 @@ function exSendSunday_(today) {
   list.forEach(function (r) {
     if (props.getProperty("SUNDAY_SENT_" + r.id) === today) { Logger.log(r.name + " already had today's Sunday email."); return; }
     try {
-      exSend_(r, exSundayModel_(exViewOf_(r.id, today, snap), r.id, today));
+      exSend_(r, exSundayModel_(exViewOf_(r.id, today, snap), r.id, today, r.easy));
       props.setProperty("SUNDAY_SENT_" + r.id, today); sent.push(r.id);
       Logger.log("Sunday email sent to " + r.name + ".");
     } catch (e) { Logger.log("Couldn't send " + r.name + "'s Sunday email: " + (e && e.message || e)); }
@@ -238,7 +250,7 @@ function sendSundayEmails() { return exSendSunday_(exTodayIso_()); }
 /** Writes the Sunday email for one person to the log, without sending it. Opt-in isn't needed. */
 function previewSundayEmail(personId, date) {
   CACHE_ = {};
-  var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), m = exSundayModel_(exViewOf_(r.id, today), r.id, today), html = exHtml_(m, exColour_(r.colour, r.id));
+  var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), m = exSundayModel_(exViewOf_(r.id, today), r.id, today, r.easy), html = exHtml_(m, exColour_(r.colour, r.id));
   Logger.log("Subject: " + m.subject); Logger.log(exText_(m)); Logger.log(html);
   return {subject: m.subject, html: html, text: exText_(m)};
 }
@@ -251,7 +263,7 @@ function previewSundayEmail(personId, date) {
 function exPotRecipients_() {
   var set = Object.create(null);
   readTable_("settings").rows.forEach(function (r) {
-    if (exOn_(r.deleted) || !r.person || !/^email\./.test(String(r.key))) return;
+    if (exOn_(r.deleted) || !r.person || !/^(email\.|easy$)/.test(String(r.key))) return;
     (set[r.person] = set[r.person] || Object.create(null))[String(r.key)] = r.value;
   });
   var out = [];
@@ -259,7 +271,7 @@ function exPotRecipients_() {
     if (exOn_(p.deleted) || !p.id) return;
     var s = set[p.id] || Object.create(null), to = String(s["email.to"] || "").trim(), off = String(s["email.pots"] || "").trim().toLowerCase();
     if (/^(off|false|no|0)$/.test(off) || !/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(to)) return;
-    out.push({id: p.id, name: p.name || p.id, to: to, colour: p.colour});
+    out.push({id: p.id, name: p.name || p.id, to: to, colour: p.colour, easy: exOn_(s.easy)});
   });
   return out;
 }
@@ -294,14 +306,14 @@ function exTodoItems_(db, p, today) {
 function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
 function exTodoModel_(r, items) {
   var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
-  var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + Budgie.nice(items[0].due) : "")
-    : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + Budgie.nice(hold.due) : "Budgie: " + items.length + " new things in To do";
+  var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + exDate_(items[0].due, r.easy) : "")
+    : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + exDate_(hold.due, r.easy) : "Budgie: " + items.length + " new things in To do";
   return {
     subject: subject,
     preheader: items[0].why || items[0].what,
     hello: "Hi " + r.name + ",",
     intro: items.length === 1 ? "There's something new in To do." : "There are " + items.length + " new things in To do.",
-    sections: [{title: "To do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + Budgie.nice(x.due) : "", sub: x.why || "", bad: x.type === "warn"}; }),
+    sections: [{title: "To do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
       note: "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
     why: "You get this when something new is in To do in Budgie. Turn these off in Budgie's settings, under Emails."
   };

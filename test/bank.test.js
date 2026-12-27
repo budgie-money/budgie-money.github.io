@@ -225,7 +225,7 @@ ok("full history on the first import (two pages, no 'since' date)", histReq.leng
 let tx = rows(F, "transactions");
 const bk = (id) => tx.find(r => r.id === "bk-monzo-" + id);
 ok("history imported, not for review", tx.filter(r => /^bk-monzo-tx_hist/.test(r.id)).length === 150 && tx.filter(r => /^bk-monzo-tx_hist/.test(r.id)).every(r => r.review === false));
-ok("history guessed against budget names", bk("tx_hist000").budget === "e-fun" && bk("tx_hist000").amount === 2.5 && bk("tx_hist000").date === "2026-09-01");
+ok("history guessed against budget names (eating out is food)", bk("tx_hist000").budget === "e-food-b" && bk("tx_hist000").amount === 2.5 && bk("tx_hist000").date === "2026-09-01");
 const tesco = bk("tx_tesco");
 ok("a payment", tesco && tesco.amount === 45.2 && tesco.date === "2026-11-01" && tesco.person === "ethan" && tesco.account === "e-main" && tesco.note === "Tesco" && tesco.source === "monzo" && tesco.bankId === "tx_tesco" && tesco.review === true && tesco.by === "bank", tesco);
 ok("guessed from Monzo's category", tesco.budget === "e-food-b");
@@ -2345,7 +2345,7 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   G.c.CACHE_ = {}; let d = B.load(G.c.allTables_(), today);
   ok("FLEX engine: Budgie shows what's owed on Flex", Math.abs(B.balances(d, today)["e-flex"] + 205.37) < 0.001);
   const td = B.todo(d, "ethan", today), food = td.find(x => x.from === "e-food" && x.to === "e-flex");
-  ok("FLEX engine: the Food pot pays off the Lidl shop it didn't pay for", !!food && Math.abs(food.amount - 39.9) < 0.001 && /credit/.test(food.why), td.map(x => [x.from, x.to, x.amount, x.why]));
+  ok("FLEX engine: the Food pot pays off the Lidl shop and the takeaway it didn't pay for (eating out is food)", !!food && Math.abs(food.amount - 84.9) < 0.001 && /credit/.test(food.why), td.map(x => [x.from, x.to, x.amount, x.why]));
   ok("FLEX engine: the repayment isn't spending in any budget", !d.transactions.some(x => Math.abs(x.amount - 300) < 0.001));
   // ----- a pending payment settles at a different amount; a £0 hold goes -----
   monzo.txns = monzo.txns.map(t => t.id === "f_rest" ? Object.assign({}, t, {amount: -4800, settled: iso("2026-11-16", "23:00:00")}) : t).concat([fcard("f_zero", "2026-11-16", -100, "Hotel Check", "holidays", {pending: true})]);

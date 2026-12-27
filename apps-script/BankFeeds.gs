@@ -786,11 +786,12 @@ function bankRun_(p) {
 // ---------- turning bank data into Budgie rows ----------
 // store numbers and references are dropped, so "TESCO STORES 2345" and "TESCO STORES 6789" learn as one
 function bankMerchantKey_(name) { return String(name || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\b(stores?|ltd|limited|plc|uk|gb|london|www|com|co)\b/g, " ").replace(/\s+/g, " ").trim(); }
+// each category's budgets to look for, best first (eating out is food: a takeaway counts in Food, Fun only if there's no Food)
 var BANK_CATS_ = {
-  groceries: /food|grocer/i, eating_out: /eat|takeaway|restaurant|dining|fun/i, transport: /fuel|petrol|car|transport|travel/i,
-  fuel: /fuel|petrol|car/i, entertainment: /fun|entertain|going out/i, shopping: /household|home|shopping|fun/i, lifestyle: /fun|personal/i,
-  personal_care: /personal|fun/i, holidays: /holiday|travel/i, gifts: /gift|christmas|birthday/i, family: /family|gift/i, home: /household|home/i,
-  bills: /bill/i, bills_and_services: /bill/i, charity: /charity|gift/i, pets: /pet/i
+  groceries: [/food|grocer/i], eating_out: [/food|grocer/i, /eat|takeaway|restaurant|dining/i, /fun/i], transport: [/fuel|petrol/i, /car|transport|travel/i],
+  fuel: [/fuel|petrol/i, /car/i], entertainment: [/fun|entertain|going out/i], shopping: [/household|home|shopping/i, /fun/i], lifestyle: [/fun|personal/i],
+  personal_care: [/personal/i, /fun/i], holidays: [/holiday|travel/i], gifts: [/gift|christmas|birthday/i], family: [/family/i, /gift/i], home: [/household|home/i],
+  bills: [/bill/i], bills_and_services: [/bill/i], charity: [/charity/i, /gift/i], pets: [/pet/i]
 };
 // card: a card payment at a shop (only those fall back to your everyday budget when nothing else knows the shop)
 // acc: the Budgie account it was paid from (a shop's history only counts from the same kind of account: a payment from a
@@ -823,8 +824,9 @@ function bankGuess_(db, p, name, category, date, card, acc) {
   }
   var last = key && db.__lastAt[p + "|" + key], main = Budgie.mainOf(db, p), spendy = function (a) { return !a || a === main || ((db.byId[a] || {}).kind === "credit"); };
   if (last && buds.some(function (b) { return b.id === last.budget; }) && (last.account === (acc || "") || (spendy(last.account) && spendy(acc)))) return {budget: last.budget, split: "", splitHint: ""};
-  var re = BANK_CATS_[String(category || "").toLowerCase()];
-  if (re) for (var i = 0; i < buds.length; i++) if (re.test(String(buds[i].name))) return {budget: buds[i].id, split: "", splitHint: ""};
+  // (never a budget that has nothing this month, Household before it starts say: the payment would show as over at once)
+  var res = BANK_CATS_[String(category || "").toLowerCase()] || [], live = buds.filter(function (b) { return !(b.amount !== "" && b.amount !== undefined && b.amount !== null && +Budgie.amountAt(db, b, date) <= 0); });
+  for (var r = 0; r < res.length; r++) for (var i = 0; i < live.length; i++) if (res[r].test(String(live[i].name))) return {budget: live[i].id, split: "", splitHint: ""};
   // nothing knows this shop: a card payment goes to your everyday spending (your choice in settings "bank.default", or
   // the budget called fun or spending), so every payment is counted somewhere and none waits to be checked
   if (card) {

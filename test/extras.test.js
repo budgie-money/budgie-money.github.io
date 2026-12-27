@@ -101,8 +101,14 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
   const B = require("../engine.js"), tables = {};
   Object.keys(c.SCHEMA).forEach(t => { c.CACHE_ = {}; });
   c.CACHE_ = {}; const view = c.exViewOf_("ethan", SUNDAY), t = B.today(view, "ethan", SUNDAY);
-  ok("Ethan: greeting and subject", /^Hi Ethan,/.test(e.body) && e.subject === "Your week in money: " + B.money(t.safe) + " to spend today", e.subject);
-  ok("Ethan: can spend today", e.htmlBody.includes("You can spend today") && e.htmlBody.includes(B.money(t.safe)) && e.body.includes("You can spend today: " + B.money(t.safe)));
+  // what's left to spend until payday, as Home counts it: what the moves bring over counts unless even the moves can't
+  // cover it, and Unplanned is a safety net, not spending money
+  const pcE = B.potCheck(view, "ethan", SUNDAY), cov = !pcE.waiting && !(pcE.short > 0.004);
+  const leftE = B.round(t.tiles.filter(x => /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && !/unplanned/i.test(x.name)).reduce((a, x) => a + Math.max(0, cov && x.planLeft !== undefined ? x.planLeft : x.left), 0));
+  ok("Ethan: greeting and subject", /^Hi Ethan,/.test(e.body) && e.subject === "Your week in money: " + B.money(leftE) + " left to spend until payday", e.subject);
+  ok("Ethan: left to spend until payday, and no payments to check", e.htmlBody.includes("Left to spend until payday") && e.body.includes("Left to spend until payday: " + B.money(leftE)) && !/payments to check/i.test(e.body), e.body.slice(0, 600));
+  { c.CACHE_ = {}; const sv = c.exViewOf_("sophie", SUNDAY), m = c.exSundayModel_(sv, "sophie", SUNDAY, true), txt = c.exText_(m);
+    ok("Easy read email: dates written out in full, no short months or days", !/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(txt) && /(January|February|March|April|May|June|July|August|September|October|November|December)/.test(txt), txt.slice(0, 800)); }
   ok("Ethan: each budget, this week and left until payday", ["Food", "Fuel", "Fun"].every(n => e.body.includes("- " + n + ": ")) && e.body.includes("spent this week") && /left until payday|until payday on/.test(e.body), e.body);
   // his food: £42.10 of his own plus his £30 half of Sophie's split shop
   ok("Ethan: food this week counts his half of the split shop", e.body.includes("£72.10 spent this week"), e.body);
