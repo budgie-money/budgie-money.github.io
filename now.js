@@ -285,12 +285,22 @@
       // ---------- Home: am I OK? ----------
       // the spending areas (budgets you spend from), as the engine's Today works them out, with what carried over
       function areas(d, p) {
-        var t = B.today(d, p, today()), per = B.periodAt(d, p, today()), st = B.budgetState(d, p, per);
+        var t = B.today(d, p, today()), per = B.periodAt(d, p, today()), st = B.budgetState(d, p, per), pc = null;
+        try { pc = check(); } catch (e) { pc = null; }
+        // what isn't in your accounts yet but the moves bring over (from savings, say) still counts: only when even the
+        // moves can't cover it is what's left cut to the money that's really there
+        var covered = pc && !pc.waiting && !(pc.short > 0.004), arriving = false;
         var tiles = t.tiles.filter(function (x) { return /^(daily|weekly|oneoff)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004); }).map(function (x) {
-          return Object.assign({}, x, {name: String(x.name).replace(/ \(what's left\)/, ""), carry: ((st[x.id] || {}).carryIn) || 0});
+          var y = Object.assign({}, x, {name: String(x.name).replace(/ \(what's left\)/, ""), carry: ((st[x.id] || {}).carryIn) || 0});
+          if (covered && x.planLeft !== undefined && x.notThere > 0.004) {
+            arriving = true; y.left = x.planLeft;
+            if (y.mode === "daily") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
+            if (y.mode === "weekly") { var len = Math.max(1, B.diff(per.start, per.next)), dn = B.diff(per.start, today()) + 1, allowed = Math.min(x.amount, x.amount * 7 / len * Math.ceil(dn / 7)); y.weekLeft = B.round(Math.max(0, Math.min(allowed - x.spent, y.left))); }
+          }
+          return y;
         });
         var left = B.round(tiles.reduce(function (s0, x) { return s0 + Math.max(0, x.left); }, 0));
-        return {t: t, per: per, tiles: tiles, left: left, days: Math.max(1, B.diff(today(), per.next))};
+        return {t: t, per: per, tiles: tiles, left: left, arriving: arriving, days: Math.max(1, B.diff(today(), per.next))};
       }
       var unplannedOf = function (ar) { return ar.tiles.filter(function (x) { return /unplanned/i.test(x.name); })[0]; };
       function okStatus(pc, d, p, ar) {
@@ -324,7 +334,7 @@
       }
       function areasCard(ar) {
         if (!ar.tiles.length) return "";
-        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>");
+        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it comes over with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>");
       }
       // can I afford it: the areas it could come from, and what each would have left
       function affordCard() {
@@ -365,14 +375,13 @@
         return A.card('<h2>Latest payments</h2><p class="n-sub">Budgie files them for you. Tap one to move it.</p><div class="n-pays">' + html + '</div><button type="button" class="n-more" data-a="go" data-v="payments">All payments</button>');
       }
       // what an IOU is for, from its items: a phone, and the rest
-      function iouWhat(l, mine) {
-        var its = (l.items || []).filter(function (x) { return (+x.share || 0) > 0; }), phone = its.filter(function (x) { return /phone/i.test(x.name); }), rest = its.filter(function (x) { return phone.indexOf(x) < 0; });
-        var sum = function (a) { return B.round(a.reduce(function (t0, x) { return t0 + (+x.share || 0); }, 0)); }, who = mine ? "your" : "their";
+      function iouWhat(l, mine, other) {
+        // every item counts, credits too, so the two parts always add up to the whole amount
+        var its = (l.items || []).filter(function (x) { return Math.abs(+x.share || 0) > 0.004; }), phone = its.filter(function (x) { return /phone/i.test(x.name) && (+x.share || 0) > 0; }), rest = its.filter(function (x) { return phone.indexOf(x) < 0; });
+        var sum = function (a) { return B.round(a.reduce(function (t0, x) { return t0 + (+x.share || 0); }, 0)); }, whose = mine ? "your" : (other ? other + "\u2019s" : "their");
         if (!its.length) return l.notes ? l.notes.split(/[.;\n]/)[0] : "";
-        var parts = [];
-        if (phone.length) parts.push(who + " phone (" + M(sum(phone)) + ")");
-        if (rest.length) parts.push((phone.length ? who + " half of the furniture and other bits" : rest.length === 1 ? rest[0].name : who + " half of " + rest.length + " things") + " (" + M(sum(rest)) + ")");
-        return "It's for " + parts.join(" and ") + ".";
+        if (!phone.length) return "It's for " + (rest.length === 1 ? rest[0].name : rest.length + " things") + " (" + M(sum(rest)) + ").";
+        return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and the furniture and other bits (" + M(sum(rest)) + ")" : "") + ".";
       }
       // how far along a monthly IOU should be by now
       function iouDue(raw, date) {
@@ -391,7 +400,7 @@
             '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
             (next ? '<p class="n-quiet" style="margin:2px 0 0">Next: ' + M(next.left || next.amount) + " " + when(next.date) + ". " + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ", the last " + day(last.date) : "") + ".</p>" : "") +
-            '<p class="n-quiet" style="margin:4px 0 0">' + E(iouWhat(l, !lender)) + "</p></button>";
+            '<p class="n-quiet" style="margin:4px 0 0">' + E(iouWhat(l, !lender, other)) + "</p></button>";
         }).join("");
       }
       // payday jobs: the moves, one line here, the list in a sheet
