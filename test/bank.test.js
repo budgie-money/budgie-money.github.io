@@ -2858,5 +2858,25 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   const hers = G.call({key: G.kS, full: true}).rows.transactions.find(r => r.id === "app-lunch");
   ok("SHOP: your partner gets the note you gave a shared payment, not the bank's name for it", hers && hers.note === "Lunch" && !hers.bankName, hers);
 }
+// ================= round 2 sweep 2: a hold that settles under another name and amount =================
+{
+  NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  const card = (id, date, amount, name, category, extra) => Object.assign({id, date, amount, name, category: category || "general", acc: "acc_00009main", pending: false, declined: false, card: true, pot: "", load: false}, extra || {});
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns}, "2026-10-14", []);
+  const G = bankEnv(t => { t.settings.push({id: "ethan:bank.rule.amazon", person: "ethan", key: "bank.rule.amazon", value: "e-food-b"}); });
+  readE(G, [card("tx_amz", "2026-11-15", 10, "AMZN MKTP UK*AB12CD", "shopping", {pending: true}), card("tx_cafe", "2026-11-15", 4, "SQ *CAFE 123", "general", {pending: true}), card("tx_kept", "2026-11-15", 9, "PAYPAL *SHOP", "general", {pending: true})]);
+  const get = id => rows(G, "transactions").find(x => x.bankId === id);
+  ok("RENAME: a hold comes in under the name the bank gives it then", get("tx_amz").note === "AMZN MKTP UK*AB12CD" && get("tx_amz").budget === "e-fun" && get("tx_amz").review === true, get("tx_amz"));
+  // he checks the café as food, and renames the PayPal one himself
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: {id: get("tx_cafe").id, budget: "e-food-b", review: false}}, {op: "put", table: "transactions", row: {id: get("tx_kept").id, note: "Birthday present"}}]});
+  readE(G, [card("tx_amz", "2026-11-15", 12.5, "Amazon", "shopping"), card("tx_cafe", "2026-11-15", 4.2, "Corner Cafe", "eating_out"), card("tx_kept", "2026-11-15", 9, "Etsy", "general")]);
+  const amz = get("tx_amz"), cafe = get("tx_cafe"), kept = get("tx_kept");
+  ok("RENAME: settled under another name, it takes the bank's new name and is filed by it (a rule for Amazon), at the settled amount", amz.note === "Amazon" && amz.amount === 12.5 && amz.budget === "e-food-b" && amz.review === false, amz);
+  ok("RENAME: one already checked takes the new name but stays where it was put", cafe.note === "Corner Cafe" && cafe.budget === "e-food-b" && cafe.review === false && cafe.amount === 4.2, cafe);
+  ok("RENAME: a note you wrote yourself is kept, with the bank's name beside it", kept.note === "Birthday present" && kept.bankName === "Etsy", kept);
+  const before = JSON.stringify(rows(G, "transactions").map(r => [r.id, r.note, r.budget, r.review, r.updated]));
+  readE(G, [card("tx_amz", "2026-11-15", 12.5, "Amazon", "shopping"), card("tx_cafe", "2026-11-15", 4.2, "Corner Cafe", "eating_out"), card("tx_kept", "2026-11-15", 9, "Etsy", "general")]);
+  ok("RENAME: reading it again changes nothing", JSON.stringify(rows(G, "transactions").map(r => [r.id, r.note, r.budget, r.review, r.updated])) === before);
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

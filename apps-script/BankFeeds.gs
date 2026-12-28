@@ -1875,8 +1875,19 @@ function bankApply_(p, data, windowFrom, payCarry) {
         // the bank shows it again, so it comes back
         if (bankTrue_(mine.deleted)) { if (!(String(mine.by) === "bank" && (mine.bankId || /^bk-/.test(mine.id)))) return; f.deleted = false; }
         if (!same(+mine.amount, t.amount)) f.amount = t.amount;      // a pending payment settled at a different amount
+        // A hold the bank names differently once it settles ("AMZN MKTP UK*AB12" as Amazon): the bank's own copy takes its
+        // new name when its note is still the name the bank gave it, and one nobody has checked yet is filed again by it
+        // (a rule for Amazon, say), as if it had come in with that name
+        var renamed = /^bk-/.test(String(mine.id)) && !!t.name && !!mine.bankName && String(mine.note || "") === String(mine.bankName) && t.name !== mine.bankName;
+        if (renamed) {
+          f.note = t.name; f.bankName = t.name;
+          if (!confirmed && !mine.split && !mine.parts && !mine.billId && !mine.refundOf && !mine.loanItem && !mine.planId) {
+            var gr = bankGuess_(db, p, t.name, t.category, t.date, t.card && t.amount > 0 && (acc === main || (accRow[acc] || {}).kind === "credit"), acc);
+            if (gr.budget) { f.budget = gr.budget; f.splitHint = gr.splitHint || ""; f.review = t.date >= st && !gr.pool && !gr.rule; }
+          }
+        }
         // (the bank's name, kept when the note says something else: a payment you logged, or a note you changed)
-        if (t.name && bankMerchantKey_(t.name) && bankMerchantKey_(t.name) !== bankMerchantKey_(mine.note) && mine.bankName !== t.name) f.bankName = t.name;
+        else if (t.name && bankMerchantKey_(t.name) && bankMerchantKey_(t.name) !== bankMerchantKey_(mine.note) && mine.bankName !== t.name) f.bankName = t.name;
         if (paidFrom[t.id] && confirmed && mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // paid from a bills pot
         if (!confirmed) { if (mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // the account was mapped since
           // (it turned out to be paid from a pot, a bills pot say: Budgie's guess from when it looked like a card payment
@@ -1894,7 +1905,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
       var g = bankGuess_(db, p, t.name, t.category, t.date, t.card && t.amount > 0 && (acc === main || (accRow[acc] || {}).kind === "credit"), acc);
       // review: a guess Budgie made (history, the bank's category, your everyday budget), counted straight away and
       // shown on Home so it can be changed in one tap. A shop you've set a rule for isn't a guess.
-      var row = {id: eid, date: t.date, person: p, amount: t.amount, budget: g.budget, account: acc, split: "", splitHint: g.splitHint || "", note: t.name, source: provider, bankId: t.id,
+      var row = {id: eid, date: t.date, person: p, amount: t.amount, budget: g.budget, account: acc, split: "", splitHint: g.splitHint || "", note: t.name, bankName: t.name, source: provider, bankId: t.id,
         review: t.date >= st && !g.pool && !g.rule};   // payments from before you started Budgie are history, nothing to check
       // a card refund of the whole of a payment at the same shop in the last 60 days (an order that failed, say): it's
       // that payment's refund, for the same budget and split, so it puts back what the payment took and needs no check
