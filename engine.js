@@ -2620,7 +2620,7 @@
     list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.group === undefined && r.diff >= PC_MIN; })
       .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); });
     if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
-      var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Not enough anywhere else", -tk); avail = round(avail + tk);
+      var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
     // (a few pounds short isn't worth raiding the fallback pot for, but it's still said)
     out.short = avail < -PC_MIN ? round(-avail) : 0;

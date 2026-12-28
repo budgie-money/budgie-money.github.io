@@ -91,6 +91,7 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   const {pc} = run(t => bank(t, {"e-main": 0, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 100}));
   ok("the fallback pot is used when nothing else can", move(pc, "e-emergency", "e-main") && near(move(pc, "e-emergency", "e-main").amount, 100), pc.moves);
   ok("and what's still missing is said", pc.short > 5, pc.short);
+  ok("the fallback move says why: Main hasn't enough until payday", /Main doesn't have enough for everything until payday/.test(((move(pc, "e-emergency", "e-main") || {}).why || []).map(w => w.what).join(" ")), move(pc, "e-emergency", "e-main"));
   const small = run(t => { bank(t, {"e-main": 0, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 100}); t.budgets = t.budgets.filter(b => b.person !== "ethan"); t.bills = t.bills.filter(b => b.person !== "ethan"); t.transfers = []; t.loans = []; t.budgets.push({id: "e-tiny", person: "ethan", name: "Tiny", amount: 3, mode: "oneoff", account: "e-main"}); }).pc;
   ok("a few pounds short isn't worth raiding the fallback pot for", !move(small, "e-emergency", "e-main"), small);
   ok("but it's still said", small.short > 0 && small.short < 5, small.short);
