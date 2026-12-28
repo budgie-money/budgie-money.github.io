@@ -133,6 +133,22 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
     const seen = {id: "x-e-pay-2026-10-29-bankpaid-ethan", item: "e-pay", date: "2026-10-29", action: "paid"}; bv.exceptions.push(seen); (bv.byItem.exceptions["e-pay"] = bv.byItem.exceptions["e-pay"] || []).push(seen); bv._c = {};
     const m = c.exSundayModel_(bv, "ethan", SUNDAY, false), todoSec = m.sections.filter(x => x.title === "Things to do")[0], moves = todoSec.rows.length && c.exTodoItems_(bv, "ethan", SUNDAY).some(x => x.type === "move");
     ok("Sunday email with a bank: no 'tick it off' when Home says nothing to tick", !/Tick each one/.test(todoSec.note) && (moves ? /in your bank when it.s done, so there.s nothing to tick/.test(todoSec.note) : true), todoSec); }
+  // the count is what's listed (the pot check's moves and repayments), plus one for payments Budgie couldn't place: never
+  // the old To do list's count, whose moves aren't Home's
+  { c.CACHE_ = {}; const cv = c.exViewOf_("ethan", SUNDAY), items = c.exTodoItems_(cv, "ethan", SUNDAY);
+    const unplaced = cv.transactions.some(x => x.person === "ethan" && (x.review === true || /^true$/i.test(String(x.review))) && !x.deleted && !x.budget && !x.billId && !x.partOf && +x.amount > 0);
+    const m = c.exSundayModel_(cv, "ethan", SUNDAY, false), n = items.length + (unplaced ? 1 : 0), sec = m.sections.filter(x => x.title === "Things to do")[0];
+    ok("Sunday email: the count matches what's listed", n ? m.preheader.includes(n === 1 ? "1 thing to do" : n + " things to do") : /Nothing to do/.test(m.preheader), {n, pre: m.preheader, rows: sec.rows.length});
+    ok("Sunday email: no 'more things waiting' that aren't listed", !/more things? (is|are) waiting/.test(sec.note), sec.note);
+    // an unplaced payment is said once, plainly
+    cv.transactions.push({id: "tx-c1-unplaced", person: "ethan", date: SUNDAY, amount: 9.99, budget: "", review: true, note: "Somewhere new"}); cv._c = {};
+    const m2 = c.exSundayModel_(cv, "ethan", SUNDAY, false), sec2 = m2.sections.filter(x => x.title === "Things to do")[0], n2 = c.exTodoItems_(cv, "ethan", SUNDAY).length + 1;
+    ok("Sunday email: an unplaced payment is one more thing, said plainly", m2.preheader.includes(n2 === 1 ? "1 thing to do" : n2 + " things to do") && /payments? Budgie couldn.t place/.test(sec2.note), {pre: m2.preheader, note: sec2.note});
+    // the move reminder says how a move is done: ticked in Budgie without a bank, seen by the bank with one
+    const mv = [{type: "move", what: "Move £10.00 from Main to Food", amount: 10, sendKey: "pc:a:b", key: "pc:a:b"}];
+    ok("move reminder without a bank: tap I've done these", /I.ve done these/.test(c.exTodoModel_({name: "Ethan"}, mv, false).sections[0].note));
+    ok("move reminder with a bank: nothing to tick", /nothing to tick/.test(c.exTodoModel_({name: "Ethan"}, mv, true).sections[0].note));
+    ok("reminder with only a repayment: no moves to make", !/moves/i.test(c.exTodoModel_({name: "Sophie"}, [{type: "loan", what: "Pay Ethan back £20.00", amount: 20, sendKey: "l", key: "l"}], false).sections[0].note)); }
   ok("Ethan: LISA value", e.body.includes("LIFETIME ISA") && e.body.includes("Worth about: " + B.money(B.lisa(view, "e-lisa", SUNDAY).balance)), e.body);
   ok("Ethan: goals", e.body.includes("- House deposit: 17% (£10,000.00 of £60,000.00)"), e.body);
   ok("Ethan: a goal doesn't look new in the first week", !/up £10,000/.test(e.body));

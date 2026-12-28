@@ -206,18 +206,20 @@ function exSundayModel_(db, p, today, easy) {
   var coming = Budgie.coming(db, p, today, 7);
   sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.table === "loans" && db.byId[c.item] && db.byId[c.item].name ? c.name + " for " + db.byId[c.item].name : c.name, sub: nd(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
     note: coming.length ? "" : "No bills or paydays in the next 7 days."});
-  // to do, counted as Home counts it: the payday moves are one thing, and so are payments Budgie couldn't place at all
-  // (its guesses already count, so they're nothing to do)
-  var todo = t.todo || [], n = todo.filter(function (x) { return !x.payday; }).length + (todo.some(function (x) { return x.payday; }) ? 1 : 0) +
-    (db.transactions.some(function (x) { return x.person === p && exOn_(x.review) && !exOn_(x.deleted) && !x.budget && !x.billId && !x.partOf && +x.amount > 0; }) ? 1 : 0);
+  // to do, counted as it's listed: each move and repayment below (from the pot check, as Home has them), and payments
+  // Budgie couldn't place at all as one more thing (its guesses already count, so they're nothing to do). The old To do
+  // list isn't counted: its moves aren't the pot check's, so "5 things" sat above 6 moves
   var mine = exTodoItems_(db, p, today), have = {};
+  var unplaced = db.transactions.filter(function (x) { return x.person === p && exOn_(x.review) && !exOn_(x.deleted) && !x.budget && !x.billId && !x.partOf && +x.amount > 0; }).length;
+  var n = mine.length + (unplaced ? 1 : 0);
   mine.forEach(function (x) { have[x.sendKey] = true; });
   sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
     // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
     note: (function () {
-      if (!mine.length && !n) return "Nothing for you to do.";
-      var banked = !!pc && !pc.waiting && pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
-      var more = mine.length < n ? exPlural_(n - mine.length, "more thing is", "more things are") + " waiting in Budgie. " : "";
+      if (!n) return "Nothing for you to do.";
+      var banked = exBanked_(pc);
+      var more = unplaced ? (unplaced === 1 ? "There's a payment Budgie couldn't place. It's on Home. " : "There are " + unplaced + " payments Budgie couldn't place. They're on Home. ") : "";
+      if (!mine.length) return more.trim();
       return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
     })()});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
@@ -327,9 +329,12 @@ function exTodoItems_(db, p, today) {
   }
   return items;
 }
+// the bank reads this person's main account, so a move is done when the bank shows it (nothing to tick in Budgie)
+function exBankedFor_(db, p, today) { var pc = null; try { pc = Budgie.potCheck ? Budgie.potCheck(db, p, today) : null; } catch (e) {} return pc ? exBanked_(pc) : undefined; }
+function exBanked_(pc) { return !!pc && !pc.waiting && pc.accounts.some(function (r) { return r.role === "main" && r.bank; }); }
 // (a short, steady name for a key in Script Properties: some keys are long)
 function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
-function exTodoModel_(r, items) {
+function exTodoModel_(r, items, banked) {
   var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
   var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + exDate_(items[0].due, r.easy) : "")
     : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + exDate_(hold.due, r.easy) : "Budgie: " + items.length + " new things to do";
@@ -339,7 +344,8 @@ function exTodoModel_(r, items) {
     hello: "Hi " + r.name + ",",
     intro: items.length === 1 ? "There's something new for you to do." : "There are " + items.length + " new things for you to do.",
     sections: [{title: "Things to do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
-      note: "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
+      // (as Home and the Sunday email say it: without a bank reading the accounts, the moves are ticked in Budgie)
+      note: !items.some(function (x) { return x.type === "move"; }) ? "Open Budgie to see these on Home." : banked === false ? "Make the moves in your bank, then tap \u201cI've done these\u201d on Home." : "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
     why: "You get this when Budgie has something new for you to do. Turn these off in Budgie's settings, under Emails."
   };
 }
@@ -351,7 +357,7 @@ function exSendPots_(today) {
   var all = props.getProperties();
   list.forEach(function (r) {
     try {
-      var items = exTodoItems_(exViewOf_(r.id, today, snap), r.id, today);
+      var view = exViewOf_(r.id, today, snap), items = exTodoItems_(view, r.id, today);
       // something no longer in To do (done, or no longer needed) is forgotten, so when it's asked for again, next month's
       // move to the bills pot for the same amount say, it's new again and sent (each key is a move between two accounts,
       // with no date in it)
@@ -362,7 +368,7 @@ function exSendPots_(today) {
       // (a pot heads-up sent before To do emails came in counts as sent)
       var fresh = items.filter(function (x) { return props.getProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey)) !== String(x.amount) && !(x.hold && props.getProperty("POT_SENT_" + r.id + "_" + x.key) === String(x.amount)); });
       if (!fresh.length) return;
-      exSend_(r, exTodoModel_(r, fresh));
+      exSend_(r, exTodoModel_(r, fresh, exBankedFor_(view, r.id, today)));
       fresh.forEach(function (x) { props.setProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey), String(x.amount)); });
       sent.push(r.id); Logger.log("To do email sent to " + r.name + ".");
     } catch (e) { Logger.log("Couldn't send " + r.name + "'s To do email: " + (e && e.message || e)); }
@@ -372,9 +378,9 @@ function exSendPots_(today) {
 /** Writes the To do email for one person to the log, without sending it or marking anything sent. */
 function previewTodoEmail(personId, date) {
   CACHE_ = {};
-  var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), items = exTodoItems_(exViewOf_(r.id, today), r.id, today);
+  var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), view = exViewOf_(r.id, today), items = exTodoItems_(view, r.id, today);
   if (!items.length) { Logger.log("Nothing in " + r.name + "'s To do."); return null; }
-  var m = exTodoModel_(r, items); Logger.log("Subject: " + m.subject); Logger.log(exText_(m));
+  var m = exTodoModel_(r, items, exBankedFor_(view, r.id, today)); Logger.log("Subject: " + m.subject); Logger.log(exText_(m));
   return {subject: m.subject, html: exHtml_(m, exColour_(r.colour, r.id)), text: exText_(m)};
 }
 /** The To do email: anything new in To do, every morning. Runs daily once installExtras has been run. */
