@@ -1080,7 +1080,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // one payment of two or three regular payments between you at once (the rent and bills shares together): those
     // payments, each ticked off, rather than an IOU paid ahead or settling up. Not yet paid, from five weeks before to
     // two weeks after; the set nearest the day it was paid
-    var sharesTogether = function (from, to, amt, date) {
+    var sharesTogether = function (from, to, amt, date, single) {
       if (!from || !to) return null;
       var occs = [];
       db.transfers.forEach(function (tr) {
@@ -1092,6 +1092,8 @@ function bankApply_(p, data, windowFrom, payCarry) {
         });
       });
       var best = null, bestFar = Infinity, n = occs.length;
+      // (single: one on its own will do too, as the rest of a payment that was partly something else)
+      if (single) for (var i0 = 0; i0 < n; i0++) if (near(occs[i0].occ.amount, amt) && occs[i0].far < bestFar) { best = [occs[i0]]; bestFar = occs[i0].far; }
       for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
         var two = [occs[i], occs[j]], s2 = occs[i].occ.amount + occs[j].occ.amount;
         if (near(s2, amt) && occs[i].far + occs[j].far < bestFar) { best = two; bestFar = occs[i].far + occs[j].far; }
@@ -1519,6 +1521,36 @@ function bankApply_(p, data, windowFrom, payCarry) {
       }
       // (already taken as regular payments paid together, on an earlier read)
       if (db.exceptions.some(function (x) { return /-bankpaid-/.test(String(x.id)) && String(x.bankId) === String(t.id) && !bankTrue_(x.deleted); })) return true;
+      // An IOU repayment due now and one or two regular payments between you, paid in one go (the bills share and this
+      // month's IOU together): the regular payments are marked paid and only the repayment counts against the IOU, so
+      // the IOU isn't paid ahead by the bills share and the bills share left looking unpaid. Seen from either side's
+      // bank feed, in either order: the second finds the first's settlement and the payments it marked paid.
+      var withShares = (function () {
+        var mineTag = function (x) { return x.indexOf(p + ":") === 0; }, theirTag = function (x) { return x.indexOf(partnerId + ":") === 0; };
+        // (the other side's feed got there first)
+        var seen = null;
+        setAll().forEach(function (sx) {
+          var d = D.parseDate(sx.date);
+          if (seen || bankTrue_(sx.deleted) || setTaken[sx.id] || sx.from !== from || sx.to !== to || !sx.loan || !d || Math.abs(D.diff(d, t.date)) > 2 || setTags(sx).some(mineTag)) return;
+          var ids = setTags(sx).filter(theirTag).map(function (x) { return x.slice(partnerId.length + 1); }); if (!ids.length) return;
+          var parts = db.exceptions.filter(function (x) { var it = db.byId[x.item]; return /-bankpaid-/.test(String(x.id)) && !bankTrue_(x.deleted) && ids.indexOf(String(x.bankId)) >= 0 && it && db.transfers.indexOf(it) >= 0 && it.from === from && it.to === to; });
+          var sum = parts.reduce(function (n, x) { return n + D.amountAt(db, db.byId[x.item], x.date); }, +sx.amount || 0);
+          if (parts.length && near(sum, amt)) seen = {s: sx, parts: parts};
+        });
+        if (seen) {
+          setTaken[seen.s.id] = true; update("settlements", seen.s.id, {bankId: setTags(seen.s).concat(tag).join(",")});
+          seen.parts.forEach(function (x) { usedOcc[x.item + "@" + x.date] = true; paidMark(x.item, x.date, t.id); });
+          return true;
+        }
+        var due = loanDueFor(from, to, amt, t.date); if (!due || due.tier !== 1 || !(amt > due.r.left + 0.0105)) return null;
+        var rest = Math.round((amt - due.r.left) * 100) / 100, sh = sharesTogether(from, to, rest, t.date, true); if (!sh || sh.length > 2) return null;
+        sh.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); });
+        var lrow = {id: sid, date: t.date, from: from, to: to, amount: Math.round(due.r.left * 100) / 100, fromAccount: "", toAccount: "", loan: due.l.id, key: due.r.key,
+          note: (due.l.name || "IOU") + ", paid with " + sh.map(function (h) { return h.item.name || "a regular payment"; }).join(" and ") + " (" + D.money(amt) + " in all)", bankId: tag};
+        if (acc && acc !== main) lrow[side] = acc;
+        create("settlements", lrow); setTaken[sid] = true; return true;
+      })();
+      if (withShares) return true;
       var together = loanDueFor(from, to, amt, t.date); together = together && together.tier === 1 ? null : sharesTogether(from, to, amt, t.date);
       if (together) { together.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); }); setTaken[sid] = true; return true; }
       var loan = loanDueFor(from, to, amt, t.date); if (loan && loan.tier > 1 && owes0 >= amt - 0.0105) loan = null;   // (that much owed for something else: it's settling that)

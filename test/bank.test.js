@@ -2190,6 +2190,30 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("REMAINDER: Ethan's Cash ISA (whatever is left, saved) is never where a payment goes", G.c.bankGuess_(db, "ethan", "Somewhere New", "general", "2026-11-16", true, "e-main").budget !== "e-isa-b");
 }
 
+{
+  // IOU+SHARE: Sophie pays this month's IOU repayment (£200, due 28 Dec) and January's bills share (£140, due 1 Jan) in one
+  // go (£340). That's the repayment and the bills share, not the IOU paid £140 ahead with the bills share left unpaid.
+  // The same from either side's bank feed, in either order, and reading it again changes nothing.
+  const was = NOW; NOW = RealDate.parse("2026-12-29T12:00:00Z");
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const readS = (G, txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns.map(t => Object.assign({acc: "sacc-0001", pending: false, declined: false, reversed: false, card: false, pot: "", load: false, category: "general"}, t))}, "2026-10-01", []);
+  const eIn = {id: "tx_combo", date: "2026-12-28", amount: -340, name: "SOPHIE EXAMPLE"}, sOut = {id: "sfi-combo", date: "2026-12-28", amount: 340, name: "Ethan Example"};
+  const check = (G, label) => {
+    G.c.CACHE_ = {}; const d = B.load(G.c.allTables_(), "2026-12-29"), live = grow(G, "settlements").filter(r => !r.deleted);
+    const loan = B.loans(d, "ethan", "2026-12-29")[0], share = B.occurrences(d, d.byId["s-to-e-bills"], "2026-12-20", "2027-01-05").find(o => o.orig === "2027-01-01");
+    ok("IOU+SHARE " + label + ": one settlement, the £200 repayment, from both feeds", live.length === 1 && Math.abs(live[0].amount - 200) < 0.001 && live[0].loan === "sofa" && live[0].key === "loan:sofa:2026-12-28" && String(live[0].bankId).split(",").sort().join(",") === "ethan:tx_combo,sophie:sfi-combo", live);
+    ok("IOU+SHARE " + label + ": the IOU has £400 left, and January's bills share is paid", Math.abs(loan.paid - 200) < 0.001 && Math.abs(loan.left - 400) < 0.001 && share && share.paid, {loan: [loan.paid, loan.left], share});
+    ok("IOU+SHARE " + label + ": and none of it is spending", !grow(G, "transactions").some(r => /combo/.test(String(r.bankId)) && !r.deleted));
+  };
+  let G = bankEnv(); readE(G, [eIn]); readS(G, [sOut]); check(G, "his side first");
+  const before = JSON.stringify(grow(G, "settlements").map(r => [r.id, r.amount, r.bankId, r.deleted]));
+  readE(G, [eIn]); readS(G, [sOut]);
+  ok("IOU+SHARE: reading both again changes no settlement", JSON.stringify(grow(G, "settlements").map(r => [r.id, r.amount, r.bankId, r.deleted])) === before);
+  check(G, "read again");
+  G = bankEnv(); readS(G, [sOut]); readE(G, [eIn]); check(G, "her side first");
+  NOW = was;
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));
