@@ -205,10 +205,12 @@
         for (var i = 0; i < 13 && per; i++) {
           var pl;
           try { pl = B.planFor(d, p, per); } catch (e) { break; }
-          var tot = {in: 0, bill: 0, spend: 0, save: 0};
-          // (raw kinds: a top-up of savings is what's left over, so it's counted there, not as planned saving)
-          pl.lines.forEach(function (l) { var k = l.kind; if (tot[k] !== undefined && !(l.id === "already" || l.id === "leftover")) tot[k] += +l.amount || 0; });
-          rows.push({start: per.start, next: per.next, left: B.round(pl.remainder), short: B.round(pl.shortfall || 0), in: B.round(tot.in), bill: B.round(tot.bill), spend: B.round(tot.spend), save: B.round(tot.save), current: i === 0});
+          var tot = {in: 0, bill: 0, spend: 0, save: 0}, rem = null;
+          // (raw kinds: what's left over is its own figure, so the line that gets it (a Cash ISA, or fun money) isn't counted
+          // again as planned saving or spending; whether it's saved or spent is said with it)
+          pl.lines.forEach(function (l) { var k = l.kind; if (l.remainder) { rem = l; return; } if (tot[k] !== undefined && !(l.id === "already" || l.id === "leftover")) tot[k] += +l.amount || 0; });
+          rows.push({start: per.start, next: per.next, left: B.round(pl.remainder), short: B.round(pl.shortfall || 0), in: B.round(tot.in), bill: B.round(tot.bill), spend: B.round(tot.spend), save: B.round(tot.save), current: i === 0,
+            spent: !!(rem && rem.kind === "spend"), to: rem ? String(rem.name || "").replace(/ \(what's left\)/, "") : ""});
           per = B.nextPeriod ? B.nextPeriod(d, p, per) : B.periodAt(d, p, per.next);
         }
         aheadMemo = {at: stamp, p: p, v: rows};
@@ -218,8 +220,8 @@
         var sv = savingsNow(d, p, date), rows = aheadLater(d, p, date) || [], cur = rows[0], year = rows.slice(1, 13).reduce(function (n, r) { return n + r.left; }, 0);
         var html = '<div class="row"><h2>Savings</h2></div><div class="list">' + row("In savings now", sv.names.length ? E(sv.names.join(", ")) : "", A.num(M(sv.savings))) +
           (sv.lisa > 0.004 ? row("Lifetime ISA", "", A.num(M(sv.lisa))) : "") +
-          (cur ? row(cur.left >= 0 ? "Left to save this pay month" : "Short this pay month", "By " + E(fmtDate(B.addDays(cur.next, -1))), A.num(M(Math.abs(cur.left)), cur.left < 0 ? "bad" : "")) : "") +
-          (rows.length > 1 ? row("The next 12 pay months", "Left to save after bills, budgets and saving", A.num(M(year))) : "") + "</div>";
+          (cur ? row(cur.left >= 0 ? (cur.spent ? "Left over for " + E(cur.to) + " this pay month" : "Left to save this pay month") : "Short this pay month", "By " + E(fmtDate(B.addDays(cur.next, -1))), A.num(M(Math.abs(cur.left)), cur.left < 0 ? "bad" : "")) : "") +
+          (rows.length > 1 ? row("The next 12 pay months", (cur && cur.spent ? "Left over for " + E(cur.to) : "Left to save") + " after bills, budgets and saving", A.num(M(year))) : "") + "</div>";
         html += '<div class="two fit" style="margin-top:10px">' + btn("Year ahead", "go", "ahead", "ghost") + "</div>";
         return '<section id="h-savings">' + card(html) + "</section>";
       }
@@ -229,14 +231,16 @@
         if (!rows.length) return card("<h2>Year ahead</h2><p class=\"muted\">Set up your pay first, and the year ahead fills itself in.</p>");
         var year = rows.slice(1, 13).reduce(function (n, r) { return n + r.left; }, 0), max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.left); }).concat([1]));
         var total = B.round(sv.savings + Math.max(0, rows[0].left) + year);
-        var html = card('<div class="small muted">The next 12 pay months</div><div class="big" style="font:800 34px/1.2 var(--head)">' + M(year) + '</div><p class="small muted">Left to save after every bill, budget and planned saving. With what\'s in savings now, about ' + M(total) + " by " + E(fmtDateY(rows[Math.min(12, rows.length - 1)].next)) + ".</p>" +
+        // (what's left over goes to a spending budget for some (fun money): that isn't saving, and it isn't added to savings)
+        var spent = rows[0].spent, to = rows[0].to;
+        var html = card('<div class="small muted">The next 12 pay months</div><div class="big" style="font:800 34px/1.2 var(--head)">' + M(year) + '</div><p class="small muted">' + (spent ? "Left over for " + E(to) + " after every bill, budget and planned saving.</p>" : 'Left to save after every bill, budget and planned saving. With what\'s in savings now, about ' + M(total) + " by " + E(fmtDateY(rows[Math.min(12, rows.length - 1)].next)) + ".</p>") +
           '<div class="h-bars" aria-hidden="true">' + rows.map(function (r) { return '<i class="' + (r.current ? "now" : "") + (r.left < 0 ? " neg" : "") + '" style="height:' + Math.max(2, Math.round(Math.abs(r.left) / max * 100)) + '%"></i>'; }).join("") + "</div>" +
           // (thirteen months is too many to write out under the bars, so Easy read says where they start and end)
           (easy() ? '<p class="small muted" style="margin:2px 0 0">From ' + E(MONTHS_FULL[+rows[0].start.slice(5, 7) - 1] + " " + rows[0].start.slice(0, 4)) + " to " + E(MONTHS_FULL[+rows[rows.length - 1].start.slice(5, 7) - 1] + " " + rows[rows.length - 1].start.slice(0, 4)) + "</p>" :
           '<div class="h-axis" aria-hidden="true">' + rows.map(function (r) { return "<span>" + E(B.nice(r.start).split(" ").slice(-1)[0]) + "</span>"; }).join("") + "</div>"));
         html += card("<h2>Pay month by pay month</h2>" + '<div class="list">' + rows.map(function (r) {
           return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), "In " + M(r.in) + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
-        }).join("") + '</div><p class="h-note">Left to save is what\'s over once everything is paid and put by. Change a budget or a bill and this changes with it.</p>');
+        }).join("") + '</div><p class="h-note">' + (spent ? "Left over is what\'s spare once everything is paid and put by. It goes to " + E(to) + "." : "Left to save is what\'s over once everything is paid and put by.") + " Change a budget or a bill and this changes with it.</p>");
         return html;
       };
 
