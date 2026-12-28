@@ -316,7 +316,7 @@
             A.li("From", "", E(B.accName(db(), it.from))) +
             A.li("To", "", E(B.accName(db(), it.to))) +
             '</div><p class="small">' +
-            E(A.MT(it.why || "This keeps your pots in line with the budget.")) +
+            E(A.MT(it.why || "This keeps your " + (A.potWord ? A.potWord(true) : "pots") + " in line with the budget.")) +
             "</p>" + workingHtml(it) + '<p class="small muted">Make this move in ' +
             E(A.bankName()) +
             ", then confirm here.</p>" +
@@ -380,7 +380,7 @@
             : t.status === "Pay on its way" ? "Pay is on its way: the guide catches up once your bank shows it"
             : t.short > .004 ? M(t.short)+" short for what's due before payday"
             : bank.cashLimited ? "Available cash is limiting what you can spend"
-            : t.fundingInMain > .004 ? "Includes budget money still in Main — sort payday to fund your pots"
+            : t.fundingInMain > .004 ? "Includes budget money still in Main. Sort payday to fill your " + (A.potWord ? A.potWord(true) : "pots") + "."
             : early.length ? shortName(early[0].name)+" has used some future days’ allowance"
             : active.length===1 ? "Built up in "+shortName(active[0].name)
             : "Unused allowances build up each day";
@@ -993,7 +993,7 @@
             '<label class="f">Keep in Main (£)<input id="exBuffer" inputmode="decimal" value="' +
               E(cfg.buffer) +
               '"></label><label class="f">Save spare money in<select id="exSavings">' +
-              options(cfg.savings, "Choose a pot") +
+              options(cfg.savings, "Choose a " + (A.potWord ? A.potWord() : "pot")) +
               "</select></label>",
           ) +
           (daily.length
@@ -1021,7 +1021,7 @@
               (cfg.when === "soon" ? " selected" : "") +
               '>As soon as it is spare</option><option value="payday"' +
               (cfg.when === "payday" ? " selected" : "") +
-              '>Payday only</option></select></label><label class="f">Emergency pot (optional)<select id="exEmergency">' +
+              '>Payday only</option></select></label><label class="f">Emergency ' + (A.potWord ? A.potWord() : 'pot') + ' (optional)<select id="exEmergency">' +
               options(cfg.emergency, "No emergency target") +
               '</select></label><label class="f">Emergency target (£)<input id="exTarget" inputmode="decimal" value="' +
               E(cfg.target || 0) +

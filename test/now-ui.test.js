@@ -169,6 +169,28 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok(width + ": no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Sophie: her bank calls them Spaces, so Budgie does too, on every screen she uses
+    {
+      const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      const pots = /\bpots?\b/i;
+      for (const v of ["today", "pots", "checkin", "more", "payday"]) {
+        await p.evaluate(v => BudgieApp.go(v), v); await p.waitForTimeout(120);
+        const t = await p.evaluate(() => document.querySelector("#top").innerText + "\n" + document.querySelector("#main").innerText);
+        ok("Sophie's words: no pots on " + v, !pots.test(t), (t.match(/.{0,40}\bpots?\b.{0,20}/i) || [""])[0]);
+      }
+      await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(100);
+      ok("Sophie's words: the moves line says Space, as her bank writes it", /every Space has what it needs/.test(await text(p)), (await text(p)).slice(-300));
+      await p.evaluate(() => BudgieApp.go("more")); await p.waitForTimeout(100);
+      ok("Sophie's words: More sorts her pay into Spaces", /Sort your pay into Spaces/.test(await text(p)));
+      await p.evaluate(() => BudgieApp.go("payday")); await p.waitForTimeout(100);
+      ok("Sophie's words: Payday fills her Spaces", /Fund your Spaces/.test(await text(p)) && /to this Space\./.test(await text(p)), (await text(p)).slice(0, 600));
+      ok("Sophie's words: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
