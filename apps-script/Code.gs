@@ -1195,15 +1195,18 @@ function maybeRefreshViews_() {
 function queueBudgetViews_() {
   var lock = LockService.getScriptLock(); lock.waitLock(5000);
   try {
-    if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "refreshBudgetViewsPending"; }))
+    if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "refreshBudgetViewsPending"; })) {
       ScriptApp.newTrigger("refreshBudgetViewsPending").timeBased().after(1000).create();
+      PropertiesService.getScriptProperties().setProperty("VIEWS_QUEUED_AT", String(Date.now()));
+    }
   } finally { lock.releaseLock(); }
 }
+// A one-off trigger stays in the project's list after it has run until it's deleted, and while it's there no new one is
+// queued. So it's deleted first, before anything that can fail: waiting for the lock (the bank feed can hold it for
+// minutes) used to come first, and a wait that ran out left it there for good, so the budget tabs never followed a
+// change from a phone again. (Deleting one queued a moment ago is fine: this run is about to work out the tabs anyway.)
 function refreshBudgetViewsPending() {
-  var lock = LockService.getScriptLock(); lock.waitLock(25000);
-  try {
-    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "refreshBudgetViewsPending") ScriptApp.deleteTrigger(t); });
-  } finally { lock.releaseLock(); }
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "refreshBudgetViewsPending") ScriptApp.deleteTrigger(t); });
   CACHE_ = {}; maybeRefreshViews_();
 }
 // A pooled bill's bills month (the flat bills) is settled up the day after it ends, and two days after that the sheet
@@ -1309,6 +1312,10 @@ function healTriggers_(force) {
     have.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); removed++; });
     if (!have.length) { makers[f](ScriptApp.newTrigger(f).timeBased()).create(); made.push(f); }
   });
+  // (and a one-off budget tabs run that should have gone a minute after it was queued, still in the list: left there by an
+  // older Budgie whose run couldn't get the lock, it stops any more being queued)
+  var queued = +props.getProperty("VIEWS_QUEUED_AT") || 0;
+  if (Date.now() - queued > 10 * 60000) ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "refreshBudgetViewsPending") { ScriptApp.deleteTrigger(t); removed++; } });
   props.setProperty("TRIGGERS_WANTED", JSON.stringify(Object.keys(want).sort()));
   if (made.length || removed) Logger.log("Scheduled runs put right:" + (made.length ? " made again " + made.join(", ") + "." : "") + (removed ? " " + removed + " extra one" + (removed === 1 ? "" : "s") + " taken off." : ""));
   return {made: made, removed: removed};
