@@ -397,5 +397,23 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   B.byBalance(was);
 }
 
+// --- SHORT (round 3): when Pots is short before payday, Home's shortfall and its "Left to spend" are one model: what's
+// short comes off what's left. The made-up Sophie on her repayment day: Pots £135 short, while Home cut Fun by £200 by
+// a cash model of its own ("£135 short" beside "Left to spend £2,385"). The old layout keeps its own model.
+{
+  const was = B.byBalance();
+  B.byBalance(true);
+  const db = B.load(fixture(), "2026-12-28"), pc = B.potCheck(db, "sophie", "2026-12-28"), T = B.today(db, "sophie", "2026-12-28"), S = B.summary(db, "sophie", "2026-12-28");
+  const whole = B.round(T.tiles.reduce((n, x) => n + Math.max(0, x.planLeft !== undefined ? x.planLeft : x.left), 0)), left = B.round(T.tiles.reduce((n, x) => n + Math.max(0, x.left), 0));
+  ok("SHORT: the made-up day is short before payday", pc.short > 0.004 && !pc.waiting, pc.short);
+  ok("SHORT: Home's shortfall is Pots'", near(T.short, pc.short) && T.status === "Short", [T.short, pc.short, T.status]);
+  ok("SHORT: Left to spend is what's left less what's short", near(left, whole - pc.short), {left, whole, short: pc.short});
+  ok("SHORT: the partner tab says the same", near(S.leftToSpend + S.unplannedLeft, left), [S.leftToSpend, S.unplannedLeft, left]);
+  B.byBalance(false);
+  const d3 = B.load(fixture(), "2026-12-28"), T3 = B.today(d3, "sophie", "2026-12-28");
+  ok("SHORT: the old layout keeps its own model", T3.tiles.some(x => near(x.notThere || 0, 200)), T3.tiles.map(x => [x.name, x.notThere]));
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

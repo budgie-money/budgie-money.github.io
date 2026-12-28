@@ -11,6 +11,7 @@ const day = (date, main, paid) => {
   t.valuations.push({id: "r3s-v1", account: "s-main", date: "2026-12-29", amount: main}, {id: "r3s-v2", account: "s-rent", date: "2026-12-29", amount: 640}, {id: "r3s-v3", account: "s-savings", date: "2026-12-29", amount: 250});
   [["r3s-x1", "2026-12-29", 42.15, "s-food"], ["r3s-x2", "2026-12-29", 18.2, "s-food"], ["r3s-x3", "2026-12-30", 23.4, "s-fun"]].forEach(x => t.transactions.push({id: x[0], date: x[1], person: "sophie", amount: x[2], note: "Shop", budget: x[3], account: "s-main"}));
   if (paid) t.settlements.push({id: "r3s-s1", date: "2026-12-28", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2026-12-28"});
+  B.byBalance(true); // Budgie 2, as the phone runs it
   const db = B.load(t, date), pc = B.potCheck(db, "sophie", date), td = B.today(db, "sophie", date);
   const tiles = td.tiles.filter(x => /^(daily|weekly|oneoff|remainder)$/.test(x.mode));
   const left = tiles.reduce((s, x) => s + Math.max(0, x.left), 0), plan = tiles.reduce((s, x) => s + Math.max(0, x.planLeft !== undefined ? x.planLeft : x.left), 0);
