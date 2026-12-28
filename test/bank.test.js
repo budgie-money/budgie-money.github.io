@@ -2155,6 +2155,18 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("DECLINED: the one he logged stays his, let go of the refused card payment", tx("app-cafe").deleted !== true && tx("app-cafe").bankId === "" && tx("app-cafe").review === true, tx("app-cafe"));
 }
 
+{
+  // ONEMAP: two pots at the bank can't both be one Budgie account (its balance would be whichever was saved last)
+  freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z"); monzo.txns = monzoData(planned);
+  const G = bankEnv();
+  connectMonzo(G, {acc_00009main: "e-main", pot_bills: "e-bills", pot_food: "e-food"});
+  const twice = G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-bills"});
+  ok("ONEMAP: matching a second pot to a Budgie account already matched is turned down, saying which", twice.ok === false && /Bills & Rent pot is already matched to Bills & Rent/.test(twice.error) && G.c.bankStatusFor_("ethan").accounts.find(a => a.extId === "pot_food").mappedTo === "e-food", twice);
+  ok("ONEMAP: once the first is set to ignore, it can be", G.call({key: G.kE, action: "bank.map", extId: "pot_bills", account: ""}).ok && G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-bills"}).ok && G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-bills"}).ok);
+  const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  ok("ONEMAP: the app never suggests a Budgie account already matched or suggested", /var taken = \{\}; \(b\.accounts \|\| \[\]\)\.forEach\(function \(x\) \{ if \(x\.mappedTo\) taken\[x\.mappedTo\] = true; \}\);/.test(app) && /if \(hit\) taken\[hit\.id\] = true;/.test(app));
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));

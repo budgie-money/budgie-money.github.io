@@ -620,6 +620,15 @@ function bankMap_(me, b) {
     var a = byId_("accounts", acc); if (!a || a.owner !== me || bankTrue_(a.deleted)) return {ok: false, error: "That isn't one of your accounts in Budgie."};
     // credit (Flex) is what you owe, not money you have: it only goes with a credit account in Budgie, and the other way round
     if ((ext.kind === "credit") !== (a.kind === "credit")) return {ok: false, error: ext.kind === "credit" ? "Choose a credit account in Budgie for " + (ext.name || "this") + "." : "A credit account in Budgie is only for a credit account at the bank."};
+    // one Budgie account is one account at the bank: two pots read as one would leave it with only one of their balances
+    // each day (whichever was saved last), and moves between them would be moves from it to itself
+    var other = null;
+    readTable_("settings").rows.forEach(function (r) {
+      if (other || r.person !== me || bankTrue_(r.deleted) || !/^bank\.map\./.test(String(r.key)) || String(r.value) !== acc) return;
+      var x = String(r.key).slice(9); if (x === extId) return;
+      other = (s.accounts || []).filter(function (y) { return y.extId === x; })[0] || null;
+    });
+    if (other) return {ok: false, error: (a.name || "That account") + " is already matched to " + (other.name || "another account at the bank") + ". Choose a different one, or set " + (other.name || "that one") + " to Ignore it first."};
   }
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   // (one taken off in the sheet is brought back: it's the mapping you've just chosen)

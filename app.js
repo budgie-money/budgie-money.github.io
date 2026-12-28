@@ -1380,7 +1380,9 @@
     // (a credit account at the bank, like Monzo Flex, only goes with a credit account in Budgie, and the other way round:
     // with just one credit account, that's the one)
     var fits = function (x) { return accs.filter(function (a) { return (a.kind === "credit") === (x.kind === "credit"); }); };
-    var guess = function (x) { if (x.kind === "main") return B.mainOf(d, me()); var pool = fits(x); if (x.kind === "credit" && pool.length === 1) return pool[0].id; var w = words(x.name), hit = pool.filter(function (a) { return w && words(a.name) === w; })[0] || pool.filter(function (a) { var aw = words(a.name); return w && aw && (aw.indexOf(w) >= 0 || w.indexOf(aw) >= 0); })[0]; return hit ? hit.id : ""; };
+    // (never one already matched, or suggested for another: one Budgie account is one account at the bank)
+    var taken = {}; (b.accounts || []).forEach(function (x) { if (x.mappedTo) taken[x.mappedTo] = true; });
+    var guess = function (x) { var pool = fits(x).filter(function (a) { return !taken[a.id]; }), hit = null; if (x.kind === "main") hit = pool.filter(function (a) { return a.id === B.mainOf(d, me()); })[0]; else if (x.kind === "credit" && pool.length === 1) hit = pool[0]; else { var w = words(x.name); hit = pool.filter(function (a) { return w && words(a.name) === w; })[0] || pool.filter(function (a) { var aw = words(a.name); return w && aw && (aw.indexOf(w) >= 0 || w.indexOf(aw) >= 0); })[0]; } if (hit) taken[hit.id] = true; return hit ? hit.id : ""; };
     S.ui.bankGuess = {};
     var rows = (b.accounts || []).map(function (x) {
       var unset = x.mappedTo === null || x.mappedTo === undefined, sug = unset ? guess(x) : "", cur = unset ? null : x.mappedTo, suggested = !!sug;
