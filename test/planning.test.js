@@ -80,4 +80,16 @@ const monitor=t=>t.transactions.push({id:'monitor',person:'ethan',date:'2026-10-
  eq(B.todo(d,'ethan','2026-10-30').filter(x=>x.payday&&x.type==='move'&&x.amount<1).length,0,'no move of pennies in To do');
  t.moves.find(x=>x.id==='fun-made').amount=150;d=B.load(t,'2026-10-30');near(B.paydaySteps(d,'ethan','2026-10-30').steps.find(x=>x.account==='e-food').remaining,50,'a real shortfall is still asked for');
 }
+// The LISA guard with family paying straight in: each top-up counts once (paid in once its day has come, still to come
+// after), so the guard never allows more than £4,000 in the tax year, and it says the same as with the guard off
+{
+ const mk=g=>{const t=fixture();t.loans=[];if(g)t.settings.push({person:'ethan',key:'lisa.guardFrom',value:'2026-10-26'});t.settings.push({person:'ethan',key:'lisa.paidBefore.e-lisa',value:2600});t.income.push({id:'e-par',person:'ethan',name:'Family LISA top-up',amount:167,account:'e-lisa',unit:'month',on:'1',start:'2026-11-01'});t.moves.push({id:'m1',date:'2026-10-29',person:'ethan',from:'e-main',to:'e-lisa',amount:300,key:'pay:2026-10-29:e-lisa'});return t;};
+ const off=B.lisa(B.load(mk(false),'2026-12-04'),'e-lisa','2026-12-04'),d=B.load(mk(true),'2026-12-04'),on=B.lisa(d,'e-lisa','2026-12-04');
+ near(on.paidThisYear,off.paidThisYear,'guard: a top-up whose day has come is paid in');
+ near(on.paidThisYear,2600+300+2*167,'guard: paid in is what went in before, the payday move and the November and December top-ups');
+ near(on.expectedBonusTotal,off.expectedBonusTotal,'guard: the bonus to come counts the top-ups too');
+ const line=B.planFor(d,'ethan',B.periodAt(d,'ethan','2026-12-04')).lines.find(l=>l.id==='e-lisa-b');
+ near(line.amount,4000-(2600+300+2*167)-4*167,'guard: this payday\'s LISA saving leaves room only for the top-ups still to come');
+ assert(on.onCourse<=4000.005,'guard: on course is never over £4,000: '+on.onCourse);n++;
+}
 console.log('All '+n+' planning checks passed: net cash conservation, partial/returned transfers, LISA caps, purchases, finance scenarios and reconciliation.');

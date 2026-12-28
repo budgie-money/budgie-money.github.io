@@ -3166,8 +3166,10 @@
       function add(id,day,amount){if(by[id]===undefined||day<tys||day>date||!(amount>0))return;by[id]=round(by[id]+amount);if(day<startOf(db,p))beforeStart[id]+=amount;}
       db.moves.forEach(function(m){if(m.dup||m.person!==p||/^(lisa:bonus|lisa:fee|lisa:transfer)/.test(m.key||'')||(db.byId[m.from]||{}).kind==='lisa')return;add(m.to,m.date,+m.amount||0);ids[m.id]=true;});
       db.transactions.forEach(function(x){if(x.person===p&&!x.review&&x.amount<0)add(x.account,x.date,-x.amount);});
-      db.income.forEach(function(i){if(i.person===p&&by[i.account]!==undefined)occurrences(db,i,tys,addDays(date,1)).forEach(function(o){if(o.paid&&!o.moveId)add(i.account,o.date,o.amount);});});
-      db.bills.forEach(function(b){if(b.person===p&&by[b.toAccount]!==undefined)occurrences(db,b,tys,addDays(date,1)).forEach(function(o){if(o.paid&&!o.moveId)add(b.toAccount,o.date,o.amount);});});
+      // (money paid in on a schedule, family topping it up say, counts once its day has come, as the balance counts it:
+      // otherwise one not ticked would be neither paid in nor still to come, and the guard would allow it again)
+      db.income.forEach(function(i){if(i.person===p&&by[i.account]!==undefined)occurrences(db,i,tys,addDays(date,1)).forEach(function(o){if(!o.moveId)add(i.account,o.date,o.amount);});});
+      db.bills.forEach(function(b){if(b.person===p&&by[b.toAccount]!==undefined)occurrences(db,b,tys,addDays(date,1)).forEach(function(o){if(!o.moveId)add(b.toAccount,o.date,o.amount);});});
       Object.keys(by).forEach(function(id){var old=+setting(db,p,'lisa.paidBefore.'+id,0)||0;if(tys<=startOf(db,p))by[id]=round(by[id]+Math.max(0,old-beforeStart[id]));total+=by[id];});
       return {total:round(total),accounts:by,remaining:round(Math.max(0,4000-total)),taxYear:tys};
     });
@@ -3184,7 +3186,9 @@
     db.bills.forEach(function(b){if(b.person===p&&(db.byId[b.toAccount]||{}).kind==='lisa')occurrences(db,b,directFrom,tyNext).forEach(function(o){if(!o.moveId&&!o.paid)reserved+=o.amount;});});
     var room=round(Math.max(0,4000-paid-reserved)),floors=dict(),changes=[];
     db.moves.forEach(function(m){if(!m.dup&&m.person===p&&m.from===main&&m.date>=per.start&&m.date<per.next&&(db.byId[m.to]||{}).kind==='lisa'&&!/^lisa:/.test(m.key||''))floors[m.to]=(floors[m.to]||0)+m.amount;});
-    lines.forEach(function(l){if(l.kind!=='save'||l.setAside||(db.byId[l.account]||{}).kind!=='lisa')return;var floor=Math.min(l.amount,floors[l.account]||0);floors[l.account]=Math.max(0,(floors[l.account]||0)-floor);var allowed=round(Math.min(l.amount,floor+room));room=round(Math.max(0,room-(allowed-floor)));if(allowed<l.amount-.004){var requested=l.amount;l.amount=allowed;changes.push({id:l.id,name:l.name,requested:requested,amount:allowed,reduction:round(requested-allowed),reason:'lisa-limit'});}});
+    // (money paid straight in, family topping it up say, isn't yours to plan: it's counted above, paid in or still to
+    // come, and only your own saving is kept within what's left)
+    lines.forEach(function(l){if(l.kind!=='save'||l.setAside||l.direct||(db.byId[l.account]||{}).kind!=='lisa')return;var floor=Math.min(l.amount,floors[l.account]||0);floors[l.account]=Math.max(0,(floors[l.account]||0)-floor);var allowed=round(Math.min(l.amount,floor+room));room=round(Math.max(0,room-(allowed-floor)));if(allowed<l.amount-.004){var requested=l.amount;l.amount=allowed;changes.push({id:l.id,name:l.name,requested:requested,amount:allowed,reduction:round(requested-allowed),reason:'lisa-limit'});}});
     return changes;
   }
   function lisa(db, accId, date) {
@@ -3225,7 +3229,8 @@
       payDates(db, owner, maxS(cur.start, tys), addDays(tyEnd, 1)).forEach(function (d) {
         var pk = periodAt(db, owner, d); if (pk.start !== d || pk.opening) return;
         var allocation=0;
-        if(isIso(guard)&&d>=guard)planFor(db,owner,pk).lines.forEach(function(l){if(l.kind==='save'&&!l.setAside&&l.account===accId)allocation+=l.amount;});
+        // (a plan's line for money paid straight in is the schedule counted below: not twice)
+        if(isIso(guard)&&d>=guard)planFor(db,owner,pk).lines.forEach(function(l){if(l.kind==='save'&&!l.setAside&&!l.direct&&l.account===accId)allocation+=l.amount;});
         else db.budgets.forEach(function (b) { if (b.person === owner && b.mode === "saving" && b.account === accId && activeIn(b, pk)) allocation += budgetAmount(db, b, pk); });
         planned+=Math.max(0,allocation-ticked(db,owner,'pay:'+d+':'+accId));
       });
@@ -3260,9 +3265,9 @@
     // money paid straight in on a schedule (family topping it up) earns the bonus too, as the balance counts it
     db.income.forEach(function (i) {
       if (i.account !== accId) return;
-      occurrences(db, i, startOf(db, i.person), addDays(date, 1)).forEach(function (o) { if (o.amount > 0&&(!guard||o.paid&&!o.moveId)) pays.push({date: o.date, amount: o.amount}); });
+      occurrences(db, i, startOf(db, i.person), addDays(date, 1)).forEach(function (o) { if (o.amount > 0&&(!guard||!o.moveId)) pays.push({date: o.date, amount: o.amount}); });
     });
-    if(guard){db.transactions.forEach(function(x){if(x.person===owner&&x.account===accId&&!x.review&&x.amount<0&&x.date<=date)pays.push({date:x.date,amount:-x.amount});});db.bills.forEach(function(b){if(b.person===owner&&b.toAccount===accId)occurrences(db,b,startOf(db,owner),addDays(date,1)).forEach(function(o){if(o.paid&&!o.moveId)pays.push({date:o.date,amount:o.amount});});});}
+    if(guard){db.transactions.forEach(function(x){if(x.person===owner&&x.account===accId&&!x.review&&x.amount<0&&x.date<=date)pays.push({date:x.date,amount:-x.amount});});db.bills.forEach(function(b){if(b.person===owner&&b.toAccount===accId)occurrences(db,b,startOf(db,owner),addDays(date,1)).forEach(function(o){if(!o.moveId)pays.push({date:o.date,amount:o.amount});});});}
     var byDate = function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; };
     pays.sort(byDate); bons.sort(byDate);
     // what's been paid in each tax year so far (money paid before Budgie's history counts towards the £4,000)
