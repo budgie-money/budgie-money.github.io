@@ -40,7 +40,7 @@
       var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };
       var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n.replace(/ (pot|Space)$/i, ""); };
       // the person's own word for a pot ("pot", or "Space" at Starling), as they write it, for mid-sentence
-      var pw = function (plural) { return A.potWord ? A.potWord(plural) : plural ? "pots" : "pot"; };
+      var pw = function (plural) { var w = A.potWord ? A.potWord(plural) : plural ? "pots" : "pot"; return String(w).toLowerCase(); };
       var partnerName = function () { var q = A.partner(); return q ? (A.person(q).name || "your partner") : ""; };
       // something that goes every day (the 1p challenge) is one line, not thirty: "1p saving challenge, 35 days"
       var collapse = function (lines) {

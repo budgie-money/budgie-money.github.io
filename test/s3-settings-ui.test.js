@@ -19,13 +19,13 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
       await tap(p, "go", "emailset"); await p.waitForTimeout(150);
       const em = await p.locator("#main").innerText();
       if (!classic) {
-        ok("new: no Flagged breakdowns row with nothing flagged", !/Flagged breakdowns|To do workings/.test(st), st.slice(-600));
+        ok("new: no Flagged breakdowns row with nothing flagged", !/Flagged breakdowns|Questions about moves|To do workings/.test(st), st.slice(-600));
         ok("new: Emails offers move reminders, not To do", /Move reminders/.test(em) && !/To do/.test(em), em);
         await p.evaluate(() => BudgieApp.put("challenges", {id: "chl-s3", person: "ethan", date: "2026-12-10", key: "x", amount: 5, status: ""}));
         await tap(p, "go", "settings"); await p.waitForTimeout(150);
-        ok("new: with something flagged, the row is there", /Flagged breakdowns/.test(await p.locator("#main").innerText()));
+        ok("new: with something flagged, the row is there", /Questions about moves/.test(await p.locator("#main").innerText()));
       } else {
-        ok("old: Flagged breakdowns stays", /Flagged breakdowns/.test(st));
+        ok("old: Questions about moves stays", /Questions about moves/.test(st));
         ok("old: Emails keeps To do reminders", /To do reminders/.test(em), em);
       }
       ok((classic ? "old" : "new") + ": no errors", errors.length === 0, errors);

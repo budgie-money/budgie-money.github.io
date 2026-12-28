@@ -15,7 +15,7 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
     ok("(the made-up Sophie's bank calls them Spaces)", /space/i.test(await p.evaluate(() => BudgieApp.db().people.filter(x => x.id === "sophie")[0].potWord)));
     await tap(p, "tab", "pots"); await p.waitForTimeout(150);
     const head = await p.locator("#main .n-quiet").first().innerText();
-    ok("Pots says space, not pot", /Each space against/.test(head) && !/\bpot\b/i.test(head), head);
+    ok("Pots says space, not pot", /(What each space has|Each space against)/.test(head) && !/\bpot\b/i.test(head), head);
     // the check-in, once the moves are made
     await p.evaluate(() => { const pc = window.Budgie.potCheck(BudgieApp.db(), "sophie", "2026-12-10"); pc.moves.forEach((m, i) => BudgieApp.put("moves", {id: "mv-s3-" + i, date: "2026-12-10", person: "sophie", from: m.from, to: m.to, amount: m.amount, key: "check:2026-12-10:" + m.from + ":" + m.to})); });
     await tap(p, "go", "checkin"); await p.waitForTimeout(150);
