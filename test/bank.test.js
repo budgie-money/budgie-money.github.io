@@ -2108,6 +2108,18 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("ZERO: with money in it this month, the rule is followed as before", G.c.bankGuess_(db, "ethan", "Dunelm", "home", "2026-11-16", true, "e-main").budget === "e-house" && G.c.bankGuess_(db, "ethan", "Dunelm", "home", "2026-11-16", true, "e-main").rule === true);
 }
 
+{
+  // NOKEY: a rule saved for a note with no letters in it ("12345678") has an empty shop name. It must not file every
+  // payment with no name (or only numbers) as if Budgie knew the shop, with nothing marked as a guess
+  const G = bankEnv(t => { t.settings.push({id: "ethan:bank.rule.", person: "ethan", key: "bank.rule.", value: "e-fuel"}); });
+  const db = B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "goals", "valuations", "amounts", "exceptions", "settings", "meta"].map(t => [t, grow(G, t)])), "2026-11-17");
+  const blank = G.c.bankGuess_(db, "ethan", "", "groceries", "2026-11-16", true, "e-main"), digits = G.c.bankGuess_(db, "ethan", "40011234", "general", "2026-11-16", false, "e-main");
+  ok("NOKEY: a payment with no name isn't filed by a rule for no name", blank.budget === "e-food-b" && !blank.rule, blank);
+  ok("NOKEY: nor one named only with numbers", digits.budget !== "e-fuel" && !digits.rule, digits);
+  const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  ok("NOKEY: the app only learns a shop from a note with letters in it", /if \(learn && row\.budget && merchantKey\(x\.note\)\)/.test(app) && /poolSwap && isBankTx\(x\) && merchantKey\(x\.note\)/.test(app));
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));

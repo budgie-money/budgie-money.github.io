@@ -1426,7 +1426,8 @@
   function reviewSave(id, patch, learn) {
     var x = (tables().transactions || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
     var row = put("transactions", Object.assign({}, x, patch), true);
-    if (learn && row.budget && x.note) setting("bank.rule." + merchantKey(x.note), row.budget + (row.split ? "|" + row.split : ""));
+    // (a note with no letters, "12345678" say, names no shop: a rule for it would take every payment like that)
+    if (learn && row.budget && merchantKey(x.note)) setting("bank.rule." + merchantKey(x.note), row.budget + (row.split ? "|" + row.split : ""));
     return row;
   }
 
@@ -1932,7 +1933,7 @@
       var x = (tables().transactions || []).filter(function (r) { return r.id === S.ui.payEdit; })[0]; if (!x) return;
       // (counted in a pooled bill, or not any more: that's remembered for the payee, as checking a new payment is)
       var nb = $("#peBud").value, poolSwap = isPoolBill(nb) !== isPoolBill(x.budget);
-      if (poolSwap && isBankTx(x) && x.note) setting("bank.rule." + merchantKey(x.note), nb);
+      if (poolSwap && isBankTx(x) && merchantKey(x.note)) setting("bank.rule." + merchantKey(x.note), nb);
       var sp = $("#peSplit") ? {split: $("#peSplit").value} : {};
       // (split across budgets: each part needs a budget and an amount, and together no more than the payment)
       var parts = $("#peParts") ? readParts() : null, total = isBankTx(x) ? +x.amount : +String(($("#peAmt") || {}).value || "").replace(/[£,\s]/g, "");

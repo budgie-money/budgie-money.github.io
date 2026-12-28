@@ -797,7 +797,8 @@ var BANK_CATS_ = {
 // acc: the Budgie account it was paid from (a shop's history only counts from the same kind of account: a payment from a
 // bills pot isn't guessed from what you bought on your card)
 function bankGuess_(db, p, name, category, date, card, acc) {
-  var key = bankMerchantKey_(name), rule = Budgie.setting(db, p, "bank.rule." + key, "");
+  // (a name with no letters in it, or none at all, is no shop: a rule saved for it would take every such payment)
+  var key = bankMerchantKey_(name), rule = key ? Budgie.setting(db, p, "bank.rule." + key, "") : "";
   var inPer = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date));
   // (never a budget that has nothing this month, Household before it starts say: the payment would show as over at once,
   // whichever way Budgie came to it: a rule, the shop's history, the bank's category or your everyday budget)
