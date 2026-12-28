@@ -56,6 +56,9 @@
         return out;
       };
       // a payment out, by name; a repayment says what it's for ("Pay Ethan back: Sofa"), so two IOUs never read the same
+      // what's still to go of something going out: a repayment part-paid already has only the rest to come (as the pot
+      // check and the lender's own Plan have it)
+      var outLeft = function (r) { return B.round(r.kind === "loan" && r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount || 0); };
       var outName = function (r) { return r.kind === "loan" && r.category ? r.name + ": " + r.category : r.name; };
       var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
 
@@ -187,7 +190,7 @@
       // ---------- the next seven days: what goes out and what comes in ----------
       function weekCard(d, p, span, bare) {
         var end = B.addDays(today(), span || 8), lines = [];
-        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) lines.push({what: outName(r), amount: +r.amount, date: r.date, kind: "out"}); });
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && outLeft(r) > 0.004) lines.push({what: outName(r), amount: outLeft(r), date: r.date, kind: "out"}); });
         d.income.forEach(function (i) { if (i.person !== p) return; B.occurrences(d, i, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: i.name, amount: -o.amount, date: o.date, kind: "in"}); }); });
         d.transfers.forEach(function (t) { if (t.to !== p || t.from === p) return; B.occurrences(d, t, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: (A.person(t.from).name || "") + "'s " + String(t.name || "payment").toLowerCase(), amount: -o.amount, date: o.date, kind: "in"}); }); });
         // (repayments coming in; the ones you make are payments out above, listed once)
@@ -284,7 +287,7 @@
       V.checkin = function () {
         var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = pc ? pc.moves.filter(function (m) { return !done(m); }) : [];
         var end = B.addDays(today(), 7), bills = [];
-        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) bills.push({what: outName(r), amount: +r.amount, date: r.date}); });
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && outLeft(r) > 0.004) bills.push({what: outName(r), amount: outLeft(r), date: r.date}); });
         bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
         var steps = [
           {ok: true, t: "Payments: filed for you", d: "Anything in the wrong place? Tap it on Home to move it.", b: ""},
