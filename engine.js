@@ -2835,8 +2835,10 @@
       }
       else if (!early) end = s.spent + (s.spent + s.avail / days * EARLY_DAYS) / (dayNo + EARLY_DAYS) * rest;
       if (end === null && s.spent > s.avail + 0.004) end = s.spent;   // already over: that's not a guess
+      // (what Unplanned has used covering going over elsewhere is gone from it too: it has what Home says is left)
+      if (end !== null && s.absorbed > 0.004) end += s.absorbed;
       var used = past.map(function (pk) { var x = budgetState(db, p, pk)[b.id]; return x ? x.spent : 0; }).filter(function (v) { return v > 0.004; });
-      out.push({id: b.id, name: b.name, mode: mode, avail: s.avail, spent: s.spent, left: s.left, end: end === null ? null : round(end), under: end === null ? null : round(s.avail - end),
+      out.push({id: b.id, name: b.name, mode: mode, avail: s.avail, spent: s.spent, left: s.left, absorbed: round(s.absorbed || 0), end: end === null ? null : round(end), under: end === null ? null : round(s.avail - end),
         usual: used.length ? round(used.reduce(function (a, v) { return a + v; }, 0) / used.length) : null});
     });
     return {period: per, from: from, day: dayNo, days: days, daysLeft: rest, early: early, sure: sure, budgets: out};

@@ -1194,6 +1194,15 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   eq("I10: usual: November's £80, not October's £5", u.usual, 80);
   eq("I10: Sophie's whatever-is-left Fun is forecast like a day-to-day budget", B.forecast(dbt(null, "2026-12-10"), "sophie", "2026-12-10").budgets.map(b => [b.id, b.mode]), [["s-food", "weekly"], ["s-fun", "remainder"]]);
 }
+// I10b: Unplanned that covered going over elsewhere (Fun's £300 with what carried over, £340 spent): By payday says what
+// Home says is left in it
+{
+  const d = dbt(t => { t.budgets.push({id: "e-unpl", person: "ethan", name: "Unplanned", amount: 60, mode: "oneoff", account: "e-main"});
+    t.transactions.push({id: "u1", date: "2026-11-30", person: "ethan", amount: 340, budget: "e-fun", account: "e-main"}, {id: "u2", date: "2026-12-01", person: "ethan", amount: 10, budget: "e-unpl", account: "e-main"}); }, "2026-12-10");
+  const u = B.forecast(d, "ethan", "2026-12-10").budgets.find(b => b.id === "e-unpl"), st = B.budgetState(d, "ethan", B.periodAt(d, "ethan", "2026-12-10"))["e-unpl"];
+  eq("I10b: Unplanned covered Fun's £40 over", [st.absorbed, st.left], [40, 10]);
+  eq("I10b: By payday: Unplanned has £10 left, not £50", [u.end, u.under, u.absorbed], [50, 10, 40]);
+}
 // I11: a Cash ISA gets a monthly reminder like the LISA's, first a month after starting
 {
   const isa = (d, p, x) => B.checks(d, p, x).filter(c => /^isa-/.test(c.id));
