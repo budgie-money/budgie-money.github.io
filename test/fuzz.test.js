@@ -198,9 +198,51 @@ function generate(seed) {
   for (let k = int(2, 5); k > 0; k--) spec.checkDays.push(add(start, int(0, len - 1)));
   ["-02-28", "-02-29", "-03-01", "-04-05", "-04-06", "-03-28", "-03-29", "-10-31", "-11-01", "-12-31"].forEach(md => { [2026, 2027, 2028].forEach(y => { const d = y + md; if (d >= start && d < spec.end && !isNaN(Date.parse(d + "T00:00:00Z")) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d) spec.checkDays.push(d); }); });
   ids.forEach(p => T.income.filter(i => i.person === p && i.isPay).forEach(i => occ(T, i, spec.end).forEach(o => { if (o.date >= start) { spec.checkDays.push(o.date, add(o.date, -1)); if (ch(0.3)) spec.checkDays.push(add(o.date, 1)); } })));
+  // (round 5: a bank feed, pooled bills, an itemised IOU and goals, from a second random stream, so the shapes above stay
+  // as they were for each seed)
+  extras(spec, ids, st, pick, int);
   spec.checkDays = [...new Set(spec.checkDays)].filter(d => d >= start && d < spec.end).sort();
   spec.checkDays.forEach(d => { spec.moveDays[d] = ch(0.6) ? (ch(0.15) ? "some" : true) : false; });
   return spec;
+}
+
+// a bank feed reading some people's accounts (Monzo, say): their payments, bills paid, pay landing and pot moves come from
+// the bank (ids "bk-", moves keyed "bank:"), and their balances are the bank's, read most days (now and then not for a few
+// days); now and then money goes to a bank pot that isn't matched to any account in Budgie (and sometimes back). A pooled
+// bill (an estimate, paid as its real bills come); an IOU made of items, one a purchase with a refund now and then; goals.
+function extras(spec, ids, st, pick0, int0) {
+  const rnd = mulberry(spec.seed ^ 0x2545F491), ch = p => rnd() < p, int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = a => a[Math.floor(rnd() * a.length)], cash = (a, b) => round(a + rnd() * (b - a));
+  const T = spec.T, len = days(spec.start, spec.end);
+  spec.bank = {}; spec.readGap = {};
+  ids.forEach(p => {
+    spec.bank[p] = ch(+(process.env.FUZZ_BANK || 0.45));
+    if (spec.bank[p] && ch(0.3)) { const d = add(spec.start, int(3, Math.max(4, len - 8))); spec.readGap[p] = [d, add(d, int(2, 6))]; }
+    const sp = spec[p];
+    // (an unmatched bank pot: money out of Main to it, now and then back)
+    if (spec.bank[p] && ch(0.25)) for (let k = int(1, 3); k > 0; k--) { const d = add(spec.start, int(0, len - 1)), amt = cash(5, 300); spec.events.push({day: d, kind: "ghost", person: p, amount: amt}); if (ch(0.4)) spec.events.push({day: add(d, int(0, 12)), kind: "ghost", person: p, amount: -amt}); }
+    // a pooled bill (flat bills): an estimate each month, the real bills paid as they come, from its pot or Main
+    if (ch(0.3)) {
+      const b = {id: p + "-pool", person: p, name: "Flat bills", amount: cash(40, 260), variable: true, account: sp.pots.length && ch(0.6) ? pick(sp.pots) : sp.main, unit: "month", on: String(int(1, 28)), start: add(st[p], -int(30, 60)).slice(0, 8) + "01", pool: add(st[p], -int(10, 40))};
+      T.bills.push(b);
+      for (let d = st[p]; d < spec.end; d = add(d, 1)) if (ch(0.08)) spec.events.push({day: d, kind: "poolpay", person: p, bill: b.id, account: ch(0.85) ? b.account : sp.main, amount: cash(5, 140)});
+    }
+    // a goal over a saving account or two
+    const gacc = T.accounts.filter(a => a.owner === p && /^(saving|lisa)$/.test(a.kind)).map(a => a.id);
+    if (gacc.length && ch(0.4)) T.goals.push({id: "g-" + p, name: "House", owners: p, accounts: gacc.slice(0, int(1, gacc.length)).join(", "), target: cash(1000, 20000), extra: ch(0.3) ? cash(0, 500) : ""});
+  });
+  // the IOU made of items: the lender bought them, a share of each is the borrower's; one now and then refunded in part
+  const iou = T.loans.find(l => l.id === "iou");
+  if (iou && ch(0.5)) {
+    T.loanItems = []; let sum = 0;
+    for (let k = int(1, 3); k > 0; k--) {
+      const cost = cash(30, 600), share = ch(0.2) ? cost : round(cost / 2), id = "it" + k, d = add(spec.start, int(0, Math.max(0, Math.floor(len / 2))));
+      T.loanItems.push({id, loan: "iou", name: "Item " + k, date: d, cost, share}); sum += share;
+      const bud = T.budgets.filter(b => b.person === "a" && /^(daily|weekly|oneoff)$/.test(b.mode));
+      if (d >= st.a && ch(0.7)) { spec.events.push({day: d, kind: "iouBuy", id: "ib" + k, item: id, amount: cost, share, budget: bud.length && ch(0.7) ? pick(bud).id : ""}); if (ch(0.35)) spec.events.push({day: add(d, int(1, 15)), kind: "iouRefund", id: "ir" + k, of: "ib" + k, part: pick([0.25, 0.5, 1])}); }
+    }
+    if (ch(0.2)) { T.loanItems.push({id: "it9", loan: "iou", name: "Their half of a takeaway", date: add(spec.start, int(0, 20)), cost: 40, share: -20}); sum -= 20; }
+    iou.amount = round(sum);
+  }
 }
 
 // ---------- living it, and the checks ----------
@@ -221,6 +263,11 @@ function run(spec, opt) {
   const lisaIn = {}; // what went into each LISA, by day
   const planEst = {}, planPut = (pl, acc) => round(pl.lines.reduce((n, l) => l.account !== acc ? n : n + (l.kind === "in" ? -l.amount : l.amount), 0));
   let tick = 1000;
+  // (the bank feed: which accounts it reads, and the balances it reads, one row per account a day)
+  const bankOn = p => !!(spec.bank || {})[p], gap = (p, d) => { const g = (spec.readGap || {})[p]; return !!g && d >= g[0] && d < g[1]; };
+  const bankReads = a => { const o = owner(a), k = (T.accounts.find(x => x.id === a) || {}).kind; return bankOn(o) && k !== "lisa"; };
+  const readBank = (day, who) => people.forEach(p => { if (!bankOn(p) || (who && who !== p) || gap(p, day) || day < stOf(p)) return; T.accounts.forEach(a => { if (a.owner !== p || !bankReads(a.id)) return; const vid = "bk-" + a.id + "-" + day, v = T.valuations.find(x => x.id === vid); if (v) { v.amount = ledger[a.id]; v.updated = ++tick; } else T.valuations.push({id: vid, account: a.id, date: day, amount: ledger[a.id], updated: ++tick}); }); });
+  const bkId = (p, id) => bankOn(p) ? "bk-" + id : id;
   // my pay months: the paydays (a person with no pay: monthly on the day tracking started), tiled
   const paysOf = p => { const ps = [].concat(...T.income.filter(i => i.person === p && i.isPay).map(i => occOf(i).map(o => o.date))); return [...new Set(ps)].sort(); };
   const myPeriods = p => {
@@ -246,7 +293,8 @@ function run(spec, opt) {
   // a split's share for one of you, by its rule: half each, two parts to one, or a fixed amount with the rest to the other
   const raw = (split, who, amt) => { if (amt < 0) return -raw(split, who, -amt); if (split === "fixed") return who === "b" ? Math.min(150, amt) : amt - Math.min(150, amt); const parts = split === "twoone" ? {a: 2, b: 1} : {a: 1, b: 1}; return amt * parts[who] / (parts.a + parts.b); };
   const other = p => p === "a" ? "b" : "a";
-  const shareFor = (x, p) => { const a = +x.amount; if (!x.split) return x.person === p ? a : 0; const theirs = round(raw(x.split, other(x.person), a)); return x.person === p ? round(a - theirs) : theirs; };
+  const iouPart = x => { const o = x.refundOf ? byId(x.refundOf) : x; if (!o || !o.loanItem || !(T.loanItems || []).some(it => it.id === o.loanItem)) return 0; return x.id === o.id ? +o.iouShare || 0 : round(-x.amount * (+o.iouShare || 0) / o.amount); };
+  const shareFor = (x, p) => { const a = +x.amount; const io = iouPart(x); if (io) return x.person === p ? round(a - (a < 0 ? -1 : 1) * Math.min(Math.abs(a), Math.abs(io))) : 0; if (!x.split) return x.person === p ? a : 0; const theirs = round(raw(x.split, other(x.person), a)); return x.person === p ? round(a - theirs) : theirs; };
   const byId = id => T.transactions.find(x => x.id === id);
   // my budget state, walking my pay months from the start
   function myBudgets(p, per, eng) {
@@ -335,6 +383,14 @@ function run(spec, opt) {
       ok("loan: the repayments still to come add up to what's left", near(round(l.plan.reduce((n, r) => n + r.amount, 0)), Math.max(0, l.left)), Object.assign({loan: l.id, left: l.left, plan: l.plan.map(r => [r.date, r.amount])}, info));
       ok("loan: no repayment still to come is for nothing or less", l.plan.every(r => r.amount > 0.004), Object.assign({loan: l.id, plan: l.plan.map(r => [r.date, r.amount])}, info));
     });
+    // an IOU made of items: what's left of each item's share once its purchase was refunded (in part or whole)
+    B.loans(db, p, day).forEach(l => {
+      const its = (T.loanItems || []).filter(x => x.loan === l.id); if (!its.length) return;
+      const want = round(its.reduce((n, it) => { const o = T.transactions.find(x => x.loanItem === it.id && +x.amount > 0); if (!o) return n + it.share; const back = T.transactions.filter(x => x.refundOf === o.id && x.date <= day).reduce((m, x) => m - x.amount, 0); return n + round(it.share * Math.max(0, 1 - back / o.amount)); }, 0));
+      ok("loan: an IOU of items is what's left of their shares after refunds", near(l.amount, want), Object.assign({loan: l.id, engine: l.amount, want}, info));
+    });
+    // goals: what's saved is what's in their accounts, and anything saved elsewhere
+    { const gs = B.goals(db, p, day); T.goals.filter(g => String(g.owners).split(/[,\s]+/).indexOf(p) >= 0).forEach(g => { const e = gs.find(x => x.id === g.id), want = round((+g.extra || 0) + String(g.accounts).split(/[,\s]+/).filter(Boolean).reduce((n, a) => n + (ledger[a] || 0), 0)); ok("goals: saved is what's in its accounts", !!e && near(e.saved, want), Object.assign({goal: g.id, engine: e && e.saved, want}, info)); }); }
     // the Lifetime ISA
     T.accounts.filter(a => a.owner === p && a.kind === "lisa").forEach(a => {
       const pb = T.settings.find(x => x.person === p && x.key === "lisa.paidBefore." + a.id), ty = B.taxYearStart(day), before = pb && ty <= stOf(p) ? +pb.value : 0, mineIn = round(before + Object.keys(lisaIn).filter(k => k.split("|")[0] === a.id && k.split("|")[1] >= ty && k.split("|")[1] <= day).reduce((n, k) => n + lisaIn[k], 0)), L = B.lisa(db, a.id, day);
@@ -391,13 +447,17 @@ function run(spec, opt) {
   const checkSet = new Set(spec.checkDays);
   for (let day = spec.start; day < spec.end && !stop; day = add(day, 1)) {
     // scheduled money: pay and other income, bills (Flex's statement is what's owed the day before), the regular payment
-    T.income.forEach(i => occOf(i).forEach(o => { if (o.date === day && day >= stOf(i.person)) book(i.account, day, o.amount); }));
+    // (with a bank feed, the bank says the pay landed and each bill went: "bankpaid" on the day)
+    const bankPaid = (it, o, p) => T.exceptions.push({id: "x-" + it.id + "-" + o.orig + "-bankpaid-" + p, item: it.id, date: o.orig, action: "paid", updated: ++tick});
+    T.income.forEach(i => occOf(i).forEach(o => { if (o.date === day && day >= stOf(i.person)) { book(i.account, day, o.amount); if (bankOn(i.person)) bankPaid(i, o, i.person); } }));
     T.bills.forEach(b => occOf(b).forEach(o => {
       if (o.date !== day || day < stOf(b.person)) return;
-      if (b.creditAccount) { const owed = round(Math.max(0, -ledger[b.creditAccount])); T.exceptions.push({id: "x-" + b.id + "-" + o.orig + "-amt", item: b.id, date: o.orig, action: "amount", amount: owed}, {id: "x-" + b.id + "-" + o.orig + "-paid", item: b.id, date: o.orig, action: "paid"}); book(b.account, day, -owed); book(b.creditAccount, day, owed); return; }
+      if (b.pool) return;   // (a pooled bill's estimate isn't money: its real bills are)
+      if (b.creditAccount) { const owed = round(Math.max(0, -ledger[b.creditAccount])), bk = bankOn(b.person); T.exceptions.push({id: "x-" + b.id + "-" + o.orig + (bk ? "-bank-" + b.person : "-amt"), item: b.id, date: o.orig, action: "amount", amount: owed}, {id: "x-" + b.id + "-" + o.orig + (bk ? "-bankpaid-" + b.person : "-paid"), item: b.id, date: o.orig, action: "paid"}); book(b.account, day, -owed); book(b.creditAccount, day, owed); return; }
+      if (bankOn(b.person)) bankPaid(b, o, b.person);
       book(b.account, day, -o.amount);
     }));
-    T.transfers.forEach(tr => occOf(tr).forEach(o => { if (o.date === day && day >= stOf(tr.from)) { book(tr.fromAccount, day, -o.amount); book(tr.toAccount, day, o.amount); } }));
+    T.transfers.forEach(tr => occOf(tr).forEach(o => { if (o.date === day && day >= stOf(tr.from)) { book(tr.fromAccount, day, -o.amount); book(tr.toAccount, day, o.amount); [tr.from, tr.to].forEach(q => { if (bankOn(q) && day >= stOf(q)) T.exceptions.push({id: "x-" + tr.id + "-" + o.orig + "-bankpaid-" + q, item: tr.id, date: o.orig, action: "paid", bankId: "tx-" + tr.id + "-" + o.orig, updated: ++tick}); }); } }));
     // payday morning (Budgie 2), once the pay is in and before anything is spent: what Plan says payday puts into each pot that
     // only pays for budgets is the move Pots asks for into it, and what Plan said for it the day before, with every move made
     if (spec.byBalance && checkSet.has(day)) people.forEach(p => {
@@ -414,15 +474,21 @@ function run(spec, opt) {
     // what happened today
     while (ix < ev.length && ev[ix].day === day) {
       const e = ev[ix++];
-      if (e.kind === "spend") { const x = {id: e.id, date: day, person: e.person, amount: e.amount, budget: e.budget, account: e.account, split: e.split || "", updated: ++tick}; T.transactions.push(x); book(x.account, day, -x.amount); }
+      const bx = (x, p) => { if (bankOn(p)) { x.id = "bk-" + x.id; x.bankId = x.id; } return x; };
+      if (e.kind === "spend") { const x = bx({id: e.id, date: day, person: e.person, amount: e.amount, budget: e.budget, account: e.account, split: e.split || "", updated: ++tick}, e.person); T.transactions.push(x); book(x.account, day, -x.amount); }
       else if (e.kind === "refund") {
-        const cands = T.transactions.filter(x => x.person === e.person && +x.amount > 0 && !x.refundOf && x.budget && x.date <= day && days(x.date, day) < 45 && !T.transactions.some(r => r.refundOf === x.id));
+        const cands = T.transactions.filter(x => x.person === e.person && +x.amount > 0 && !x.refundOf && x.budget && T.budgets.some(b => b.id === x.budget) && x.date <= day && days(x.date, day) < 45 && !T.transactions.some(r => r.refundOf === x.id));
         if (!cands.length) continue; const o = cands[(e.id.length * 7 + cands.length) % cands.length], amt = round(o.amount * e.part);
-        T.transactions.push({id: e.id, date: day, person: e.person, amount: -amt, budget: o.budget, account: o.account, refundOf: o.id, split: o.split || "", updated: ++tick}); book(o.account, day, amt);
+        T.transactions.push(bx({id: e.id, date: day, person: e.person, amount: -amt, budget: o.budget, account: o.account, refundOf: o.id, split: o.split || "", updated: ++tick}, e.person)); book(o.account, day, amt);
       }
+      // (money to a bank pot Budgie doesn't know: the bank's balance of Main shows it, and nothing else does)
+      else if (e.kind === "ghost") { if (day < stOf(e.person)) continue; book(mainOf(e.person), day, -e.amount); }
+      else if (e.kind === "poolpay") { if (day < stOf(e.person)) continue; const x = bx({id: "pp" + ix, date: day, person: e.person, amount: e.amount, budget: e.bill, account: e.account, note: "Energy", updated: ++tick}, e.person); T.transactions.push(x); book(x.account, day, -x.amount); }
+      else if (e.kind === "iouBuy") { if (day < stOf("a")) continue; const x = bx({id: e.id, date: day, person: "a", amount: e.amount, budget: e.budget, account: "a-main", note: "For Bo", loanItem: e.item, iouShare: e.share, purchaseTotal: e.amount, updated: ++tick}, "a"); T.transactions.push(x); book("a-main", day, -e.amount); }
+      else if (e.kind === "iouRefund") { const o = T.transactions.find(x => x.loanItem && (x.id === e.of || x.id === "bk-" + e.of)); if (!o) continue; const amt = round(o.amount * e.part); T.transactions.push(bx({id: e.id, date: day, person: "a", amount: -amt, budget: o.budget, account: o.account, refundOf: o.id, updated: ++tick}, "a")); book(o.account, day, amt); }
       else if (e.kind === "val") { if (ledger[e.account] === undefined || day < stOf(owner(e.account))) continue; const v = round(ledger[e.account] + e.delta); T.valuations.push({id: "vv-" + e.account + "-" + day, account: e.account, date: day, amount: v, updated: ++tick}); ledger[e.account] = v; }
-      else if (e.kind === "lent") { T.transactions.push({id: "lent-" + day, date: day, person: "a", amount: -e.amount, account: "a-main", note: "Dad", updated: ++tick}); book("a-main", day, e.amount); }
-      else if (e.kind === "buy") { T.transactions.push({id: "buy-" + day, date: day, person: "a", amount: e.amount, account: "a-main", note: "Car", updated: ++tick}); book("a-main", day, -e.amount); }
+      else if (e.kind === "lent") { T.transactions.push(bx({id: "lent-" + day, date: day, person: "a", amount: -e.amount, account: "a-main", note: "Dad", updated: ++tick}, "a")); book("a-main", day, e.amount); }
+      else if (e.kind === "buy") { T.transactions.push(bx({id: "buy-" + day, date: day, person: "a", amount: e.amount, account: "a-main", note: "Car", updated: ++tick}, "a")); book("a-main", day, -e.amount); }
       else if (e.kind === "repay") { if (!T.loans.some(l => l.id === e.loan) || day < stOf(e.from) || (e.to.indexOf("out:") !== 0 && day < stOf(e.to))) continue; T.settlements.push({id: "s-" + e.loan + "-" + day + "-" + ix, date: day, from: e.from, to: e.to, amount: e.amount, loan: e.loan, key: e.key, updated: ++tick}); book(mainOf(e.from), day, -e.amount); if (e.to.indexOf("out:") !== 0) book(mainOf(e.to), day, e.amount); }
     }
     // settling up the split payments once a week
@@ -431,6 +497,9 @@ function run(spec, opt) {
       if (bt.owedToMe > 0.004) { T.settlements.push({id: "su-" + day, date: day, from: "b", to: "a", amount: bt.owedToMe, updated: ++tick}); book("b-main", day, -bt.owedToMe); book("a-main", day, bt.owedToMe); }
       if (bt.iOwe > 0.004) { T.settlements.push({id: "su-" + day, date: day, from: "a", to: "b", amount: bt.iOwe, updated: ++tick}); book("a-main", day, -bt.iOwe); book("b-main", day, bt.iOwe); }
     }
+    // the bank reads the balances at the end of the day; the sheet records each pooled bills month once it's over
+    readBank(day);
+    if (T.bills.some(b => b.pool)) { const dbF = B.load(T, day); people.forEach(p => { if (day >= stOf(p)) B.poolToFreeze(dbF, p, day).forEach(f => T.settings.push({id: "pf-" + p + "-" + f.key, person: p, key: f.key, value: f.value, updated: ++tick})); }); }
     if (!checkSet.has(day)) continue;
     // ---- the checks
     const db = B.load(T, day), bal = B.balances(db, day);
@@ -440,11 +509,18 @@ function run(spec, opt) {
       ok("between: the two phones agree", near(bt.net, -bs.net), {day, a: bt.net, b: bs.net});
       ok("between: what the payments, shared bills and settling up say", near(bt.net, myOwed(day), 0.02), {day, engine: bt.net, mine: myOwed(day)});
     }
+    // the monthly check: with the bank reading the accounts, the pay month just ended has nothing to look into in any
+    // account the bank read at both ends (unless money went somewhere Budgie can't know: a bank pot it doesn't know, or
+    // something left out that a balance typed in showed)
+    people.forEach(p => { if (!bankOn(p) || day < stOf(p)) return; const per = B.periodAt(db, p, day); if (!per.pay || per.start !== day) return; const pv = B.prevPeriod(db, p, per); if (!pv || pv.start <= stOf(p) || pv.opening) return;
+      if (spec.events.some(e => (e.kind === "ghost" && e.person === p || e.kind === "val" && owner(e.account) === p) && e.day >= add(pv.start, -1) && e.day < per.start)) return;
+      if (spec.readGap && spec.readGap[p] && spec.readGap[p][0] <= per.start && spec.readGap[p][1] >= add(pv.start, -1)) return;
+      B.reconcile(db, p, add(pv.next, -1), pv).accounts.forEach(a => { if (bankReads(a.id) && a.difference !== undefined) ok("bank: the monthly check finds nothing to look into in an account the bank reads", Math.abs(a.difference) < 0.011, {day, p, account: a.id, period: pv.start, difference: a.difference, expected: a.expected, open: a.open, close: a.close}); }); });
     const pcs = {};
     people.forEach(p => { if (day >= stOf(p) && !stop) pcs[p] = checkDay(db, p, day, "day"); });
     // two phones: each one, working on what the server sends it, says what the whole sheet says about its owner
     if (two && opt.views !== false && day >= stOf("a") && day >= stOf("b") && (checkSet.size < 12 || spec.checkDays.indexOf(day) % 3 === 0)) people.forEach(p => {
-      const v = B.load(viewOf(T, p), day), f = d => { const per = B.periodAt(d, p, day), st = B.budgetState(d, p, per), bl = B.balances(d, day), pc = B.potCheck(d, p, day), Td = B.today(d, p, day);
+      const v = B.load(viewOf(T, p, day), day), f = d => { const per = B.periodAt(d, p, day), st = B.budgetState(d, p, per), bl = B.balances(d, day), pc = B.potCheck(d, p, day), Td = B.today(d, p, day);
         return {owed: B.between(d, p, day).net, per: per.start + ">" + per.next, bal: T.accounts.filter(a => a.owner === p).map(a => round(bl[a.id] || 0)), budgets: Object.keys(st).sort().map(k => [k, st[k].spent, st[k].left]), tiles: Td.tiles.map(x => [x.name, x.left, x.notThere || 0]), loans: B.loans(d, p, day).map(l => [l.id, l.left, l.plan.length]), moves: !pc || pc.waiting ? "waiting" : pc.moves.map(x => [x.from, x.to, x.amount]), short: pc ? pc.short || 0 : 0}; };
       const a = f(v), b = f(db); Object.keys(b).forEach(k => ok("two phones: the phone says what the whole sheet says: " + k, JSON.stringify(a[k]) === JSON.stringify(b[k]), {day, p, phone: a[k], sheet: b[k]}));
     });
@@ -453,7 +529,10 @@ function run(spec, opt) {
       const pc = pcs[p]; if (!pc || pc.waiting || !pc.moves.length || stop) return;
       const per = B.periodAt(db, p, day); if (!(spec.moveDays[day] || (per.pay && per.start === day))) return;
       const some = spec.moveDays[day] === "some" && !(per.pay && per.start === day), list = some ? pc.moves.slice(0, Math.max(1, pc.moves.length - 1)) : pc.moves;
-      list.forEach((mv, i) => { T.moves.push({id: "m-" + p + "-" + day + "-" + i, date: day, person: p, from: mv.from, to: mv.to, amount: mv.amount, key: "check:" + day + ":" + mv.from + ":" + mv.to + (mv.saved > 0.004 ? ":saved:" + mv.saved : "") + (mv.savedFor || []).map(x => ":saved:" + x.amount + "@" + x.acc).join(""), batch: "b-" + day, updated: ++tick}); book(mv.from, day, -mv.amount); book(mv.to, day, mv.amount); if (ledger[mv.to] !== undefined && (T.accounts.find(a => a.id === mv.to) || {}).kind === "lisa") lisaIn[mv.to + "|" + day] = round((lisaIn[mv.to + "|" + day] || 0) + mv.amount); });
+      // (with a bank feed the moves are made in the bank, and come in as the bank's own: nothing in them says what Pots said
+      // about them; without one they're saved with "I've done these")
+      list.forEach((mv, i) => { const id = "m-" + p + "-" + day + "-" + i; T.moves.push(bankOn(p) && !gap(p, day) ? {id: "bk-" + id, date: day, person: p, from: mv.from, to: mv.to, amount: mv.amount, key: "bank:" + id, updated: ++tick} : {id, date: day, person: p, from: mv.from, to: mv.to, amount: mv.amount, key: "check:" + day + ":" + mv.from + ":" + mv.to + (mv.saved > 0.004 ? ":saved:" + mv.saved : "") + (mv.savedFor || []).map(x => ":saved:" + x.amount + "@" + x.acc).join(""), batch: "b-" + day, updated: ++tick}); book(mv.from, day, -mv.amount); book(mv.to, day, mv.amount); if (ledger[mv.to] !== undefined && (T.accounts.find(a => a.id === mv.to) || {}).kind === "lisa") lisaIn[mv.to + "|" + day] = round((lisaIn[mv.to + "|" + day] || 0) + mv.amount); });
+      readBank(day, p);
       const db2 = B.load(T, day); if (some) return; afterMoves(db2, p, day, pc);
       // (the day before payday, with every move made: what Plan says the next payday puts into each pot, for the check
       // above; only for a pot whose budgets carry over all that's left in them, as what's left of one that doesn't can still
@@ -470,12 +549,15 @@ function run(spec, opt) {
   return {fails, checks, T};
 }
 // each phone gets its own rows and of the other's only what's shared (the backend's own rule, canSee_ in Code.gs)
-function viewOf(T, me) {
-  const idx = {}, out = {}; Object.keys(T).forEach(k => (T[k] || []).forEach(r => { if (r && r.id !== undefined) idx[k + "|" + r.id] = r; }));
+function viewOf(T, me, day) {
+  const idx = {}, out = {};
+  // (an IOU's items go to both, with what refunds have taken off each, worked out on the sheet: the lender's purchases and
+  // refunds stay theirs)
+  const credits = {}; if ((T.loanItems || []).length) B.load(JSON.parse(JSON.stringify(T)), day).loanItems.forEach(it => { credits[it.id] = round((+it.originalShare || 0) - (+it.share || 0)); }); Object.keys(T).forEach(k => (T[k] || []).forEach(r => { if (r && r.id !== undefined) idx[k + "|" + r.id] = r; }));
   gas.byId_ = (k, i) => idx[k + "|" + i] || null;
   gas.findItem_ = i => { for (const k of ["bills", "income", "transfers", "budgets"]) if (idx[k + "|" + i]) return {t: k, row: idx[k + "|" + i]}; return null; };
   const partner = me === "a" ? "b" : "a", sharing = gas.sharingIn_(T.settings, partner), stub = {};
-  Object.keys(T).forEach(k => { out[k] = (T[k] || []).filter(r => gas.canSee_(me, k, r, sharing)); if (k === "transactions") out[k].forEach(r => { if (r.person !== me && r.budget) stub[r.budget] = true; }); });
+  Object.keys(T).forEach(k => { out[k] = (T[k] || []).filter(r => gas.canSee_(me, k, r, sharing)).map(r => k === "loanItems" ? Object.assign({}, r, {refundCredit: credits[r.id] || 0}) : r); if (k === "transactions") out[k].forEach(r => { if (r.person !== me && r.budget) stub[r.budget] = true; }); });
   T.budgets.forEach(b => { if (stub[b.id] && !out.budgets.some(x => x.id === b.id)) out.budgets.push({id: b.id, person: b.person, name: b.name, hidden: true}); });
   return out;
 }
