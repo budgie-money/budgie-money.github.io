@@ -213,11 +213,15 @@ function exSundayModel_(db, p, today, easy) {
   // list isn't counted: its moves aren't the pot check's, so "5 things" sat above 6 moves
   var mine = exTodoItems_(db, p, today), have = {};
   var unplaced = db.transactions.filter(function (x) { return x.person === p && exOn_(x.review) && !exOn_(x.deleted) && !x.budget && !x.billId && !x.partOf && +x.amount > 0; }).length;
-  var n = mine.length + (unplaced ? 1 : 0);
+  // (an account at your bank with money in it that isn't matched in Budgie, as Home's Needs you has it: its money and
+  // the moves in and out of it are counted nowhere until it's matched. Your own bank only)
+  var loose = []; try { loose = typeof bankLoose_ === "function" ? bankLoose_(p, db.settings) : []; } catch (e) { loose = []; }
+  var n = mine.length + (unplaced ? 1 : 0) + loose.length;
   mine.forEach(function (x) { have[x.sendKey] = true; });
-  sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
+  sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; })
+      .concat(loose.map(function (a) { return {label: a.name + " is at your bank but not in Budgie", sub: easy ? "Its money is not counted yet." : "Its money isn't counted anywhere yet", value: exMoney_(Math.abs(a.balance))}; })),
     // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
-    note: n ? exThingsNote_(mine, exBanked_(pc), undefined, unplaced) : "Nothing for you to do."});
+    note: n ? [mine.length || unplaced ? exThingsNote_(mine, exBanked_(pc), undefined, unplaced) : "", loose.length ? (loose.length === 1 ? "Tap Match beside it on Home." : "Tap Match beside each one on Home.") : ""].filter(Boolean).join(" ") : "Nothing for you to do."});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
   for (var dd = 1; dd <= 7; dd++) {

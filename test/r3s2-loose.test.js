@@ -50,6 +50,16 @@ ok("Sophie's sync has none of Ethan's bank accounts", sp.ok && Array.isArray(sp.
 call({key: kS, ops: [{op: "put", table: "settings", row: {id: "sophie:bank.map.pot_new", person: "sophie", key: "bank.map.pot_new", value: "s-main"}}]});
 ok("Sophie mapping the same id doesn't hide Ethan's", (call({key: kE}).bankLoose || []).some(x => x.name === "Holiday"));
 
+// the Sunday email says so too, as Home does (Ethan's only)
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../apps-script/Extras.gs"), "utf8"), c, {filename: "Extras.gs"});
+const sunday = (who, easy) => { c.CACHE_ = {}; c.exTodayIso_ = () => "2026-12-27"; return c.exSundayModel_(c.exViewOf_(who, "2026-12-27"), who, "2026-12-27", !!easy); };
+const todo = (m) => m.sections.filter(x => x.title === "Things to do")[0];
+let em = sunday("ethan");
+ok("Ethan's Sunday email lists the unmatched pot, with what's in it", todo(em).rows.some(r => r.label === "Holiday is at your bank but not in Budgie" && r.value === "£120.50"), todo(em).rows);
+ok("and says to match it on Home", /Tap Match beside each one on Home\./.test(todo(em).note) || /Tap Match beside it on Home\./.test(todo(em).note), todo(em).note);
+ok("and counts it among the things to do", new RegExp((todo(em).rows.length) + " things to do").test(em.preheader), [em.preheader, todo(em).rows.length]);
+ok("in Easy read, in plain words", todo(sunday("ethan", true)).rows.some(r => r.sub === "Its money is not counted yet."));
+ok("Sophie's Sunday email has none of Ethan's", !/Holiday|Unmapped once/.test(JSON.stringify(sunday("sophie"))));
 // a connection that needs reconnecting: its list is stale, so nothing is said from it
 env.props.BANK_STATUS_ethan = JSON.stringify(Object.assign(JSON.parse(env.props.BANK_STATUS_ethan), {needsReconnect: true}));
 ok("needs reconnecting: nothing", (call({key: kE}).bankLoose || []).length === 0);
