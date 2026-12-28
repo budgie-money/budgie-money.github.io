@@ -1978,7 +1978,9 @@
       m.why = big.why + " (" + money(small.amount) + " of it stays, as it would only come back.)";
       outItems[j] = m;
     });
-    items = outItems;
+    // (a move of less than £1 isn't worth making, as on Pots: a penny's difference waits until there's more, payday's own
+    // moves aside. Before, the old layout's To do could ask "Move £0.01 from Car pot to Main account")
+    items = outItems.filter(function (it) { return it.type !== "move" || it.payday || it.waiting || !(it.amount < PC_MIN - 0.005); });
     items.gotIt = gotIt;
     return items;
   }

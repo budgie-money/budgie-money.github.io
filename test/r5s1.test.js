@@ -152,5 +152,18 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("HOLDPAY: £950 for £1,010: the rent's £900 goes in, the rent pot gets the £50 left, £60 short", JSON.stringify(mv(q)) === JSON.stringify([["a-main", "a-bills", 900], ["a-main", "a-rent", 50]]) && q.short === 60, [mv(q), q.short]);
 }
 
+// TODOPENNY. The old layout's To do doesn't ask for a move of less than £1, as Pots doesn't. Before, a 40p payment for a
+// pot's budget paid from Main gave "Move £0.40 from Car pot to Main account" (the fuzzer found £0.01 ones).
+{
+  B.byBalance(false);
+  const mk = amt => { const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 800}, {id: "a-car", name: "Car pot", kind: "pot", open: 100}], {
+    income: [pay(28)], budgets: [{id: "fuel", person: "a", name: "Fuel", amount: 100, mode: "oneoff", account: "a-car"}]}, "2027-04-28");
+    t.transactions.push({id: "f1", date: "2027-05-03", person: "a", amount: amt, budget: "fuel", account: "a-main", note: "Fuel"}); return t; };
+  const back = amt => B.todo(B.load(mk(amt), "2027-05-04"), "a", "2027-05-04").filter(it => it.type === "move" && it.from === "a-car" && it.to === "a-main");
+  ok("TODOPENNY: a £5 payment from Main for Fuel: £5 back from the Car pot", back(5).length === 1 && back(5)[0].amount === 5, back(5).map(it => it.what));
+  ok("TODOPENNY: a 40p one: nothing asked", back(0.4).length === 0, back(0.4).map(it => it.what));
+  B.byBalance(true);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);
