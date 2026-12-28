@@ -71,7 +71,7 @@ function check(force) {
       const old = await c.match(URLS[i]);
       if (!old) { changed = true; break; }
       const t1 = old.headers.get("etag"), t2 = rs[i].headers.get("etag");
-      if (t1 && t2) { if (t1 !== t2) changed = true; continue; }
+      if (t1 && t2 && t1 === t2) continue;   // (the same tag is the same file; a different tag may only be another server's, so the bytes decide)
       const [a, b] = await Promise.all([old.arrayBuffer(), rs[i].clone().arrayBuffer()]);
       if (a.byteLength !== b.byteLength) { changed = true; break; }
       const x = new Uint8Array(a), y = new Uint8Array(b);

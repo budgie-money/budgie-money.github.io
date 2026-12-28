@@ -17,12 +17,13 @@ const BASE = links.ethan.split("#")[0];
   try {
     const ctx = await browser.newContext({viewport: {width: 360, height: 800}, locale: "en-GB", timezoneId: "Europe/London"}), errors = [];
     let p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message));
-    // what the web serves: the real files, or with changes this test makes (a "new version")
-    const edits = {};
+    // what the web serves: the real files, or with changes this test makes (a "new version"). Each answer has a tag
+    // (ETag) of its own, as different servers of one website can give the same file: the bytes decide what's new
+    const edits = {}; let tag = 0;
     await ctx.route(/\/(now|app|engine|sw)\.js$/, async route => {
-      const f = new URL(route.request().url()).pathname.slice(1), r = await route.fetch();
-      if (!edits[f]) return route.fulfill({response: r});
-      route.fulfill({response: r, body: edits[f](await r.text())});
+      const f = new URL(route.request().url()).pathname.slice(1), r = await route.fetch(), headers = Object.assign({}, r.headers(), {etag: '"t' + (++tag) + '"'});
+      if (!edits[f]) return route.fulfill({response: r, headers});
+      route.fulfill({response: r, headers, body: edits[f](await r.text())});
     });
     // (Budgie may reload itself at the same moment as the test does, which is what it's for: that isn't a failure)
     const reload = () => p.reload().catch(e => { if (!/ERR_ABORTED|detached|interrupted/i.test(e.message)) throw e; });
@@ -40,7 +41,7 @@ const BASE = links.ethan.split("#")[0];
     await reload(); await ready(p);
     ok("(this page is run by the service worker)", await p.evaluate(() => !!navigator.serviceWorker.controller));
     await p.waitForTimeout(6000);   // (the check runs a moment after opening, and not again for a few seconds)
-    ok("nothing new on the web: the same set is kept", JSON.stringify(await appCaches(p)) === JSON.stringify(cs), await appCaches(p));
+    ok("nothing new on the web (only new tags): the same set is kept", JSON.stringify(await appCaches(p)) === JSON.stringify(cs), await appCaches(p));
 
     // a new version on the web, opened and not touched: it reloads itself into it
     edits["now.js"] = t => t + "\nwindow.__swMark = 'next';";
