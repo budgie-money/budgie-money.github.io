@@ -781,7 +781,11 @@
       ls.forEach(function (l) { l.plan.forEach(function (r) { if (r.date === nd) na += r.amount; }); });
       loanLines += '<div style="font-weight:700;margin-top:6px">' + w[1](M(left)) + " to pay back</div>" + (nd ? '<div class="small ' + (nd < now ? "warn" : "muted") + '">' + (nd < now ? M(na) + " was due " + esc(B.nice(nd)) : "Next " + M(na) + " " + esc(whenWord(nd))) + "</div>" : "");
     });
-    var bills = lns.length ? " for shared bills and payments" : "", line = bt.owedToMe > 0.004 ? esc(qp.name) + " owes you " + M(bt.owedToMe) + bills : bt.iOwe > 0.004 ? "You owe " + esc(qp.name) + " " + M(bt.iOwe) + bills : lns.length ? "Nothing owed on shared bills and payments" : "Nothing owed either way";
+    // (an IOU paid back more than it was for has money to give back: it's said here too, so this never reads "Nothing
+    // owed either way" while Needs you asks for it)
+    var overs = B.loans(d, p, now).filter(function (l) { return l.left < -0.004 && withQ(l); });
+    overs.forEach(function (l) { loanLines += '<div style="font-weight:700;margin-top:6px">' + (l.lender === p ? "Give " + M(-l.left) + " back to " + esc(qp.name) : esc(qp.name) + " gives you " + M(-l.left) + " back") + "</div>" + '<div class="small muted">' + esc(l.name) + " was paid back " + M(-l.left) + " over.</div>"; });
+    var bills = lns.length || overs.length ? " for shared bills and payments" : "", line = bt.owedToMe > 0.004 ? esc(qp.name) + " owes you " + M(bt.owedToMe) + bills : bt.iOwe > 0.004 ? "You owe " + esc(qp.name) + " " + M(bt.iOwe) + bills : lns.length || overs.length ? "Nothing owed on shared bills and payments" : "Nothing owed either way";
     html += '<h2 class="h2">Between you two' + infoBtn("between") + "</h2>" + card('<div class="row"><span style="font-weight:800;font-size:18px">' + line + "</span></div>" + loanLines +
       // (this month's shared bills, your share and what's paid, are said with the shared bills themselves, below)
       (bt.owedToMe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="in">' + esc(shortName(qp.name)) + " has paid me</button>" : bt.iOwe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="out">I\'ve paid ' + esc(shortName(qp.name)) + "</button>" : ""));
@@ -1587,7 +1591,7 @@
   // an IOU as a card (Debts and Between you two): who owes whom, how much is left, what it's made of, what's next
   function loanCard(l, full) {
     var d = db(), p = me(), now = todayIso(), qp = person(l.lender === p ? l.borrower : l.lender), bw = {mine: l.borrower === p, name: shortName(person(l.borrower).name)};
-    if (l.left < -0.004) return card('<h2>' + esc(l.name) + '</h2><div class="what">' + (l.lender === p ? "Return " + M(-l.left) + " to " + esc(qp.name) : esc(qp.name) + " returns " + M(-l.left) + " to you") + '</div><p class="small muted">A refund or correction left this IOU overpaid. Your Needs you list keeps track until it is returned.</p>');
+    if (l.left < -0.004) return card('<h2>' + esc(l.name) + '</h2><div class="what">' + (l.lender === p ? "Return " + M(-l.left) + " to " + esc(qp.name) : esc(qp.name) + " returns " + M(-l.left) + " to you") + '</div><p class="small muted">It was paid back ' + M(-l.left) + ' more than it was for. Your Needs you list keeps track until it is given back.</p>');
     var who = l.lender === p ? esc(qp.name) + " owes you" : "You owe " + esc(qp.name), next = l.plan[0];
     var parts = l.items.length ? [] : l.notes.split(/\s*[;\n]\s*/).filter(Boolean);
     return '<button type="button" class="card li" style="display:block;text-align:left;padding:16px" data-a="edit" data-v="loans:' + esc(l.id) + '"><div class="row"><span style="font-weight:700">' + esc(l.name) + "</span>" + num(M(l.left)) + '</div><div class="small muted">' +
