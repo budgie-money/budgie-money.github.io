@@ -34,6 +34,11 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     ok("it has a Match button", (await btn.count()) === 1 && /^Match$/.test((await btn.first().innerText()).trim()));
     const fits = await btn.first().evaluate(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height < 60);
     ok("the Match button's text fits on one line", fits);
+    // (the bank's first current account, not matched yet, stands for Main: it's never "not in Budgie")
+    await p.evaluate(() => { const S = BudgieApp.S; S.bank.accounts[0].mappedTo = null; S.bank.accounts[0].balance = 900; BudgieApp.render(); });
+    await p.waitForTimeout(300);
+    home = await p.locator("#main").innerText();
+    ok("the current account that stands for Main isn't named as not in Budgie", !/Current account \(£900\.00\)/.test(home) && /Holiday \(£120\.50\)/.test(home), home.slice(-700));
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }
