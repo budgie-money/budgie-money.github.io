@@ -194,7 +194,8 @@
   function applyPersonPrefs() {
     if (demoOn() || !me()) return;
     var d = db(), s = d.set[me()] || {};
-    if (s["theme.mode"] && !S.prefs._local) { S.prefs.mode = s["theme.mode"]; S.prefs.colour = s["theme.colour"] || ""; S.prefs.special = s["theme.special"] || ""; }
+    // (the look follows the person to a new phone, or back after the app's storage was cleared: text size too)
+    if (s["theme.mode"] && !S.prefs._local) { S.prefs.mode = s["theme.mode"]; S.prefs.colour = s["theme.colour"] || ""; S.prefs.special = s["theme.special"] || ""; if (/^(small|normal|large|larger)$/.test(s["theme.size"] || "")) S.prefs.size = s["theme.size"]; }
     if (S.prefs.easy === null && s.easy !== undefined) S.prefs.easy = /^true$/i.test(String(s.easy));
     applyTheme();
   }
@@ -2420,7 +2421,7 @@
     var now = todayIso(), dd = B.moveDate ? B.moveDate(key, now) : now;
     return dd < now && db().valuations.some(function (x) { return (x.account === from || x.account === to) && x.date > dd && x.date <= now; }) ? now : dd;
   }
-  function themeSaved() { S.prefs._local = true; savePrefs(); applyTheme(); if (!demoOn() && me()) { setting("theme.mode", S.prefs.mode); setting("theme.colour", S.prefs.colour); setting("theme.special", S.prefs.special); } render(); }
+  function themeSaved() { S.prefs._local = true; savePrefs(); applyTheme(); if (!demoOn() && me()) { setting("theme.mode", S.prefs.mode); setting("theme.colour", S.prefs.colour); setting("theme.special", S.prefs.special); setting("theme.size", S.prefs.size || "normal"); } render(); }
   function tickItem(it) {
     if (!it) return;
     if (it.type === "move" && (it.short || it.waiting || (B.balances(db(), todayIso())[it.from] || 0) < it.amount - 0.004)) { toast(it.waiting ? "Wait until your pay arrives" : "There isn't enough available to make this move yet"); render(); return; }
