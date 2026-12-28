@@ -199,7 +199,8 @@
         }).join("");
         var bank = pc.accounts.some(function (r) { return r.bank; }), first = "";
         var body = '<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
-          '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>";
+          // (the order only matters for the moves that are needed: tidy ones can be done whenever)
+          '<p class="n-quiet">' + (list.filter(function (m) { return !m.tidy; }).length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>";
         if (inSheet) return body + '<button type="button" class="n-more" data-a="nWhy">Why these moves?</button>' +
           '<div class="two fit" style="margin-top:8px">' + btn(bank ? "Done in my bank" : list.length === 1 ? "I've done it" : "I've done these", "nMovesDone", every, "") + btn("Close", "sheetclose", "", "ghost") + "</div>";
         return A.card(body + '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : list.length === 1 ? "I've done it" : "I've done these", "nMovesDone", every, "") + btn("Why?", "nWhy", "", "ghost") + "</div>");

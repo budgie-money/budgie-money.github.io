@@ -39,6 +39,13 @@ const D = "2026-12-04";
     await p.evaluate(() => BudgieApp.go("checkin"));
     const ci = await p.evaluate(() => document.querySelector("#main").innerText);
     ok("the weekly check-in lists it", /Make one move/.test(ci) && /Food to Main\s*£20\.00/.test(ci), ci.slice(0, 400));
+    // two tidy ones: the order they're made in doesn't matter, so it isn't said
+    pc = await set({car: 15});
+    ok("(two tidy give-backs)", pc.moves.length === 2 && pc.moves.every(m => m.tidy), pc.moves);
+    await p.evaluate(() => BudgieApp.go("pots")); await p.click("[data-a=nMoves][data-v=all]"); await p.waitForTimeout(300);
+    const two = await p.evaluate(() => document.querySelector("#sheets").innerText);
+    ok("two tidy ones: both listed, and the order isn't said to matter", /Food\s*to\s*Main/.test(two) && /Car\s*to\s*Main/.test(two) && !/In this order/.test(two), two);
+    await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click())); await p.waitForTimeout(300);
     // Main needs it: then it's a move to make
     pc = await set({main: 0});
     home = await p.evaluate(() => document.querySelector("#main").innerText);
