@@ -846,8 +846,12 @@
         var home = !document.querySelector("#sheets #nAffordAns"), f = affordOf(home), el = affordIn(home, "nAffordAmt"), sel = affordIn(home, "nAffordB"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
         if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
         f.budget = sel ? sel.value : ""; f.answer = affordAny(amt, f.budget); var ans = affordIn(home, "nAffordAns");
-        // (on Home, drawn again so the area it's out of can be changed beside the answer)
-        if (ans && !home) ans.innerHTML = f.answer; else render();
+        // (on Home, its card is drawn again so the area it's out of can be changed beside the answer; only the card, so
+        // the answer is as quick as in the sheet)
+        var cardEl = home && el ? el.closest(".card") : null;
+        if (ans && !home) ans.innerHTML = f.answer;
+        else if (cardEl) { var box = document.createElement("div"); box.innerHTML = affordCard(areas(db(), me())); if (box.firstElementChild) cardEl.replaceWith(box.firstElementChild); else render(); }
+        else render();
       };
       ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; f.budget = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
       ACT.nSpare = function () {
