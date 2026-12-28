@@ -753,7 +753,9 @@
         var body = pc.moves.map(function (m) {
           var r = pc.accounts.filter(function (x) { return x.id === (m.kind === "out" ? m.to : m.from); })[0];
           return '<h3 style="margin:14px 0 2px;font-size:16px">' + E(short(d, m.from)) + " to " + E(short(d, m.to)) + ", " + M(m.amount) + "</h3>" +
-            (r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.role === "main" ? r.keep : r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
+            // (money going into savings isn't something the account needs: it's the plan's saving, so say that, not "needs £0.00")
+            (r && m.kind === "out" && r.role !== "main" && !(r.need > 0.004) && !r.needs.length ? '<p class="n-quiet" style="margin:0">This pay month\u2019s plan puts ' + M(m.amount) + " in " + E(r.name) + ".</p>" :
+            r ? '<p class="n-quiet" style="margin:0">' + E(r.name) + " has " + M(r.has) + " and needs " + M(r.role === "main" ? r.keep : r.need) + " until payday.</p>" + (r.needs.length ? ledger(r) : "") : "");
         }).join("");
         A.openSheet("<h2>Why these moves</h2>" + body + '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
