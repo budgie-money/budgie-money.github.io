@@ -435,7 +435,9 @@
       // the latest payments, each with where Budgie filed it and what that area has left: tap one to move it
       function latestCard(d, p, ar) {
         var byId = {}; ar.tiles.forEach(function (x) { byId[x.id] = x; });
-        var rows = d.transactions.filter(function (x) { return x.person === p && !x.deleted && !x.partOf && +x.amount > 0 && x.date <= today() && x.date >= B.addDays(today(), -30); })
+        // (money back too, a refund filed to an area: it gives that area money back, so it's said where it went)
+        var back = function (x) { return +x.amount < 0 && !!x.budget && !x.incomeReceipt && !x.isBillPayment; };
+        var rows = d.transactions.filter(function (x) { return x.person === p && !x.deleted && !x.partOf && (+x.amount > 0 || back(x)) && x.date <= today() && x.date >= B.addDays(today(), -30); })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (+b.updated || 0) - (+a.updated || 0); }).slice(0, 6);
         if (!rows.length) return "";
         var html = rows.map(function (x) {
@@ -449,9 +451,9 @@
           // (in Easy read, each payment is its amount and where it went: what the area has left is on the area itself)
           // (what the area has left is this pay month's, so it's only said beside this pay month's payments: on payday,
           // last week's fill-up isn't "Fuel £80.00 left")
-          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known && !easy() && x.date >= ar.per.start ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
+          var refund = back(x), tail = (refund ? "Money back." : "") + (part ? (refund ? " " : "") + "Your share of " + M(Math.abs(x.amount)) + "." : "") + (tile && !known && !easy() && x.date >= ar.per.start ? (part || refund ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
           var guessed = x.review === true || /^true$/i.test(String(x.review));
-          return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(sh) + "</span>" +
+          return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + (refund ? "+" + M(-sh) : M(sh)) + "</span>" +
             '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
         }).join("");
         return A.card('<h2>Latest payments</h2><p class="n-sub">Budgie files them for you. Tap one to move it.</p><div class="n-pays">' + html + '</div><button type="button" class="n-more" data-a="go" data-v="payments">All payments</button>');
@@ -595,7 +597,7 @@
         var d = db(), p = me(), x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!x) return;
         var ar = areas(d, p), cur = x.budget || "";
         var picks = ar.tiles.map(function (t0) { return '<button type="button" class="n-pick" data-a="nPick" data-v="' + E(id + "|" + t0.id) + '" aria-pressed="' + (cur === t0.id) + '"><span>' + E(t0.name) + "</span><span>" + (t0.left < -0.004 ? M(-t0.left) + " over" : M(t0.left) + " left") + "</span></button>"; }).join("");
-        A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + M(x.amount) + " " + E(when(x.date)) + (x.account ? ", from " + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
+        A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + (+x.amount < 0 ? M(-x.amount) + " back " : M(x.amount) + " ") + E(when(x.date)) + (x.account ? (+x.amount < 0 ? ", to " : ", from ") + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
           // (one you added by hand can go in one tap, with Undo; one from the bank really happened, so it's in More options)
           '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + (x.bankId || /^bk-/.test(String(x.id)) ? "" : btn("Delete", "nPayDel", id, "danger")) + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
