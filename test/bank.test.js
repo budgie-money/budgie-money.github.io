@@ -2942,5 +2942,23 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
     ok("UNNAMED: his payment out to her under another name is the settlement her bank made, not spending", st.length === 1 && st[0].from === "ethan" && st[0].to === "sophie" && String(st[0].bankId).split(",").sort().join(",") === "ethan:tx_out,sophie:sfi-in" && !liveTx(G).some(r => r.bankId === "tx_out"), {st, tx: liveTx(G)});
   }
 }
+// ================= round 3 sweep 2: a same-day full refund the bank lists before its payment =================
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: true, pot: "", load: false, category: "shopping"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const tx = (G, id) => grow(G, "transactions").filter(live).find(r => String(r.bankId) === id);
+  NOW = RealDate.parse("2026-12-20T12:00:00Z");
+  [["refund listed first", [{id: "tx_ref1", date: "2026-12-19", amount: -24.99, name: "Shoe Shop"}, {id: "tx_buy1", date: "2026-12-19", amount: 24.99, name: "Shoe Shop"}]],
+   ["payment listed first", [{id: "tx_buy1", date: "2026-12-19", amount: 24.99, name: "Shoe Shop"}, {id: "tx_ref1", date: "2026-12-19", amount: -24.99, name: "Shoe Shop"}]]].forEach(([how, list]) => {
+    const G = bankEnv(); readE(G, list);
+    const buy = tx(G, "tx_buy1"), ref = tx(G, "tx_ref1");
+    ok("REFUND1ST (" + how + "): the refund is that payment's, same budget, nothing to check", buy && ref && ref.refundOf === buy.id && ref.budget === buy.budget && !(ref.review === true || ref.review === "TRUE"), [buy, ref]);
+    const before = JSON.stringify(grow(G, "transactions").map(r => [r.id, r.refundOf, r.deleted, r.review])); NOW += 1000; readE(G, list);
+    ok("REFUND1ST (" + how + "): reading again changes nothing", JSON.stringify(grow(G, "transactions").map(r => [r.id, r.refundOf, r.deleted, r.review])) === before);
+  });
+  // a refund with no payment for it in the read stays a refund to check
+  const G = bankEnv(); readE(G, [{id: "tx_ref2", date: "2026-12-19", amount: -9.5, name: "Book Shop"}, {id: "tx_buy2", date: "2026-12-19", amount: 12, name: "Book Shop"}]);
+  ok("REFUND1ST: a part refund isn't taken for the whole payment's", !tx(G, "tx_ref2").refundOf);
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

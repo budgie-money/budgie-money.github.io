@@ -1129,7 +1129,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
       return best;
     };
     // the payment a card refund gives back in full: the same shop, the same amount, up to 60 days before, not refunded yet
-    var refunded = {};
+    var refunded = {}, lateRefunds = [];
     (db.transactions || []).forEach(function (x) { if (x.refundOf && !bankTrue_(x.deleted)) refunded[x.refundOf] = true; });
     // (the payment's note may have been added to since: "LEGO (failed order)" is still LEGO)
     var sameShop = function (a, b) { return a === b || a.indexOf(b + " ") === 0 || b.indexOf(a + " ") === 0; };
@@ -1950,6 +1950,14 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // that payment's refund, for the same budget and split, so it puts back what the payment took and needs no check
       if (t.card && t.amount < 0) { var orig = refundFor(t); if (orig) { row.refundOf = orig.id; row.budget = orig.budget || row.budget; row.split = orig.split || ""; row.splitHint = ""; row.review = false; refunded[orig.id] = true; } }
       create("transactions", row);
+      // (one the bank listed before its payment, the same day say: looked for again once the whole read is in)
+      if (t.card && t.amount < 0 && !row.refundOf) lateRefunds.push({t: t, row: row});
+    });
+    // a card refund the bank listed before the payment it gives back (a failed order refunded the same day): its payment
+    // is in this read too, so it's that payment's refund, as it would have been the other way round
+    lateRefunds.forEach(function (lr) {
+      var orig = refundFor(lr.t), row = lr.row; if (!orig || orig.id === row.id) return;
+      row.refundOf = orig.id; row.budget = orig.budget || row.budget; row.split = orig.split || ""; row.splitHint = ""; row.review = false; refunded[orig.id] = true;
     });
 
     // one balance per mapped account per day
