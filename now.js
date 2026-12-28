@@ -261,7 +261,7 @@
 
       // ---------- the weekly check-in ----------
       var isoWeek = function (iso) { var d = new Date(iso + "T12:00:00Z"), t = new Date(d); t.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); var y = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return t.getUTCFullYear() + "-" + String(1 + Math.round(((t - y) / 864e5 - 3 + (y.getUTCDay() + 6) % 7) / 7)).padStart(2, "0"); };
-      function checkins() { try { return JSON.parse(A.getSetting("checkin.weeks", "[]")) || []; } catch (e) { return []; } }
+      function checkins() { try { var w = JSON.parse(A.getSetting("checkin.weeks", "[]")); return Array.isArray(w) ? w.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } }
       V.checkin = function () {
         var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = openMoves(pc, true);
         var end = B.addDays(today(), 7), bills = [];

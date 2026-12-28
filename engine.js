@@ -3295,7 +3295,7 @@
     return {items: items, count: n, notSpent: round(notSpent)};
   }
   function taxYearStart(date) { var y = +date.slice(0, 4); var s = ymd(y, 3, 6); return date >= s ? s : ymd(y - 1, 3, 6); }
-  function planningRule(db,p,key,date){var history;try{history=JSON.parse(setting(db,p,key+'.history',''));}catch(e){}if(Array.isArray(history)){var active=history.filter(function(x){return isIso(x.from)&&x.from<=date;}).sort(function(a,b){return a.from.localeCompare(b.from);}).pop();return active&&active.on===true?active.from:'';}var from=setting(db,p,key,'');if(from===''&&key==='lisa.guardFrom'&&p)from=startOf(db,p);return isIso(from)&&from<=date?from:'';}
+  function planningRule(db,p,key,date){var history;try{history=JSON.parse(setting(db,p,key+'.history',''));}catch(e){}if(Array.isArray(history)){var active=history.filter(function(x){return !!x&&isIso(x.from)&&x.from<=date;}).sort(function(a,b){return a.from.localeCompare(b.from);}).pop();return active&&active.on===true?active.from:'';}var from=setting(db,p,key,'');if(from===''&&key==='lisa.guardFrom'&&p)from=startOf(db,p);return isIso(from)&&from<=date?from:'';}
   // (the Lifetime ISA guard is on unless it's been turned off: from the day you started, planned LISA saving never goes
   // over the £4,000 a tax year the provider takes. Turning it off is kept in its history, from the payday chosen.)
   function confirmedLisa(db,p,date) {
