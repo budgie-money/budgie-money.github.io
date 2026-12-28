@@ -2878,5 +2878,20 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   readE(G, [card("tx_amz", "2026-11-15", 12.5, "Amazon", "shopping"), card("tx_cafe", "2026-11-15", 4.2, "Corner Cafe", "eating_out"), card("tx_kept", "2026-11-15", 9, "Etsy", "general")]);
   ok("RENAME: reading it again changes nothing", JSON.stringify(rows(G, "transactions").map(r => [r.id, r.note, r.budget, r.review, r.updated])) === before);
 }
+// ================= round 2 sweep 2: Starling's cancelled and retried payments =================
+{
+  NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  const G = bankEnv(), own = {"sacc-0001": true, "scat-0001": true};
+  const item = (id, status, extra) => G.c.starlingTxn_(sfi(id, "2026-11-10", 2500, "OUT", Object.assign({status: status, source: "STANDING_ORDER", counterPartyType: "PAYEE", counterPartyName: "Gym Co"}, extra || {})), "sacc-0001", {}, own);
+  const readS = (txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns}, "2026-10-14", []);
+  const live = id => rows(G, "transactions").filter(r => r.bankId === id && r.deleted !== true && r.deleted !== "TRUE");
+  readS([item("sfi-cx", "UPCOMING_CANCELLED")]);
+  ok("CANCEL: a scheduled payment Starling cancelled never went, so it isn't a payment", !live("sfi-cx").length && item("sfi-cx", "UPCOMING_CANCELLED").declined === true);
+  readS([item("sfi-cx2", "PENDING")]); readS([item("sfi-cx2", "UPCOMING_CANCELLED")]);
+  ok("CANCEL: and one read before it was cancelled is taken off", !live("sfi-cx2").length);
+  const rt = item("sfi-rt", "RETRYING", {source: "DIRECT_DEBIT", counterPartyName: "Water Co"});
+  readS([rt]);
+  ok("CANCEL: a direct debit Starling is trying again waits like a hold", rt.pending === true && live("sfi-rt").length === 1 && !!(G.c.bankStatus_("sophie").pending || {})["sfi-rt"]);
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

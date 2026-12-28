@@ -605,7 +605,9 @@ function starlingTxn_(f, accId, spaces, own, fromSpace) {
   if (!pot && internal && (own[cp] || toSpaceType)) return null;
   return {
     id: String(f.feedItemUid), acc: accId, date: bankDate_(f.transactionTime || f.settlementTime || f.updatedAt), amount: (dir === "IN" ? -1 : 1) * minor / 100,
-    pending: status === "PENDING", declined: status === "DECLINED", reversed: status === "REVERSED",
+    // (a direct debit Starling is trying again hasn't taken the money yet: it waits, as a hold does; a payment that was
+    // scheduled and then cancelled never went, so it's taken off like a refused one)
+    pending: status === "PENDING" || status === "RETRYING", declined: status === "DECLINED" || status === "UPCOMING_CANCELLED", reversed: status === "REVERSED",
     name: pot ? "" : String(f.counterPartyName || f.reference || ""), category: String(f.spendingCategory || "").toLowerCase(), pot: pot,
     card: /MASTER_CARD|CARD/i.test(String(f.source || "")), load: false
   };
