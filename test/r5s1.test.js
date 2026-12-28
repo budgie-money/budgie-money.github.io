@@ -53,5 +53,51 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("POOLGO: with a bank feed, on payday, the April month's £40 is kept too", r3.need === 140, r3.needs);
 }
 
+// BANKSAVE. With a bank feed, a saving counts once it's made, however the moves were made. Before, the bank's own moves
+// said nothing about a saving netted into them, and a bank move out of a saving pot took that month's saving off, so:
+// - a saving netted into the bills money a keeping pot gives was asked for again after the moves, and again after that,
+//   every time (each "Main to Bills saver £50" made in the bank was cancelled by the bills money that had gone out);
+// - Pots asked for a pot's saving again after the fallback pot covered Main from it.
+{
+  const keeper = (bank) => {
+    const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot"}, {id: "a-keep", name: "Bills saver", kind: "saving", open: 1000}], {
+      income: [pay(28)], bills: [{id: "rent", person: "a", name: "Rent", amount: 400, account: "a-bills", unit: "month", on: "30", start: "2027-01-01"}],
+      budgets: [{id: "fund", person: "a", name: "Bills fund", amount: 50, mode: "saving", account: "a-keep"}]}, "2027-04-28");
+    t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-keep"});
+    const day = "2027-04-28", ledger = {"a-main": 2000, "a-bills": 0, "a-keep": 1000}, rounds = [];
+    if (bank) { t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: day, action: "paid"}); banked(t, day, ledger); }
+    for (let k = 0; k < 4; k++) { const pc = B.potCheck(B.load(t, day), "a", day); rounds.push(mv(pc)); if (!pc.moves.length) break; doMoves(t, day, pc, ledger, bank); if (bank) banked(t, day, ledger); }
+    return {rounds, ledger};
+  };
+  for (const bank of [false, true]) {
+    const r = keeper(bank), w = bank ? "with a bank" : "ticked";
+    ok("BANKSAVE: " + w + ": the saver gives £350 (the £400 rent, less the £50 saving) and nothing more is asked", r.rounds.length === 2 && JSON.stringify(r.rounds[0]) === JSON.stringify([["a-keep", "a-main", 350], ["a-main", "a-bills", 400]]) && !r.rounds[1].length, r.rounds);
+    ok("BANKSAVE: " + w + ": £50 more is saved, once", r.ledger["a-keep"] === 650 && r.ledger["a-main"] === 1950, r.ledger);
+  }
+  // the fallback pot: the month's £50 saving went in on payday; it later covers Main (made in the bank). When Main has the
+  // money again, the saving isn't asked for a second time (next payday's top-up puts the fallback's money back)
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 300}], {
+    income: [pay(28), {id: "side", person: "a", name: "Side money", amount: 400, account: "a-main", unit: "month", on: "10", start: "2027-01-01"}],
+    budgets: [{id: "rainy", person: "a", name: "Rainy day", amount: 50, mode: "saving", account: "a-save"}, {id: "fun", person: "a", name: "Fun", amount: 1900, mode: "oneoff", account: "a-main"}]}, "2027-04-28");
+  const ledger = {"a-main": 2000, "a-save": 300}; let day = "2027-04-28";
+  t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: day, action: "paid"}); banked(t, day, ledger);
+  const p0 = B.potCheck(B.load(t, day), "a", day);
+  ok("BANKSAVE: payday: the £50 saving goes in", JSON.stringify(mv(p0)) === JSON.stringify([["a-main", "a-save", 50]]), mv(p0));
+  doMoves(t, day, p0, ledger, true); banked(t, day, ledger);
+  // (a £120 bill out of Main on 2 May leaves it £70 short of Fun until the side money: the fallback covers it)
+  day = "2027-05-02"; t.transactions.push({id: "bk-boiler", bankId: "bk-boiler", date: day, person: "a", amount: 120, account: "a-main", note: "Boiler"}); ledger["a-main"] -= 120; banked(t, day, ledger);
+  const p1 = B.potCheck(B.load(t, day), "a", day);
+  ok("BANKSAVE: the fallback pot covers Main's £70", JSON.stringify(mv(p1)) === JSON.stringify([["a-save", "a-main", 70]]), [mv(p1), p1.short]);
+  doMoves(t, day, p1, ledger, true); banked(t, day, ledger);
+  // (the side money lands on 10 May: Main has spare again)
+  day = "2027-05-10"; t.exceptions.push({id: "x-side-2027-05-10-bankpaid-a", item: "side", date: day, action: "paid"}); ledger["a-main"] += 400; banked(t, day, ledger);
+  const p2 = B.potCheck(B.load(t, day), "a", day);
+  ok("BANKSAVE: after the cover, the month's saving isn't asked for again", !p2.moves.some(m => m.to === "a-save"), mv(p2));
+  // (a saving undone in the bank the same day, the same amount straight back out, isn't made)
+  const u = JSON.parse(JSON.stringify(t)); u.moves.push({id: "bk-undo", date: "2027-04-28", person: "a", from: "a-save", to: "a-main", amount: 50, key: "bank:undo", updated: 9999});
+  const u2 = B.potCheck(B.load(u, day), "a", day);
+  ok("BANKSAVE: a saving moved straight back out the same day is asked for again", u2.moves.some(m => m.to === "a-save" && m.amount === 50), mv(u2));
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

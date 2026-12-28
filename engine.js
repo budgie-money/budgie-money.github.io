@@ -2682,6 +2682,14 @@
       row[acc].needs.push(Object.assign({what: what, amount: amount}, extra || {}));
     };
     var out = {period: per, date: date, accounts: list, moves: [], spare: 0, short: 0, waiting: false};
+    // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
+    // (so money due in before a bill covers it, but not one due before it)
+    var peak = function (lines) {
+      // (on one day, what's only needed once money lands comes after it)
+      var ls = lines.slice().sort(function (x, y) { var dx = x.date || date, dy = y.date || date; return dx < dy ? -1 : dx > dy ? 1 : (x.lands ? 1 : 0) - (y.lands ? 1 : 0) || (x.amount < 0) - (y.amount < 0); });
+      var run = 0, top = 0; ls.forEach(function (n) { run += n.amount; if (run > top) top = run; }); return round(top);
+    };
+
     if (payPending(db, p, per, date)) { out.waiting = true; return out; }
     // budgets: what's left to spend this pay period stays where the budget spends from
     var st = budgetState(db, p, per);
@@ -2775,16 +2783,41 @@
       var now = 0; pl.lines.forEach(function (l) { if (l.kind === "save" && !l.setAside && l.account === acc) now += l.amount; });
       add(acc, "Saved in it", round(Math.max(0, pl.reserveOut[acc] - now)), {kind: "saved"});
     });
+    // what has gone towards this pay month's saving into an account so far (shared out across its saving lines, oldest
+    // first). The same however the moves were made, ticked with "I've done these" or made in the bank:
+    // - a pot keeping a bills pot's money (or the bills pot it keeps it for) is one pot of money with it: its saving is
+    //   what Main has put into the two this pay month, net, as far as they now have it over what their bills until payday
+    //   need. So a saving netted into the bills money (the pot giving the bills pot less) counts, and so does one made
+    //   on its own; the bills money passing through Main to the bills pot never counts against it
+    // - any other account: what's gone into it this pay month (a ticked move that had a saving netted into it says how
+    //   much). What Pots asked it to give (the fallback pot covering Main) or you took out doesn't undo it: next payday's
+    //   top-up puts the fallback's money back. Only a move straight back out, the same day and amount (undone), does
+    var doneAt = dict(), doneOf = function (acc) {
+      if (doneAt[acc] !== undefined) return doneAt[acc];
+      var h = holdOf(db, acc), kid = list.filter(function (r) { return holdOf(db, r.id) === acc; })[0], mate = h && row[h] ? h : kid ? kid.id : "";
+      var t = 0;
+      if (mate) {
+        var g = dict(); g[acc] = g[mate] = true;
+        var net = 0; db.moves.forEach(function (m) { if (m.dup || m.person !== p || m.date < per.start || m.date > date) return; if (g[m.to] && !g[m.from]) net += +m.amount || 0; else if (g[m.from] && !g[m.to]) net -= +m.amount || 0; });
+        var spare = round(row[acc].has + row[mate].has - peak(row[acc].needs.concat(row[mate].needs)));
+        t = Math.max(0, Math.min(round(net), spare));
+        doneAt[mate] = 0;   // (one pot of money: its saving is counted once, on whichever of the two asks first)
+      } else {
+        t = savedOf(acc); var ins = [];
+        db.moves.forEach(function (m) { if (m.dup || m.person !== p || m.date < per.start || m.date > date || m.to !== acc || m.from === acc || savedFor(m, acc) !== null) return; t += +m.amount || 0; ins.push(m); });
+        db.moves.forEach(function (m) {
+          if (m.dup || m.person !== p || m.date < per.start || m.date > date || m.from !== acc || m.to === acc) return;
+          var back = ins.filter(function (x) { return !x.undone && x.date === m.date && x.from === m.to && Math.abs((+x.amount || 0) - (+m.amount || 0)) < 0.005; })[0];
+          if (back) { back.undone = true; t -= +m.amount || 0; }
+        });
+        ins.forEach(function (x) { delete x.undone; });
+      }
+      return (doneAt[acc] = round(Math.max(0, t)));
+    };
     pl.lines.forEach(function (l) {
       if (l.kind !== "save" || l.setAside || l.remainder || l.direct || !l.account || !row[l.account] || l.account === main) return;
       if (keeps(l.account)) { add(l.account, l.name, l.amount, {kind: "saved"}); return; }
-      // (a move ticked with "I've done these" that had this saving netted into it, the pot it goes to also giving money to
-      // the pot it keeps money for, say, says how much of it was saving: that much is saved, whichever way the move went)
-      var got = Math.min(l.amount, savedOf(l.account)); savedPool[l.account] = round(savedPool[l.account] - got);
-      db.moves.forEach(function (m) {
-        if (m.dup || m.person !== p || m.date < per.start || m.date > date || savedFor(m, l.account) !== null) return;
-        if (m.to === l.account && m.from !== l.account) got += +m.amount || 0; else if (m.from === l.account && m.to !== l.account && /^bank:/.test(String(m.key || ""))) got -= +m.amount || 0;
-      });
+      var got = Math.min(l.amount, doneOf(l.account)); doneAt[l.account] = round(doneAt[l.account] - got);
       var left = round(l.amount - Math.max(0, got));
       // (a Lifetime ISA takes no more than £4,000 a tax year: past that, the provider won't take it, so it isn't asked for)
       if ((db.byId[l.account] || {}).kind === "lisa") left = round(Math.min(left, lisa(db, l.account, date, true).allowanceLeft));
@@ -2799,13 +2832,8 @@
     // isn't spare (Home asks whether the pay came early)
     earlyPayIn(db, p, date).forEach(function (e) { add(e.account, "Looks like next month's pay, in early on " + nice(e.x.date), e.amount, {kind: "early", item: e.x.id}); });
     // each account's need against what it has (a pot and the pot keeping its money are one pot of money)
-    // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
-    // (so money due in before a bill covers it, but not one due before it)
-    var peak = function (lines) {
-      // (on one day, what's only needed once money lands comes after it)
-      var ls = lines.slice().sort(function (x, y) { var dx = x.date || date, dy = y.date || date; return dx < dy ? -1 : dx > dy ? 1 : (x.lands ? 1 : 0) - (y.lands ? 1 : 0) || (x.amount < 0) - (y.amount < 0); });
-      var run = 0, top = 0; ls.forEach(function (n) { run += n.amount; if (run > top) top = run; }); return round(top);
-    };
+    // (what an account needs is the most it has to have paid out by any day before payday, less what's come in by then:
+    // peak, above)
     list.forEach(function (r) { r.need = peak(r.needs); r.diff = round(r.has - r.need); });
     // a pot and the pot keeping its money are one pot of money: the bills pot needs its next few days' bills (less what
     // lands in it first), the pot keeping the money needs the rest
