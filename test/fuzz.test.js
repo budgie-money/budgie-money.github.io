@@ -513,6 +513,9 @@ function shrink(spec, name) {
 // ---------- the run ----------
 const STATS = {};
 const caseSeed = i => (SEED * 7919 + i * 104729) >>> 0;
+// (once: the engine's bank holidays are gov.uk's, so the weekend and holiday shifts above are a fair check)
+{ const eng = [2026, 2027, 2028, 2029].map(y => Object.keys(B.bankHolidays(y)).filter(d => d.slice(0, 4) === String(y))).flat().sort(), mine = [...HOLS].sort();
+  if (JSON.stringify(eng) !== JSON.stringify(mine)) { console.log("FAIL the engine's bank holidays aren't gov.uk's", JSON.stringify({engine: eng.filter(d => !HOLS.has(d)), missing: mine.filter(d => eng.indexOf(d) < 0)})); process.exit(1); } }
 const t0 = Date.now(); let total = 0, failed = 0; const byName = {}, shapes = {cases: 0, two: 0, classic: 0, lisa: 0, flex: 0, outLoan: 0, iou: 0, weekly: 0, noPay: 0, leap: 0, taxYear: 0, unplanned: 0, events: 0};
 // (FUZZ_REPLAY=<file>: run a case saved with FUZZ_DUMP, showing each pot check)
 if (process.env.FUZZ_REPLAY) { const r = run(JSON.parse(fs.readFileSync(process.env.FUZZ_REPLAY, "utf8")), {debug: !process.env.FUZZ_QUIET}); if (process.env.FUZZ_TABLES) fs.writeFileSync(process.env.FUZZ_TABLES, JSON.stringify(r.T)); r.fails.slice(0, 10).forEach(f => console.log(f.name, JSON.stringify(f.info))); process.exit(r.fails.length ? 1 : 0); }
