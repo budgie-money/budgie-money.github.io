@@ -207,11 +207,13 @@
         for (var i = 0; i < 13 && per; i++) {
           var pl;
           try { pl = B.planFor(d, p, per); } catch (e) { break; }
-          var tot = {in: 0, bill: 0, spend: 0, save: 0}, rem = null;
+          var tot = {in: 0, bill: 0, spend: 0, save: 0}, rem = null, carry = 0;
+          // (what's already there from last month, carried over in a pot or left in Main, is said on its own, so the line
+          // adds up to what's left)
           // (raw kinds: what's left over is its own figure, so the line that gets it (a Cash ISA, or fun money) isn't counted
           // again as planned saving or spending; whether it's saved or spent is said with it)
-          pl.lines.forEach(function (l) { var k = l.kind; if (l.remainder) { rem = l; return; } if (tot[k] !== undefined && !(l.id === "already" || l.id === "leftover")) tot[k] += +l.amount || 0; });
-          rows.push({start: per.start, next: per.next, left: B.round(pl.remainder), short: B.round(pl.shortfall || 0), in: B.round(tot.in), bill: B.round(tot.bill), spend: B.round(tot.spend), save: B.round(tot.save), current: i === 0,
+          pl.lines.forEach(function (l) { var k = l.kind; if (l.remainder) { rem = l; return; } if (l.id === "already" || l.id === "leftover") { if (k === "in") carry += +l.amount || 0; return; } if (tot[k] !== undefined) tot[k] += +l.amount || 0; });
+          rows.push({start: per.start, next: per.next, left: B.round(pl.remainder), short: B.round(pl.shortfall || 0), in: B.round(tot.in), carry: B.round(carry), bill: B.round(tot.bill), spend: B.round(tot.spend), save: B.round(tot.save), current: i === 0,
             spent: !!(rem && rem.kind === "spend"), to: rem ? String(rem.name || "").replace(/ \(what's left\)/, "") : ""});
           per = B.nextPeriod ? B.nextPeriod(d, p, per) : B.periodAt(d, p, per.next);
         }
@@ -241,7 +243,7 @@
           (easy() ? '<p class="small muted" style="margin:2px 0 0">From ' + E(MONTHS_FULL[+rows[0].start.slice(5, 7) - 1] + " " + rows[0].start.slice(0, 4)) + " to " + E(MONTHS_FULL[+rows[rows.length - 1].start.slice(5, 7) - 1] + " " + rows[rows.length - 1].start.slice(0, 4)) + "</p>" :
           '<div class="h-axis" aria-hidden="true">' + rows.map(function (r) { return "<span>" + E(B.nice(r.start).split(" ").slice(-1)[0]) + "</span>"; }).join("") + "</div>"));
         html += card("<h2>Pay month by pay month</h2>" + '<div class="list">' + rows.map(function (r) {
-          return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), "In " + M(r.in) + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
+          return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), "In " + M(r.in) + (r.carry > 0.004 ? " · from last month " + M(r.carry) : "") + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
         }).join("") + '</div><p class="h-note">' + (spent ? "Left over is what\'s spare once everything is paid and put by. It goes to " + E(to) + "." : "Left to save is what\'s over once everything is paid and put by.") + " Change a budget or a bill and this changes with it.</p>");
         return html;
       };
