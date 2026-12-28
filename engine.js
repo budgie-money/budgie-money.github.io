@@ -2751,10 +2751,10 @@
     });
     // the main account pays for those, then anything still short
     var mainRow = row[main], mainNeed = mainRow ? mainRow.need : 0, mainHas = mainRow ? mainRow.has : 0;
-    var outOfMain = function () { var t = 0; Object.keys(change).forEach(function (a) { if (a !== main && change[a] > 0) t += change[a]; }); return t; };
-    // (what a bills pot takes from the pot keeping its money only passes through Main: in and straight out again)
-    var passIn = 0; Object.keys(selfIn).forEach(function (a) { if (selfIn[a] < 0) passIn -= selfIn[a]; });
-    var avail = round(mainHas - mainNeed - outOfMain() + passIn);
+    // (what Main pays out for the pots, net: money a bills pot takes from the pot keeping it only passes through Main, in and
+    // straight out again, and what Main puts back into that keeping pot is Main's, even when the pot gives more than it gets)
+    var netOut = 0; Object.keys(change).forEach(function (a) { if (a !== main) netOut += change[a]; });
+    var avail = round(mainHas - mainNeed - netOut);
     // a spending pot (or a card's pot) holding more than it needs gives the rest back: something it was for was paid from
     // somewhere else. Then, if the main account still can't cover everything, the fallback pot
     // (when Main has everything it needs without it, a spending pot's give-back is only tidying up: nothing is short

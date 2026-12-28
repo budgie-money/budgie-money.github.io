@@ -223,5 +223,20 @@ const tiny = (accounts, more) => Object.assign({
   ok("KEEPCUT: and the rest is said as short", pc.short > 0, pc.short);
 }
 
+// KEEPTOP. A pot keeping a bills pot's money that gives it more than Main puts back into it (for the bills it keeps money
+// for later): what Main puts back is Main's money too. Before, only a pot's net move into it counted as Main's, so Main
+// was asked for £130.52 it didn't have ("never overdraw Main"), or the fallback was asked for it only after the moves.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main"}, {id: "a-food", name: "Food pot", kind: "pot"}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 659.32}], {
+    bills: [{id: "gym", person: "a", name: "Gym", amount: 327.43, account: "a-food", unit: "month", on: "30", start: "2028-02-01"}],
+    transactions: [{id: "kt1", date: "2028-03-10", person: "a", amount: 462.41, note: "Big shop", account: "a-food"}]});
+  t.settings.find(x => x.key === "start").value = "2028-03-01"; t.valuations.forEach(v => { v.date = "2028-02-29"; });
+  t.settings.push({id: "hold", person: "a", key: "hold.a-food", value: "a-save"});
+  const day = "2028-03-11", pc = B.potCheck(B.load(t, day), "a", day);
+  const mainAfter = B.round(pc.moves.reduce((n, m) => n + (m.to === "a-main" ? m.amount : m.from === "a-main" ? -m.amount : 0), 0));
+  ok("KEEPTOP: the moves never take Main below nothing", mainAfter > -0.005, {mainAfter, moves: pc.moves.map(m => [m.from, m.to, m.amount])});
+  ok("KEEPTOP: what the pots can't cover is said as short", pc.short === 130.52, pc.short);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
