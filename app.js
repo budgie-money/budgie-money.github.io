@@ -255,6 +255,7 @@
     histBack(n); render(); window.scrollTo(0, 0);
   }
   window.addEventListener("popstate", function () {
+    if (location.hash.indexOf("#connect=") >= 0) return;   // (a connect link opened on this page, not Back: see hashchange)
     if (NAV.ignore) { NAV.ignore--; return; }
     NAV.depth = Math.max(0, NAV.depth - 1);
     if (sheetOpen() || NAV.sheet) { $("#sheets").innerHTML = ""; NAV.sheet = false; return; }
@@ -2678,6 +2679,9 @@
     if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
     if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); watchUpdates(); }
     try { history.replaceState({b: 0}, ""); } catch (e) {}
+    // (a connect link opened while Budgie is already open, in the same tab or window, only changes the address's #part:
+    // the page isn't loaded again, so Budgie listens for it)
+    window.addEventListener("hashchange", function () { if (location.hash.indexOf("#connect=") >= 0) connectFrom(location.hash); });
     if (location.hash.indexOf("#connect=") >= 0 && connectFrom(location.hash)) return;
     // long-press the app icon: Log a payment, Payday, Today
     var jump = (location.search.match(/[?&]go=([a-z]+)/) || [])[1];
