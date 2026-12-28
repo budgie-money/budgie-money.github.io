@@ -495,7 +495,7 @@
         return {behind: B.round(Math.min(Math.max(0, l.left), due)), soon: soon};
       }
       // whether a bank reads your accounts: then a repayment is in when the bank shows it; without one, you say so
-      var banked = function () { var pc = null; try { pc = check(); } catch (e) { pc = null; } return !!pc && pc.accounts.some(function (r) { return r.bank; }); };
+      var banked = function () { var pc = null; try { pc = check(); } catch (e) { pc = null; } return !!pc && B.bankSees(pc); };
       var notIn = function (amount) { return banked() ? "Your bank hasn\u2019t shown the " + amount + " yet. It can take up to three days." : "The " + amount + " isn\u2019t marked as paid yet."; };
       function iouCards(d, p) {
         var ls = B.loans ? B.loans(d, p, today()).filter(function (l) { return l.left > 0.004; }) : [];
