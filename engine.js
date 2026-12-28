@@ -2325,10 +2325,17 @@
       Object.keys(spendAccs).forEach(function (a) { if (a === main) return; var h = (bal[a] || 0) + (projectedPot[a] || 0); fl0n.forEach(function (f) { if (f.account === a && f.amount < 0) h += f.amount; }); potHas[a] = Math.max(0, h); });
       tiles.forEach(function (tl) { if (!capped(tl) || tl.left <= 0 || tl.mode === "remainder") return; var b = db.byId[tl.id], a = b && b.account || main, sv = potHas[a] !== undefined ? Math.min(tl.left, potHas[a]) : 0; if (potHas[a] !== undefined) potHas[a] -= sv; safe[tl.id] = sv; unsafeSum += tl.left - sv; });
       var unCut = Math.min(restCut, unsafeSum), safeCut = restCut - unCut, safeSum = rest - unsafeSum;
+      // (each area's part to the penny, and the pennies of rounding on the area with the most cut, so the areas' cuts add
+      // up to the whole cut: "£X short" and Left to spend always differ by exactly £X)
+      var bys = [], byAll = 0, byRound = 0;
       tiles.forEach(function (tl) {
         if (!capped(tl) || tl.left <= 0) return;
         var sv = safe[tl.id] || 0, by = tl.mode === "remainder" ? (remSum > 0 ? remCut * tl.left / remSum : 0) : (unsafeSum > 0 ? unCut * (tl.left - sv) / unsafeSum : 0) + (safeSum > 0 ? safeCut * sv / safeSum : 0);
-        if (by < 0.005) return;
+        byAll += by; if (by < 0.005) return; bys.push({tl: tl, by: round(by)}); byRound += round(by);
+      });
+      var penny = round(round(byAll) - byRound); if (Math.abs(penny) > 0.004 && bys.length) { var big = bys.slice().sort(function (x, y) { return y.by - x.by; })[0]; big.by = round(Math.min(big.tl.left, Math.max(0, big.by + penny))); }
+      bys.forEach(function (x) {
+        var tl = x.tl, by = x.by;
         if (covT) { if (comingT) tl.arriving = round(by); return; }
         tl.notThere = round(by); tl.planLeft = tl.left; tl.left = round(Math.max(0, tl.left - by));
         if (tl.mode === "remainder") tl.amount = round(tl.spent + tl.left);

@@ -238,5 +238,18 @@ const tiny = (accounts, more) => Object.assign({
   ok("KEEPTOP: what the pots can't cover is said as short", pc.short === 130.52, pc.short);
 }
 
+// PENNY. When Pots is short, what comes off each area adds up to the shortfall to the penny, so "£X short before payday" and
+// Left to spend always differ by exactly £X. Before, each area's part was rounded on its own: £421.72 short, £421.73 cut.
+{
+  const mk = main => tiny([{id: "a-main", name: "Main account", kind: "main", open: main}], {
+    budgets: [["Household", "oneoff", 206.28], ["Food", "weekly", 162.37], ["Gifts", "weekly", 122.54], ["Fuel", "daily", 52.5], ["Fun", "daily", 378.17]].map(([n, m, a], i) => ({id: "pb" + i, person: "a", name: n, mode: m, amount: a, account: "a-main"}))});
+  for (const main of [500.14, 500.28, 781.95]) {
+    const t = mk(main); t.valuations[0].date = "2027-02-28"; t.settings.find(x => x.key === "start").value = "2027-03-01";
+    const day = "2027-03-01", db = B.load(t, day), pc = B.potCheck(db, "a", day), T = B.today(db, "a", day), cut = B.round(T.tiles.reduce((n, x) => n + (x.notThere || 0), 0));
+    ok("PENNY: £" + main + " in Main: the areas' cuts add up to the shortfall", pc.short > 0 && cut === pc.short, [pc.short, cut, T.tiles.map(x => x.notThere)]);
+    ok("PENNY: £" + main + " in Main: each area's left and cut add up to what it had", T.tiles.every(x => B.round(x.left + (x.notThere || 0)) === x.planLeft), T.tiles.map(x => [x.left, x.notThere, x.planLeft]));
+  }
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
