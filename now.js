@@ -500,7 +500,8 @@
           var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
           var dd = iouDue(l, today()), behind = dd.behind;
           // (the tag says when the next one is due, so the line under it doesn't say it again)
-          var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date).replace(/^on /, "") : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
+          // (one due a day or two ago and not in yet says it was due then, not "Due yesterday" as if it were still to come)
+          var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? (dd.soon.date < today() ? "Was due " : "Due ") + when(dd.soon.date).replace(/^on /, "") : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
           // the last repayment made, so it's plain the money arrived (a payment out to the borrower isn't one)
           var lastPaid = (d.settlements || []).filter(function (s) { return s.loan === l.id && !s.deleted && s.from === l.borrower && s.to === l.lender && !/^loan:.+:out$/.test(String(s.key || "")) && +s.amount > 0 && s.date <= today(); })
             .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];

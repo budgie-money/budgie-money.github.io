@@ -25,7 +25,7 @@ const open = async (browser, who, width, bank) => {
       const tag = width + ": ";
       let {ctx, p, errors} = await open(browser, "sophie", width, false);
       let cardText = await p.locator(".n-iou").first().innerText();
-      ok(tag + "the card says the repayment due yesterday isn't in yet", /Due yesterday/.test(cardText) && /The £200\.00 isn’t marked as paid yet\./.test(cardText) && !/Next: £200\.00\./.test(cardText), cardText);
+      ok(tag + "the card says the repayment due yesterday isn't in yet", /Was due yesterday/.test(cardText) && /The £200\.00 isn’t marked as paid yet\./.test(cardText) && !/Next: £200\.00\./.test(cardText), cardText);
       const need = p.locator("#main .li", {hasText: "Pay Ethan back"});
       ok(tag + "Needs you says it plainly", /was due Monday 28 December and it isn't marked as paid\. Still to pay\?/.test(await need.innerText()), await need.innerText());
       await need.locator("button").click(); await p.waitForTimeout(250);
