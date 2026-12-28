@@ -1044,6 +1044,9 @@
     });
     // (a pooled estimate counts here as it always did: its real payments aren't in the plan)
     db.bills.filter(function (b) { return b.person === p; }).forEach(function (b) { var on = poolOn(db, b); occurrences(db, b, from, to).forEach(function (o) { if (live(o.date)) lines.push({kind: "bill", name: b.name, amount: o.amount, account: b.account || main, date: o.date, id: b.id, occ: o.key, category: b.category, split: b.split, pool: on && pooledOn(db, b, o.sched), sched: o.sched}); }); });
+    // (in Budgie 2, your share of your partner's shared bills in this pay period that your regular payments for them don't
+    // cover: it's owed once its month is over, so it's kept for from the bill's day, like a bill of your own)
+    if (db.byBalance && partner) { var sb = sharedBuild(db, p, from, to); if (sb > 0.004) lines.push({kind: "bill", name: "Shared bills, more than your regular payments cover", amount: sb, account: main, id: "sharedbuild", sharedBuild: true}); }
     var directGoals = goalDirect(db, p), directSince = directGoals.reduce(function (m, x) { return x.since < m ? x.since : m; }, "9999-12-31");
     db.loans.forEach(function (l) {
       loanDue(db, l, from, to).forEach(function (r) {
@@ -1113,6 +1116,9 @@
       // what you owe your partner when the period starts stays in the main account (where settling up happens), rather
       // than counting as left over: so settling up after payday doesn't take it from this month's budgets
       owe = partnerOf(db, p) && !first ? Math.max(0, -owedAt(db, p, dayBefore)) : 0; keepBud = keepOf;
+      // (in Budgie 2, and your share of the shared bills in the month that's going, that your regular payments don't cover:
+      // it's owed on the 1st, so it isn't left over either)
+      if (db.byBalance && partnerOf(db, p) && !first) owe = sharedAhead(db, p, dayBefore, dayBefore).total;
       // (and in Budgie 2, pay that looks like it came early, not said to be the pay yet, is next pay month's: the pay is
       // counted once, as the pay, as Pots keeps it in Main for then)
       var earlyKeep = dict(); if (db.byBalance) earlyPayIn(db, p, dayBefore).forEach(function (e) { earlyKeep[e.account] = round((earlyKeep[e.account] || 0) + e.amount); });
@@ -2187,6 +2193,47 @@
       return {hz: hz, now: pack(now), month: pack(month)};
     });
   }
+  // shared bills' money that builds up during a calendar month (Budgie 2): between() only counts a month's shared bills and
+  // regular payments once the month is over, so a share your regular payments don't cover (a shared bill with no payment
+  // for it, or one that costs more than the payment) isn't owed until the 1st, and until then it was spare in "whatever
+  // is left" (and on the 1st Home went short by it). Your partner's shared bills count from each bill's day, against the
+  // regular payments for that month, all of them (each one is kept for in its own right until it goes, so it isn't counted
+  // twice): monthNet is that month's (+ your partner owes you) with its bills up to a day
+  function month1(m) { var y = +m.slice(0, 4), n = +m.slice(5, 7) + 1; if (n > 12) { n = 1; y++; } return y + "-" + (n < 10 ? "0" : "") + n + "-01"; }
+  function monthNet(db, p, mStart, upTo) {
+    return memo(db, "mnet|" + p + "|" + mStart + "|" + upTo, function () {
+      var q = partnerOf(db, p); if (!q || upTo < mStart) return 0;
+      var st = maxS(startOf(db, p), startOf(db, q)), mEnd = addDays(month1(mStart), -1), net = 0, inM = function (d) { return !!d && d >= mStart && d <= mEnd; };
+      db.bills.forEach(function (b) {
+        if (!b.split || (b.person !== p && b.person !== q)) return;
+        occurrences(db, b, maxS(st, addDays(mStart, -10)), addDays(mEnd, 11)).forEach(function (o) {
+          if (o.skipped || !inM(o.sched || o.date) || o.date > upTo || o.date < st) return;
+          net += (b.person === p ? 1 : -1) * round(shareOf(db, b.split, b.person === p ? q : p, o.amount, b.person, o.date));
+        });
+      });
+      db.transfers.forEach(function (t) {
+        var sign = t.from === q && t.to === p ? -1 : t.from === p && t.to === q ? 1 : 0; if (!sign) return;
+        occurrences(db, t, maxS(st, addDays(mStart, -50)), addDays(mEnd, 50)).forEach(function (o) { if (!o.skipped && o.date >= st && inM(shareMonthDay(db, t, o))) net += sign * o.amount; });
+      });
+      return round(net);
+    });
+  }
+  // what you'll owe your partner by `until` for shared bills: what's owed at `date` (a bills month that's over, split
+  // payments, settling up), plus your share of each month still going (to `until`) that your regular payments don't cover.
+  // {now: owed at date, total, extra: total - now}
+  function sharedAhead(db, p, date, until) {
+    var o = owedAt(db, p, date), m = date.slice(0, 8) + "01", last = until.slice(0, 8) + "01", ahead = 0;
+    for (var i = 0; m <= last && i < 4; i++, m = month1(m)) ahead += Math.min(0, monthNet(db, p, m, until));
+    var now = Math.max(0, -o), total = Math.max(0, -(o + ahead));
+    return {now: round(now), total: round(total), extra: round(Math.max(0, total - now))};
+  }
+  // what builds up in a pay period [from, to): the shares in it that the regular payments don't cover, month by month
+  function sharedBuild(db, p, from, to) {
+    if (!partnerOf(db, p)) return 0;
+    var a = addDays(from, -1), b = addDays(to, -1), m = a.slice(0, 8) + "01", last = b.slice(0, 8) + "01", sum = 0;
+    for (var i = 0; m <= last && i < 4; i++, m = month1(m)) sum += Math.max(0, -monthNet(db, p, m, b)) - Math.max(0, -monthNet(db, p, m, a));
+    return round(Math.max(0, sum));
+  }
   function owedAt(db, p, date) {
     var ix = owedIndex(db, p); if (date >= ix.hz) return between(db, p, date).net;
     var o = ix.now.cum[lowerBound(ix.now.dates, addDays(date, 1))] + ix.month.cum[lowerBound(ix.month.dates, date.slice(0, 8) + "01")];
@@ -2525,6 +2572,7 @@
     unseenBills(db, p, date).forEach(function (r) { if (r.account === main) reserve += r.amount; });
     Object.keys(pl.setAside || {}).forEach(function (id) { var b = db.byId[id]; if (b && (b.account || main) === main) reserve += pl.setAside[id]; });
     var bt = between(db, p, date); reserve += Math.max(0, bt.iOwe || 0);
+    if (db.byBalance && bt.partner) reserve += sharedAhead(db, p, date, addDays(per.next, -1)).extra;
     db.loans.forEach(function (l) { if (l.lender === p) reserve += Math.max(0, loanPaid(db, l, date) - (+l.amount || 0)); });
     db.loans.forEach(function (l) { if (l.borrower === p) loanPlan(db, l).forEach(function (r) { if (!r.paid && r.date < per.next) reserve += r.left; }); });
     lentFor(db, p, date).forEach(function (x) { reserve += x.amount; });
@@ -2731,6 +2779,8 @@
     });
     // the main account: owed to your partner, and the buffer you keep
     if (partnerOf(db, p)) { var bt = between(db, p, date); if (bt.iOwe > 0.004) add(main, "What you owe " + (person(db, partnerOf(db, p)).name || "your partner"), bt.iOwe, {kind: "owe"}); }
+    // and your share of shared bills still building up (this month's, to payday) that your regular payments don't cover
+    if (db.byBalance && partnerOf(db, p)) { var sa = sharedAhead(db, p, date, addDays(per.next, -1)); if (sa.extra > 0.004) add(main, "Shared bills, more than your regular payments cover", sa.extra, {kind: "shared"}); }
     if (cfg && +cfg.buffer > 0) add(main, "Kept in the main account as a buffer", +cfg.buffer, {kind: "buffer"});
     // pay-sized money in, days before payday, that hasn't been said to be the pay or not: it's next pay month's, so it
     // isn't spare (Home asks whether the pay came early)
