@@ -222,6 +222,28 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's IOUs: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Sophie's Home in Easy read: plain words, no idioms, and a week's food money that's used says when more comes
+    {
+      const ctx = await browser.newContext({viewport: {width: 320, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => { const a = BudgieThemes.apply; BudgieThemes.apply = t => a(Object.assign({}, t, {easy: true})); BudgieApp.render(); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); });
+      ok("Sophie's Home: every bill until payday", /Every bill until payday is covered/.test(await text(p)), (await text(p)).slice(0, 200));
+      await p.evaluate(() => { BudgieApp.put("transactions", {id: "sx-food-ui", date: "2026-12-26", person: "sophie", amount: 70, note: "Big shop", budget: "s-food", account: "s-main", source: "bank"}); BudgieApp.go("today"); });
+      await p.waitForTimeout(200);
+      const home = await text(p);
+      ok("Sophie's Home: a used week says so, and when more comes, in full", /£0\.00 left this week\. More on Thursday 31 December/.test(home), home.slice(0, 700));
+      ok("Sophie's Home: no idioms or shorthand", !/comes over with|went on covering|Next week's from|This week's used|to payday is/.test(home), home);
+      await tap(p, "nArea", "s-food"); await p.waitForTimeout(150);
+      const sheet = await p.locator("#sheets").innerText();
+      ok("Sophie's Home: an area's chart key is plain", /Spent so far/.test(sheet) && /Spending evenly/.test(sheet) && /The budget/.test(sheet) && !/most there is|Even pace/.test(sheet), sheet);
+      ok("Sophie's Home: buttons fit at 320", (await fit(p)).length === 0, await fit(p));
+      await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("pots"); }); await p.waitForTimeout(120);
+      ok("Sophie's Spaces: what each has and needs, in plain words", /What each Space has, and what it needs until payday on Thursday 28 January 2027/.test(await text(p)), (await text(p)).slice(0, 300));
+      ok("Sophie's Home: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
