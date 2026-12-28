@@ -1694,6 +1694,21 @@ function bankApply_(p, data, windowFrom, payCarry) {
       create("settlements", row); setTaken[sid] = true;
       return true;
     };
+    // a payment between you two whose bank name doesn't say who it's to or from ("MISS S EXAMPLE", not your partner's
+    // Budgie id): when your partner's bank feed has already taken it as settling up between you (the same two of you,
+    // the same amount, 2 days either way, from their side, and not yet one of yours), it's the same payment seen from
+    // here, so it's that, not other money in to check or spending. Only their bank feed's own record counts (a phone
+    // can't write one), so nothing your partner logs can turn one of your payments into settling up.
+    var theirFirst = function (t) {
+      if (!partnerId || t.card) return false;
+      var from = t.amount > 0 ? p : partnerId, to = t.amount > 0 ? partnerId : p, amt = Math.round(Math.abs(t.amount) * 100) / 100;
+      var theirTag = function (x) { return x.indexOf(partnerId + ":") === 0; }, mineTag = function (x) { return x.indexOf(p + ":") === 0; };
+      // (one an earlier read already linked it to is still that)
+      var tag = p + ":" + t.id, sid = "bk-" + provider + "-" + t.id;
+      if (setAll().some(function (s) { return ((s.from === p && s.to === partnerId) || (s.from === partnerId && s.to === p)) && (s.id === sid || setTags(s).indexOf(tag) >= 0); })) return true;
+      return setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === from && s.to === to && (near(+s.amount, amt) || lastLogged(s, amt)) && d && Math.abs(D.diff(d, t.date)) <= 2 && setTags(s).some(theirTag) && !setTags(s).some(mineTag); }) ||
+        !!theirLoanSplit(from, to, amt, t.date) || !!theirShares(from, to, amt, t.date);
+    };
     // ----- money moved from one pot to another: the bank shows it as two moves through the account at the same moment,
     // out of one pot and into the other for the same amount. That's one move, pot to pot (so To do's "Move £x from Food
     // pot to Flex pot" is ticked by it). One to one, within 10 minutes, the closest first; a bill's pot withdrawal never.
@@ -1835,7 +1850,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
         }
         // a payment to your partner that isn't a regular one (your half of something, paying them back): settling up
         // between you, never spending (unless you logged it yourself as a payment, which it's then linked to)
-        if (!t.card && namesPartner(t) && t.date >= st && !linkPick[t.id] && settleUp(t, mine)) return;
+        if (!t.card && (namesPartner(t) || theirFirst(t)) && t.date >= st && !linkPick[t.id] && settleUp(t, mine)) return;
       } else {
         // money coming in: a refund counts against its budget; your pay is checked against what was expected
         if (!t.card) {
@@ -1852,6 +1867,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
           // money from your partner is never your pay, however much it is. A regular payment from them (their rent share)
           // is in the plan already; anything else is them settling up with you
           if (!mine && namesPartner(t) && t.date >= st && !partnerPlanned(t) && settleUp(t, null)) return;
+          // (one your partner's bank feed took as settling up, under a name that isn't theirs: that, even when an earlier
+          // read kept it as other money in, unless you've said what it is since)
+          if (!namesPartner(t) && t.date >= st && theirFirst(t) && settleUp(t, mine)) return;
           if (mine || namesPartner(t)) return;
           var pi = payIn(t);
           if (pi) { usedOcc[pi.o.key] = true; if (!same(-t.amount, pi.o.amount)) exception(pi.i.id, pi.o.orig, -t.amount, "from " + label, t.id); if (!pi.i.isPay) dayChange(pi.o, t.date, t.id); paidMark(pi.i.id, pi.o.orig, t.id); }

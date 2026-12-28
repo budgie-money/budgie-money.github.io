@@ -2903,5 +2903,44 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   ok("MAINMAP: the current account itself can be matched to it", G.call({key: G.kE, action: "bank.map", extId: "acc_00009main", account: "e-main"}).ok === true);
   ok("MAINMAP: and once the current account is matched elsewhere, the main account is free", G.call({key: G.kE, action: "bank.map", extId: "acc_00009main", account: ""}).ok === true && G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-main"}).ok === true);
 }
+// ================= round 3 sweep 2: a payment between you under a name that isn't your partner's =================
+// Her bank says "Ethan Example" (his id is in it); his says "MISS S EXAMPLE" (hers isn't). Her feed takes it as
+// settling up; his read finds her settlement for it, whichever side reads first, rather than "other money in" to check.
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const readS = (G, txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns.map(t => Object.assign({acc: "sacc-0001", pending: false, declined: false, reversed: false, card: false, pot: "", load: false, category: "general"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const sets = G => grow(G, "settlements").filter(live), liveTx = G => grow(G, "transactions").filter(live).filter(r => r.bankId);
+  const snap = G => JSON.stringify(["transactions", "settlements", "exceptions", "moves"].map(t => grow(G, t).map(r => [r.id, r.deleted, r.amount, r.bankId, r.updated])));
+  NOW = RealDate.parse("2026-12-20T12:00:00Z");
+  const sOut = {id: "sfi-miss", date: "2026-12-19", amount: 37.25, name: "Ethan Example"}, eIn = {id: "tx_miss", date: "2026-12-19", amount: -37.25, name: "MISS S EXAMPLE"};
+  [["her side first", (G) => { readS(G, [sOut]); readE(G, [eIn]); }], ["his side first", (G) => { readE(G, [eIn]); readS(G, [sOut]); NOW += 1000; readE(G, [eIn]); }]].forEach(([how, run]) => {
+    const G = bankEnv(); run(G);
+    const st = sets(G);
+    ok("UNNAMED (" + how + "): one settlement, from both banks", st.length === 1 && st[0].from === "sophie" && st[0].to === "ethan" && Math.abs(st[0].amount - 37.25) < 0.001 && String(st[0].bankId).split(",").sort().join(",") === "ethan:tx_miss,sophie:sfi-miss", st);
+    ok("UNNAMED (" + how + "): nothing left as other money in to check", !liveTx(G).some(r => r.bankId === "tx_miss"), liveTx(G));
+    G.c.CACHE_ = {}; const d = B.load(G.c.allTables_(), "2026-12-20");
+    ok("UNNAMED (" + how + "): between you, it's counted once", Math.abs(B.between(d, "ethan", "2026-12-20").net - B.between(d, "sophie", "2026-12-20").net * -1) < 0.001, [B.between(d, "ethan", "2026-12-20").net, B.between(d, "sophie", "2026-12-20").net]);
+    const before = snap(G); NOW += 1000; readS(G, [sOut]); readE(G, [eIn]);
+    const after = snap(G); ok("UNNAMED (" + how + "): reading both again changes nothing", after === before, (() => { const a = JSON.parse(before), b = JSON.parse(after); const out = []; a.forEach((t, i) => { const bs = JSON.stringify(b[i]); t.forEach(r => { if (!bs.includes(JSON.stringify(r))) out.push(["before", i, r]); }); b[i].forEach(r => { if (!JSON.stringify(t).includes(JSON.stringify(r))) out.push(["after", i, r]); }); }); return out; })());
+  });
+  // money in under another name with nothing from her bank: still other money in to check (a friend paying him back)
+  {
+    const G = bankEnv(); readE(G, [eIn]);
+    ok("UNNAMED: with nothing from her bank it's still other money in to check", !sets(G).length && liveTx(G).some(r => r.bankId === "tx_miss" && r.review));
+  }
+  // a settlement she logged on her phone (not her bank feed) can't turn his money in into settling up
+  {
+    const G = bankEnv(); G.call({key: G.kS, ops: [{op: "put", table: "settlements", row: {id: "s-phone", date: "2026-12-19", from: "sophie", to: "ethan", amount: 37.25}}]});
+    readE(G, [eIn]);
+    ok("UNNAMED: one she only logged on her phone doesn't take it", liveTx(G).some(r => r.bankId === "tx_miss") && !String((sets(G).find(s => s.id === "s-phone") || {}).bankId || "").includes("ethan:"), {tx: liveTx(G), sets: sets(G)});
+  }
+  // the other way: he pays her under a name that isn't hers, and her bank took it first
+  {
+    const G = bankEnv(); readS(G, [{id: "sfi-in", date: "2026-12-19", amount: -18.4, name: "ETHAN EXAMPLE"}]); readE(G, [{id: "tx_out", date: "2026-12-19", amount: 18.4, name: "S EXAMPLE"}]);
+    const st = sets(G);
+    ok("UNNAMED: his payment out to her under another name is the settlement her bank made, not spending", st.length === 1 && st[0].from === "ethan" && st[0].to === "sophie" && String(st[0].bankId).split(",").sort().join(",") === "ethan:tx_out,sophie:sfi-in" && !liveTx(G).some(r => r.bankId === "tx_out"), {st, tx: liveTx(G)});
+  }
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
