@@ -2498,6 +2498,9 @@
     // days before it goes is needed in that pot until then)
     outgoings(db, p, per, date).forEach(function (r) {
       if (r.kind === "payment" || r.status === "paid" || r.status === "skipped" || r.date >= per.next) return;
+      // (a repayment that pays off a credit card of yours, Monzo Flex say, is part of what's owed on it, which the card's
+      // pot already holds below: counted once, so the Flex pot matches the Flex balance)
+      var cr = r.kind === "bill" && db.byId[(db.byId[r.item] || {}).creditAccount]; if (cr && cr.kind === "credit" && cr.owner === p) return;
       var amt = r.pool ? (r.pool.closed ? 0 : Math.max(0, (+r.pool.estimate || 0) - (+r.pool.actual || 0))) : (r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount);
       if (!(amt > 0.004)) return;
       var acc = r.account || main, h = holdOf(db, acc), at = h && diff(date, r.date) > holdDays(db, acc) ? h : acc;

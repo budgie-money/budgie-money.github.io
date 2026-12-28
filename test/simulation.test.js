@@ -50,7 +50,7 @@ const t = {
   bills: [
     {id: "e-rent", person: "ethan", name: "Rent", amount: 900, account: "e-bills", unit: "month", on: "1", shift: "next working day", start: "2026-11-01", split: "rent"},
     {id: "e-phone", person: "ethan", name: "Phone", amount: 18, account: "e-bills", unit: "month", on: "12", start: "2026-11-01"},
-    {id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 0, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"},
+    {id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 40, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"},
     {id: "e-flat", person: "ethan", name: "Flat bills", amount: 220, variable: true, account: "e-bills", unit: "month", on: "1", start: "2026-11-01", split: "half", pool: "2026-10-16"},
     {id: "e-chal-b", person: "ethan", name: "1p saving challenge", amount: 0.01, dailyIncrease: 0.01, account: "e-main", toAccount: "e-chal", unit: "day", start: "2027-01-01", end: "2027-12-31"},
     {id: "s-gym", person: "sophie", name: "Gym", amount: 30, account: "s-main", unit: "month", on: "3", start: "2026-11-01"}

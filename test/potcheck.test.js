@@ -240,5 +240,17 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
     ok("I've done these, " + off + " days after payday: next payday's plan is as if ticked", near(done.remainder, ticked.remainder) && done.catchUp.length === 0, [done, ticked]); });
 }
 
+// --- the Flex pot holds what's owed on Flex, once: a monthly Flex repayment with an amount is part of it, not more
+{
+  [0, 100, 300].forEach(instalment => {
+    const {pc} = run(t => {
+      t.accounts.push({id: "e-flexpot", owner: "ethan", name: "Flex pot", kind: "pot", order: 7}, {id: "e-flex", owner: "ethan", name: "Flex", kind: "credit", order: 8});
+      t.bills.push({id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: instalment, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"});
+      bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 400, "e-car": 160, "e-emergency": 400, "e-flexpot": 0, "e-flex": -300});
+    });
+    ok("Flex repayment of £" + instalment + ": the Flex pot needs the £300 owed, no more", near(acc(pc, "e-flexpot").need, 300) && move(pc, "e-main", "e-flexpot") && near(move(pc, "e-main", "e-flexpot").amount, 300), [acc(pc, "e-flexpot").needs, pc.moves]);
+  });
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
