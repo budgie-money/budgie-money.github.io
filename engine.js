@@ -1118,7 +1118,9 @@
       var earlyKeep = dict(); if (db.byBalance) earlyPayIn(db, p, dayBefore).forEach(function (e) { earlyKeep[e.account] = round((earlyKeep[e.account] || 0) + e.amount); });
       // (and money lent by someone outside Budgie that Pots keeps in Main for what it's for, while it's still kept then)
       var lentKeep = 0; if (db.byBalance && upcoming) { var pcL = potCheck(db, p, db.today), lentThen = 0; lentFor(db, p, dayBefore).forEach(function (x) { lentThen += x.amount; }); if (pcL && pcL.lent > 0.004) lentKeep = round(Math.min(pcL.lent, lentThen)); }
-      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe + lentKeep : 0) + (earlyKeep[accId] || 0); };
+      // (and in Budgie 2, the buffer your spare rules keep in Main: Pots keeps it there on payday, so it isn't left over)
+      var bufKeep = 0; if (db.byBalance && !first) { var sr = spareRules(db, p, from); if (sr) bufKeep = round(Math.max(0, +sr.buffer || 0)); }
+      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe + lentKeep + bufKeep : 0) + (earlyKeep[accId] || 0); };
       // moves still on the To do count as done, so a forgotten tick doesn't ask for the money twice;
       // but a balance checked on or after the move already includes it, so that side is left alone
       var vd=dict(),vbank=dict(),vtime=dict();db.valuations.forEach(function(v){if(v.date<=dayBefore&&(v.date>(vd[v.account]||"")||v.date===vd[v.account]&&(+v.updated||0)>=(vtime[v.account]||0))){vd[v.account]=v.date;vtime[v.account]=+v.updated||0;vbank[v.account]=/^bk-/.test(String(v.id));}});
