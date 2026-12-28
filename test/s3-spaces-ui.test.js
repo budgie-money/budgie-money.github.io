@@ -1,4 +1,4 @@
-// Someone whose bank calls them Spaces reads "space" on Pots and in the weekly check-in, never "pot".
+// Someone whose bank calls them Spaces reads "Space" (as her bank writes it) on Pots and in the weekly check-in, never "pot".
 // Made-up household only (test/server.js).
 const {chromium} = require("playwright"), links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -15,12 +15,12 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
     ok("(the made-up Sophie's bank calls them Spaces)", /space/i.test(await p.evaluate(() => BudgieApp.db().people.filter(x => x.id === "sophie")[0].potWord)));
     await tap(p, "tab", "pots"); await p.waitForTimeout(150);
     const head = await p.locator("#main .n-quiet").first().innerText();
-    ok("Pots says space, not pot", /(What each space has|Each space against)/.test(head) && !/\bpot\b/i.test(head), head);
+    ok("Pots says Space, not pot", /(What each Space has|Each Space against)/.test(head) && !/\bpot\b/i.test(head), head);
     // the check-in, once the moves are made
     await p.evaluate(() => { const pc = window.Budgie.potCheck(BudgieApp.db(), "sophie", "2026-12-10"); pc.moves.forEach((m, i) => BudgieApp.put("moves", {id: "mv-s3-" + i, date: "2026-12-10", person: "sophie", from: m.from, to: m.to, amount: m.amount, key: "check:2026-12-10:" + m.from + ":" + m.to})); });
     await tap(p, "go", "checkin"); await p.waitForTimeout(150);
     const ci = await p.locator("#main").innerText();
-    ok("the check-in says every space has what it needs", /Every space has what it needs/.test(ci) && !/Every pot/.test(ci), ci);
+    ok("the check-in says every Space has what it needs", /Every Space has what it needs/.test(ci) && !/Every pot/.test(ci), ci);
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }

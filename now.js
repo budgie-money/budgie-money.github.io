@@ -39,8 +39,9 @@
       var btn = function (label, a, v, cls) { return '<button type="button" class="btn ' + (cls || "") + '" data-a="' + a + '"' + (v !== undefined ? ' data-v="' + E(v) + '"' : "") + ">" + E(label) + "</button>"; };
       var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };
       var short = function (d, id) { var n = nameOf(d, id); return n === "Main" ? "Main" : n.replace(/ (pot|Space)$/i, ""); };
-      // the person's own word for a pot ("pot", or "Space" at Starling), as they write it, for mid-sentence
-      var pw = function (plural) { var w = A.potWord ? A.potWord(plural) : plural ? "pots" : "pot"; return String(w).toLowerCase(); };
+      // the person's own word for a pot ("pot", or "Space" at Starling), as they and their bank write it, mid-sentence too
+      // (so "every Space" next to "Rent & bills Space" and the Spaces tab, never a mix of the two)
+      var pw = function (plural) { return A.potWord ? A.potWord(plural) : plural ? "pots" : "pot"; };
       var partnerName = function () { var q = A.partner(); return q ? (A.person(q).name || "your partner") : ""; };
       // something that goes every day (the 1p challenge) is one line, not thirty: "1p saving challenge, 35 days"
       var collapse = function (lines) {
@@ -659,7 +660,7 @@
           (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
         var moves = movesCard(pc, d);
         var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">Even after the moves. The Pots tab shows where.</p>') : "";
-        return top + short + (moves || A.card('<h2>No moves to make</h2><p class="n-quiet">Every ' + E(potsWord().toLowerCase().replace(/s$/, "")) + " has what it needs until payday.</p>"));
+        return top + short + (moves || A.card('<h2>No moves to make</h2><p class="n-quiet">Every ' + E(pw()) + " has what it needs until payday.</p>"));
       };
 
       // ---------- More: everything else, in five plain groups ----------
@@ -685,7 +686,7 @@
 
       // ---------- How it works: a short tour of these screens (the old one is about the old layout's screens) ----------
       if (A.tour) A.tour(function () {
-        var q = partnerName(), pw = potsWord(), one = pw.toLowerCase().replace(/s$/, "");
+        var q = partnerName(), pw = potsWord(), one = A.potWord ? A.potWord() : "pot";
         var bar = function (pct, mark) { return '<span class="bar"><i style="width:' + pct + '%"></i><b style="left:' + mark + '%"></b></span>'; };
         var cards = [
           {t: "Home", s: "Home tells you if you\u2019re OK. It shows what is left to spend until payday.",
