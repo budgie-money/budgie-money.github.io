@@ -22,7 +22,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
       }
       await p.click('[data-a="editsave"]'); await p.waitForTimeout(120);
       const r = await p.evaluate(nm => ({toast: document.querySelector("#toast").innerText, view: BudgieApp.S.view.s, row: Object.values(BudgieApp.S.data.tables).flat().filter(x => x && x.name === nm && !x.deleted).pop() || null, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f || "" : ""}), String(vals.name || "").trim());
-      if (r.view === "edit") await p.evaluate(() => BudgieApp.go("today"));
+      // (a refused form is left without saving: it asks first, since its changes weren't saved)
+      if (r.view === "edit") await p.evaluate(() => { BudgieApp.go("today"); const b = document.querySelector('#sheets [data-a="editleave"]'); if (b) b.click(); });
       return r;
     };
     const refused = (label, r, re, field) => { ok(label + ": not saved", !r.row && r.view === "edit", r); ok(label + ": says why", re.test(r.toast), r.toast); if (field) ok(label + ": the box gets the focus", r.focus === field, r.focus); };
