@@ -747,16 +747,18 @@
     });
     var bills = lns.length ? " for shared bills and payments" : "", line = bt.owedToMe > 0.004 ? esc(qp.name) + " owes you " + M(bt.owedToMe) + bills : bt.iOwe > 0.004 ? "You owe " + esc(qp.name) + " " + M(bt.iOwe) + bills : lns.length ? "Nothing owed on shared bills and payments" : "Nothing owed either way";
     html += '<h2 class="h2">Between you two' + infoBtn("between") + "</h2>" + card('<div class="row"><span style="font-weight:800;font-size:18px">' + line + "</span></div>" + loanLines +
-      (mo && (mo.bills || mo.paidIn || mo.paidOut) ? '<div class="banner small">This month so far: shared bills ' + M(mo.bills) + ". " + (mo.theirShare ? esc(qp.name) + "'s share " + M(mo.theirShare) + ", paid " + M(mo.paidIn) + (mo.paidIn > mo.theirShare + 0.004 ? " (some for bills still to come)" : "") + ". " : "") + (mo.myShare ? "Your share " + M(mo.myShare) + ", paid " + M(mo.paidOut) + (mo.paidOut > mo.myShare + 0.004 ? " (some for bills still to come)" : "") + "." : "") + "</div>" : "") +
+      // (the month named, as it is a calendar month; each share said with what's been paid towards it, in whole sentences)
+      (mo && (mo.bills || mo.paidIn || mo.paidOut) ? '<div class="banner small">So far in ' + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+now.slice(5, 7) - 1] + ", the shared bills came to " + M(mo.bills) + ". " + (mo.theirShare ? esc(qp.name) + "\u2019s share is " + M(mo.theirShare) + ", and " + esc(shortName(qp.name)) + " has paid " + M(mo.paidIn) + (mo.paidIn > mo.theirShare + 0.004 ? ". Some of it is for bills still to come" : "") + ". " : "") + (mo.myShare ? "Your share is " + M(mo.myShare) + ", and you\u2019ve paid " + M(mo.paidOut) + (mo.paidOut > mo.myShare + 0.004 ? ". Some of it is for bills still to come" : "") + "." : "") + "</div>" : "") +
       (bt.owedToMe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="in">' + esc(shortName(qp.name)) + " has paid me</button>" : bt.iOwe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="out">I\'ve paid ' + esc(shortName(qp.name)) + "</button>" : ""));
     B.loans(d, p, now).forEach(function (l) { if (l.left > 0.004) html += loanCard(l, false); });
     var shared = d.bills.filter(function (b) { return b.split; });
     if (shared.length) html += card('<h2>Shared bills</h2><div class="list" style="margin-top:6px">' + shared.map(function (b) {
       // (an estimate the real bills count against: how far this bills month has got, and how the last one settled)
       var pmNow = B.poolOn(d, b) ? B.poolMonthAt(d, b, now) : null;
-      if (pmNow) return li(esc(b.name), esc(qp.name) + "’s estimated share · " + M(pmNow.estimate) + " total · " + M(pmNow.actual) + " paid so far", num(M(B.shareOf(d,b.split,q,pmNow.estimate,b.person,pmNow.start))), "pool", b.id+"|"+pmNow.start);
+      // (the figure on the right is their share, so the line under it says so, and what yours is, in plain sentences)
+      if (pmNow) return li(esc(b.name), esc(qp.name) + "’s share of about " + M(pmNow.estimate) + ". " + M(pmNow.actual) + " paid so far.", num(M(B.shareOf(d,b.split,q,pmNow.estimate,b.person,pmNow.start))), "pool", b.id+"|"+pmNow.start);
       var amt = B.amountAt(d,b,now), other=B.shareOf(d,b.split,q,amt,b.person,now);
-      return li(esc(b.name), esc(qp.name) + "’s share · " + M(amt) + " total · your share " + M(B.shareOf(d,b.split,p,amt,b.person,now)), num(M(other)));
+      return li(esc(b.name), esc(qp.name) + "’s share of " + M(amt) + ". Yours is " + M(B.shareOf(d,b.split,p,amt,b.person,now)) + ".", num(M(other)));
     }).join("") + "</div>");
     B.goals(d, p, now).filter(function (g) { return String((d.byId[g.id] || {}).owners || "").split(/[,\s]+/).filter(Boolean).length > 1; }).forEach(function (g) { html += goalCard(g); });
     return html;

@@ -1184,11 +1184,14 @@
         box.innerHTML = oldPartner();
         if (box.firstElementChild) box.firstElementChild.remove();
         // (figures worked out on another day, the last time this phone synced, say so)
-        var next = (sm.nextPay ? 'Next payday · ' + B.nice(sm.nextPay) : "") + (sm.asOf && sm.asOf !== now() ? (sm.nextPay ? " · " : "") + "As of " + B.nice(sm.asOf) : "");
+        var next = (sm.nextPay ? "Next payday: " + B.nice(sm.nextPay) + "." : "") + (sm.asOf && sm.asOf !== now() ? (sm.nextPay ? " " : "") + "Figures from " + B.nice(sm.asOf) + "." : "");
         var overview = '<section id="c-partner"><div class="card"><div class="row"><h2>' + E(A.person(q).name) + '</h2></div><p class="small muted">' + E(next) + '</p><div class="list c-partner-overview">';
         overview += sm.mainBalance ? A.li("Current account", "Last balance · " + E(B.nice(sm.mainBalance.date)), A.num(M(sm.mainBalance.amount))) : A.li("Current account", "Bank balance isn’t shared", "");
-        // (headed as their own Home is: what's left to spend, with Unplanned beside it)
-        if (sm.leftToSpend !== undefined) overview += A.li("Left to spend", sm.unplannedLeft > 0.004 ? "+ " + M(sm.unplannedLeft) + " Unplanned" : "", A.num(M(sm.leftToSpend)));
+        // (headed as their own Home is: what's left to spend until payday, with Unplanned beside it; worked out by the
+        // engine with Home's rule, or from the shared areas by the same rule if an older phone sent the summary)
+        var spendTiles = (sm.tiles || []).filter(function (x) { return /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && !/unplanned/i.test(String(x.name)); });
+        if (sm.leftToSpend !== undefined) overview += A.li("Left to spend", "Until payday" + (sm.unplannedLeft > 0.004 ? ", plus " + M(sm.unplannedLeft) + " Unplanned" : ""), A.num(M(sm.leftToSpend)));
+        else if (!A.classic && spendTiles.length) overview += A.li("Left to spend", "Until payday", A.num(M(B.round(spendTiles.reduce(function (t, x) { return t + Math.max(0, +x.left || 0); }, 0)))));
         else if(sm.accumulated) overview+=A.li("Built up to spend","Grows by "+M(sm.accumulated.daily)+" a day"+(sm.accumulated.cashLimited?", up to what's in the bank":""),A.num(M(sm.accumulated.available)));
         else if (sm.safe !== undefined) overview += A.li("Daily guide", "What can be spent each day", A.num(M(sm.safe)));
         if (sm.billDetails && sm.billDetails.length) overview += '<details class="trust-details"><summary>Bill breakdown · ' + M(sm.billDetails.reduce(function(n,l){return n+l.amount;},0)) + '</summary><div class="list">' + sm.billDetails.map(function(l){return A.li(E(l.name), E(l.date ? B.nice(l.date) : "Set aside this payday") + (l.estimate ? " · estimate" : ""), A.num(M(l.amount)));}).join("") + '</div></details>';
