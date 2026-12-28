@@ -396,8 +396,9 @@
     $("#main").innerHTML = (S.newVersion && !demoOn() ? '<button type="button" class="banner li" data-a="reload" style="padding:10px 14px;border:0"><span class="grow"><span class="what">A new version of Budgie is ready</span><span class="why">Tap to update. It takes a second.</span></span></button>' : "") + (demoOn() ? '<button type="button" class="banner demo li" data-a="demoinfo" style="padding:10px 14px;border:0;color:var(--accent-ink)"><span class="grow"><span class="what">Show and tell is on</span><span class="why" style="color:inherit;opacity:.9">Made-up people and money. Tap to switch person or turn it off.</span></span></button>' : "") + (S.bankSyncing ? '<div class="banner small" role="status">' + esc(S.bankSyncing) + "</div>" : "") + html;
     // the first time on this phone: a short walkthrough (it comes first; the things to check follow)
     if (false && S.view.s === "today" && !S.ui.tourShown && !sheetOpen() && S.lastSync && tourDue()) { S.ui.tourShown = true; setTimeout(function () { if (!sheetOpen() && S.view.s === "today" && tourDue()) { LS.set(tourKey(), true); S.ui.tourI = 0; tourSheet(); } else S.ui.tourShown = false; }, 500); }
-    // once a day, until they're all confirmed, pop up the figures Budgie guessed
-    if (S.view.s === "today" && !S.ui.checkShown && !sheetOpen() && !tourDue() && S.lastSync && LS.get("budgie.checkSeen", "") !== todayIso() && checkList().length) {
+    // once a day, until they're all confirmed, pop up the figures Budgie guessed (the old layout only: Budgie 2 never
+    // opens on a list to check, its Home has one quiet line for them instead)
+    if (CLASSIC && S.view.s === "today" && !S.ui.checkShown && !sheetOpen() && !tourDue() && S.lastSync && LS.get("budgie.checkSeen", "") !== todayIso() && checkList().length) {
       S.ui.checkShown = true; LS.set("budgie.checkSeen", todayIso()); setTimeout(function () { if (!sheetOpen() && S.view.s === "today") checksSheet(); }, 500);
     }
   }

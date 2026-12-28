@@ -261,7 +261,9 @@
         // (payments from the bank file themselves: they're on Home to change in one tap, never a list to work through)
         var unfiled = (A.reviewRows ? A.reviewRows() : []).filter(function (x) { return !x.budget && +x.amount > 0 && !x.billId; });
         if (unfiled.length && !hasMoves) items.push(['<b>' + unfiled.length + (unfiled.length === 1 ? " payment" : " payments") + "</b> Budgie couldn't place", "nPay", unfiled[0].id, "Choose"]);
-        try { (B.checks(d, p, today()) || []).forEach(function (c) { if (c && c.t && items.length < 5) items.push([E(c.t), c.a || "go", c.v || "checks", "Open"]); }); } catch (e) {}
+        // (the figures Budgie guessed when it was set up: one quiet line, never a sheet that pops up over Home)
+        var guessed = []; try { guessed = (B.checks(d, p, today()) || []).filter(function (c) { return c && c.text; }); } catch (e) { guessed = []; }
+        if (guessed.length && !S.prefs.demo) items.push(["<b>" + (guessed.length === 1 ? "One figure" : guessed.length + " figures") + "</b> Budgie guessed when it was set up", "go", "checks", "Check"]);
         var pc = pc0;
         if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
         if (!items.length) return "";
