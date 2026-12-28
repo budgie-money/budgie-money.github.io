@@ -583,7 +583,7 @@
           say = r.holds ? "Keeps the bills money until a few days before each bill, then it goes to " + short(d, r.holds) + "." : "Pays the bills. Each one's money arrives from " + short(d, r.holder) + " a few days before.";
           if (other) say += " Together they have " + B.money(B.round(r.has + other.has)) + (g >= -PC_MIN0 ? ", enough for every bill until payday." : ", " + B.money(-g) + " short of the bills until payday.");
         }
-        else if (r.role === "main" && !pc.short && pc.moves.length && Math.abs(r.after - r.has) > 0.004) say = M(r.after) + " once the moves are made, which is what it needs";
+        else if (r.role === "main" && !pc.short && pc.moves.length && Math.abs(r.after - r.has) > 0.004) say = M(r.after) + " once the moves are made" + (r.after > r.keep + PC_MIN0 ? ", " + M(B.round(r.after - r.keep)) + " more than it needs" : ", which is what it needs");
         else if (r.status === "short" && !pc.short && pc.moves.some(function (m) { return m.to === r.id; })) { say = M(-r.diff) + " to come from the moves"; cls = "due"; }
         else if (r.status === "short") say = M(-r.diff) + " short of what it needs";
         else if (r.status === "extra") say = M(r.diff) + " more than it needs";
