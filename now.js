@@ -522,6 +522,7 @@
       ACT.nMoves = function () { var pc = check(), d = db(); var c = movesCard(pc, d, true); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">Every ' + E(pw()) + ' has what it needs.</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
       // one area: a chart of spending so far against an even pace and the most there is, and its payments
       ACT.nArea = function (id) {
+        var all = S.ui.areaAll === id; S.ui.areaAll = "";
         var d = db(), p = me(), ar = areas(d, p), x = ar.tiles.filter(function (t0) { return t0.id === id; })[0], b = d.byId[id]; if (!x || !b) return;
         var per = ar.per, len = Math.max(1, B.diff(per.start, per.next)), upto = Math.min(len, B.diff(per.start, today()) + 1), pts = [];
         for (var i = 0; i <= upto; i++) pts.push(B.spentOn ? B.spentOn(d, p, b, per.start, B.addDays(per.start, i)) : 0);
@@ -538,7 +539,9 @@
         // so the list adds up to what's spent)
         var bud = function (t0) { if (t0.budget === id) return true; var tb = d.byId[t0.budget]; return !!tb && tb.person !== b.person && String(tb.name).toLowerCase() === String(b.name).toLowerCase(); };
         var pays = d.transactions.filter(function (t0) { return !t0.deleted && !t0.partOf && bud(t0) && t0.date >= per.start && t0.date < per.next && Math.abs(share(d, p, t0)) > 0.004; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
-        var list = pays.slice(0, 8).map(function (t0) {
+        // (every payment this pay month can be seen: the first eight, then the rest in one tap, under what's spent in all)
+        var shown = all ? pays : pays.slice(0, 8);
+        var list = shown.map(function (t0) {
           var mine = t0.person === p, sh = share(d, p, t0), part = Math.abs(sh - (+t0.amount || 0)) > 0.004;
           var sub = day(t0.date) + (!mine ? ", " + (A.person(t0.person).name || "your partner") + " paid" : "") + (part ? ", your share of " + M(t0.amount) : "");
           return '<' + (mine ? 'button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"' : 'div class="n-pay"') + '><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(sh) + '</span><span class="s">' + E(sub) + "</span></" + (mine ? "button" : "div") + ">";
@@ -547,9 +550,12 @@
         var cvLine = cvs.length ? '<p class="n-quiet" style="margin:2px 0 0">' + E(M(x.absorbed) + " of it covered going over in " + cvs.map(function (c0) { return c0.name + " (" + M(c0.amount) + ")"; }).join(" and ") + ".") + "</p>" : x.covered > 0.004 ? '<p class="n-quiet" style="margin:2px 0 0">' + E("It went " + M(x.covered) + " over, and " + x.coverName + " covered it.") + "</p>" : "";
         A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + cvLine + svg +
           '<p class="n-legend"><span><i class="n-key act"></i>Spent so far</span>' + (x.mode === "oneoff" ? "" : '<span><i class="n-key pace"></i>Spending evenly</span>') + '<span><i class="n-key cap"></i>The budget</span></p>' +
-          (list ? '<div class="n-pays" style="margin-top:10px">' + list + "</div>" : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
+          (list ? '<h3 class="n-h3">' + M(x.spent) + " spent so far" + (pays.length > 1 ? ", " + pays.length + " payments" : "") + '</h3><div class="n-pays" style="margin-top:4px">' + list + "</div>" +
+            (pays.length > shown.length ? '<button type="button" class="n-more" data-a="nAreaAll" data-v="' + E(id) + '">Show all ' + pays.length + " payments</button>" : "") : '<p class="n-quiet">Nothing spent from it yet this pay month.</p>') +
           '<div class="two fit" style="margin-top:12px">' + btn("Change the budget", "edit", "budgets:" + id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
+      // (and the ninth payment, the first one that wasn't shown, takes the focus, so the list carries on where it was)
+      ACT.nAreaAll = function (id) { S.ui.areaAll = id; ACT.nArea(id); setTimeout(function () { var el = document.querySelectorAll("#sheets .n-pays > *")[8]; if (el) { if (el.tabIndex < 0) el.tabIndex = -1; el.focus(); el.scrollIntoView({block: "center"}); } }, 90); };
       // an Unplanned budget: money for the things you didn't plan, that builds up while it isn't needed
       ACT.nAddUn = function () {
         var d = db(), p = me(), fun = d.budgets.filter(function (b) { return b.person === p && /fun|spend/i.test(b.name); })[0];
