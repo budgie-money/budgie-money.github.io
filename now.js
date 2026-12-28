@@ -54,6 +54,8 @@
         });
         return out;
       };
+      // a payment out, by name; a repayment says what it's for ("Pay Ethan back: Sofa"), so two IOUs never read the same
+      var outName = function (r) { return r.kind === "loan" && r.category ? r.name + ": " + r.category : r.name; };
       var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
 
       var css = document.createElement("style");
@@ -184,10 +186,11 @@
       // ---------- the next seven days: what goes out and what comes in ----------
       function weekCard(d, p, span, bare) {
         var end = B.addDays(today(), span || 8), lines = [];
-        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) lines.push({what: r.name, amount: +r.amount, date: r.date, kind: "out"}); });
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) lines.push({what: outName(r), amount: +r.amount, date: r.date, kind: "out"}); });
         d.income.forEach(function (i) { if (i.person !== p) return; B.occurrences(d, i, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: i.name, amount: -o.amount, date: o.date, kind: "in"}); }); });
         d.transfers.forEach(function (t) { if (t.to !== p || t.from === p) return; B.occurrences(d, t, today(), end).forEach(function (o) { if (!o.paid && !o.skipped) lines.push({what: (A.person(t.from).name || "") + "'s " + String(t.name || "payment").toLowerCase(), amount: -o.amount, date: o.date, kind: "in"}); }); });
-        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) { (l.plan || []).forEach(function (r) { if (!r.paid && r.date >= today() && r.date < end) lines.push({what: (l.lender === p ? (A.person(l.borrower).name || "") + " pays you back (" + l.name + ")" : "You pay back " + l.name), amount: l.lender === p ? -(r.left || r.amount) : (r.left || r.amount), date: r.date, kind: l.lender === p ? "in" : "out"}); }); });
+        // (repayments coming in; the ones you make are payments out above, listed once)
+        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) { if (l.lender !== p) return; (l.plan || []).forEach(function (r) { if (!r.paid && r.date >= today() && r.date < end) lines.push({what: (A.person(l.borrower).name || "") + " pays you back: " + l.name, amount: -(r.left || r.amount), date: r.date, kind: "in"}); }); });
         lines.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
         lines = collapse(lines);
         var rows = lines.map(function (n) { return "<tr><td>" + E(n.what) + '<span class="sub">' + (n.many ? "Every day" : day(n.date)) + "</span></td><td>" + (n.amount < 0 ? "+" + M(-n.amount) : "−" + M(n.amount)) + "</td></tr>"; }).join("");
@@ -278,7 +281,7 @@
       V.checkin = function () {
         var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = pc ? pc.moves.filter(function (m) { return !done(m); }) : [];
         var end = B.addDays(today(), 7), bills = [];
-        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) bills.push({what: r.name, amount: +r.amount, date: r.date}); });
+        B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && +r.amount > 0) bills.push({what: outName(r), amount: +r.amount, date: r.date}); });
         bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
         var steps = [
           {ok: true, t: "Payments: filed for you", d: "Anything in the wrong place? Tap it on Home to move it.", b: ""},
@@ -424,11 +427,13 @@
         // every item counts, credits too, so the two parts always add up to the whole amount
         var its = (l.items || []).filter(function (x) { return Math.abs(+x.share || 0) > 0.004; }), phone = its.filter(function (x) { return /phone/i.test(x.name) && (+x.share || 0) > 0; }), rest = its.filter(function (x) { return phone.indexOf(x) < 0; });
         var sum = function (a) { return B.round(a.reduce(function (t0, x) { return t0 + (+x.share || 0); }, 0)); }, whose = mine ? "your" : (other ? other + "\u2019s" : "their");
-        if (!its.length) return l.notes ? l.notes.split(/[.;\n]/)[0] : "";
+        // (no items: its notes, or failing that its name, so every IOU says what it's for)
+        if (!its.length) { var note = l.notes ? l.notes.split(/[.;\n]/)[0].trim() : ""; return note || (l.name ? "It's for: " + l.name + "." : ""); }
         if (!phone.length) return "It's for " + (rest.length === 1 ? rest[0].name : rest.length + " things") + " (" + M(sum(rest)) + ").";
-        // (named from what the rest is: furniture if any of it is, else the one thing, else how many things)
-        var furn = rest.some(function (x) { return /sofa|drawer|wardrobe|bookcase|table|chair|stand|bed|desk|shel|ikea|furniture/i.test(x.name); });
-        var restName = furn ? "the furniture and other bits" : rest.length === 1 ? rest[0].name : rest.length + " other things";
+        // (named from what the rest is: the furniture if all of it is, the furniture and other things if some of it is,
+        // else the one thing, else how many things)
+        var isFurn = function (x) { return /sofa|drawer|wardrobe|bookcase|table|chair|stand|bed|desk|shel|ikea|furniture/i.test(x.name); }, furn = rest.filter(isFurn).length;
+        var restName = furn && furn === rest.length && rest.length > 1 ? "the furniture" : furn ? "the furniture and other things" : rest.length === 1 ? rest[0].name : rest.length + " other things";
         return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and " + restName + " (" + M(sum(rest)) + ")" : "") + ".";
       }
       // how far along an IOU should be by now, from the engine's own repayment plan (so the last, smaller payment and
@@ -445,11 +450,15 @@
           var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
           var dd = iouDue(l, today()), behind = B.round(dd.due - l.paid);
           var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date) : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
-          return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + '</h2><span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
+          // the last repayment made, so it's plain the money arrived (a payment out to the borrower isn't one)
+          var lastPaid = (d.settlements || []).filter(function (s) { return s.loan === l.id && !s.deleted && s.from === l.borrower && s.to === l.lender && !/^loan:.+:out$/.test(String(s.key || "")) && +s.amount > 0 && s.date <= today(); })
+            .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
+          var what = iouWhat(l, !lender, other);
+          return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") + '<span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
             '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
-            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + " " + when(next.date) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ", the last " + day(last.date) : "") + ".</p>" : "") +
-            '<p class="n-quiet" style="margin:4px 0 0">' + E(iouWhat(l, !lender, other)) + "</p></button>";
+            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + " " + when(next.date) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
+            (lastPaid ? '<p class="n-quiet" style="margin:4px 0 0">Last paid: ' + M(lastPaid.amount) + " " + E(when(lastPaid.date)) + ".</p>" : "") + "</button>";
         }).join("");
       }
       // payday jobs: the moves, one line here, the list in a sheet
