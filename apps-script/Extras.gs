@@ -198,6 +198,13 @@ function exSundayModel_(db, p, today, easy) {
   var covered = pc && !pc.waiting && !(pc.short > 0.004), leftOf = function (x) { return covered && x.planLeft !== undefined ? x.planLeft : x.left; }, spendLeft = 0;
   t.tiles.forEach(function (x) { if (/^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && !/unplanned/i.test(String(x.name))) spendLeft += Math.max(0, leftOf(x)); });
   spendLeft = Budgie.round(spendLeft);
+  // (an area spending fast, by the engine's one rule, as Home's headline and its amber row say: the one heading furthest
+  // over, with how much from now keeps it on track; a weekly area says it a week, as Home does)
+  var fastLine = "", daysLeft = Math.max(1, Budgie.diff(today, t.nextPay));
+  try {
+    var fastT = null; (Budgie.fastAreas ? Budgie.fastAreas(db, p, today) : []).some(function (f) { var x = t.tiles.filter(function (y) { return y.id === f.id; })[0]; if (x && leftOf(x) > 0.004) { fastT = x; return true; } return false; });
+    if (fastT) { var wk = fastT.mode === "weekly" && daysLeft > 7; fastLine = exName_(fastT.name) + " is going a bit fast. About " + exMoney_(Math.max(0, leftOf(fastT)) / daysLeft * (wk ? 7 : 1)) + (wk ? " a week" : " a day") + " from now keeps it on track."; }
+  } catch (e) { fastLine = ""; }
   var rows = t.tiles.filter(function (x) { return x.amount > 0.004 || x.spent > 0.004; }).map(function (x) {
     var b = db.byId[x.id] || {id: x.id, name: x.name, person: p}, week = exSpent_(db, p, b, weekFrom, today), lf = leftOf(x);
     // (Easy read: two short sentences, and fewer numbers: what's left is the figure beside it)
@@ -220,12 +227,18 @@ function exSundayModel_(db, p, today, easy) {
   // (an account at your bank with money in it that isn't matched in Budgie, as Home's Needs you has it: its money and
   // the moves in and out of it are counted nowhere until it's matched. Your own bank only)
   var loose = []; try { loose = typeof bankLoose_ === "function" ? bankLoose_(p, db.settings) : []; } catch (e) { loose = []; }
-  var n = mine.length + (unplaced ? 1 : 0) + loose.length;
+  // (and everything else Home's Needs you lists, from the engine's one list, so the email and Home say the same things:
+  // a bill that was due and hasn't gone, an ISA's value to update, the sheet to put right, an IOU paid back over)
+  var sheetN = 0; try { sheetN = typeof sheetIssues_ === "function" ? sheetIssues_(p).length : 0; } catch (e) { sheetN = 0; }
+  var needs = []; try { needs = Budgie.needsYou(db, p, today, {money: exMoney_, day: nd, unplaced: unplaced, loose: loose, sheet: sheetN, banked: exBanked_(pc), pc: pc}).filter(function (x) { return x.kind !== "unplaced"; }); } catch (e) { needs = []; }
+  var nLoose = needs.filter(function (x) { return x.kind === "loose"; }).length, nOther = needs.length - nLoose;
+  var n = mine.length + (unplaced ? 1 : 0) + needs.length;
   mine.forEach(function (x) { have[x.sendKey] = true; });
   sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; })
-      .concat(loose.map(function (a) { return {label: a.name + " is at your bank but not in Budgie", sub: easy ? "Its money is not counted yet." : "Its money isn't counted anywhere yet", value: exMoney_(Math.abs(a.balance))}; })),
+      .concat(needs.map(function (x) { return x.kind === "loose" ? {label: x.short, sub: easy ? "Its money is not counted yet." : "Its money isn't counted anywhere yet", value: exMoney_(x.amount)} : {label: x.short, sub: "", value: x.short !== x.text ? exMoney_(x.amount) : ""}; })),
     // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
-    note: n ? [mine.length || unplaced ? exThingsNote_(mine, exBanked_(pc), undefined, unplaced) : "", loose.length ? (loose.length === 1 ? "Tap Match beside it on Home." : "Tap Match beside each one on Home.") : ""].filter(Boolean).join(" ") : "Nothing for you to do."});
+    note: n ? [mine.length || unplaced ? exThingsNote_(mine, exBanked_(pc), undefined, unplaced) : "", nLoose ? (nLoose === 1 ? "Tap Match beside it on Home." : "Tap Match beside each one on Home.") : "",
+      nOther ? (nLoose ? "The others are" : nOther === 1 ? "It's" : "They're") + " under Needs you on Home." : ""].filter(Boolean).join(" ") : "Nothing for you to do."});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
   for (var dd = 1; dd <= 7; dd++) {
@@ -256,7 +269,7 @@ function exSundayModel_(db, p, today, easy) {
     subject: "Your week in money: " + exMoney_(spendLeft) + " left to spend until payday",
     preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " to do." : "Nothing to do."),
     hello: "Hi " + me.name + ",", intro: easy ? "Here is your money on " + exDate_(today, true) + "." : "Here's how your money's looking this " + Budgie.nice(today).replace(/^Sun /, "Sunday, ") + ".",
-    hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." : ".")},
+    hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." : ".") + (fastLine ? " " + fastLine : "")},
     sections: sections,
     why: "You get this every Sunday because you turned on the Sunday email in Budgie. You can turn it off there in Settings."
   };

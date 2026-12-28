@@ -217,24 +217,10 @@
           '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>";
       }
       // ---------- needs you: everything else that wants a decision ----------
-      function needsYou(d, p) {
-        var items = [];
+      function needsYou(d, p, only) {
         var pc0 = check(), hasMoves = pc0 && !pc0.waiting && openMoves(pc0).length > 0;
         // (payments from the bank file themselves: they're on Home to change in one tap, never a list to work through)
         var unfiled = (A.reviewRows ? A.reviewRows() : []).filter(function (x) { return !x.budget && +x.amount > 0 && !x.billId; });
-        if (unfiled.length && !hasMoves) items.push(['<b>' + unfiled.length + (unfiled.length === 1 ? " payment" : " payments") + "</b> Budgie couldn't place", "nPay", unfiled[0].id, "Choose"]);
-        // (the figures Budgie guessed when it was set up: one quiet line, never a sheet that pops up over Home)
-        // (a Lifetime ISA or cash ISA due its monthly look is its own line, by name: it's no guess from setting up)
-        var guessed = []; try { guessed = (B.checks(d, p, today()) || []).filter(function (c) { return c && c.text; }); } catch (e) { guessed = []; }
-        var monthly = guessed.filter(function (c) { return /^(lisa|isa)-month-/.test(String(c.id)); }), worth = [];
-        guessed = guessed.filter(function (c) { return monthly.indexOf(c) < 0; });
-        monthly.forEach(function (c) { var n = B.accName(d, c.value); if (n && worth.indexOf(n) < 0) worth.push(n); });
-        if (guessed.length && !S.prefs.demo) items.push(["<b>" + (guessed.length === 1 ? "One figure" : guessed.length + " figures") + "</b> Budgie guessed when it was set up", "go", "checks", "Check"]);
-        if (worth.length && !S.prefs.demo) items.push(["Time to update what's in " + worth.map(function (n, i) { return (i ? (i === worth.length - 1 ? " and " : ", ") : "") + "<b>" + E(n) + "</b>"; }).join(""), "go", "checks", "Update"]);
-        var pc = pc0;
-        // (a repayment opens its own IOU, where it can be marked as paid; anything else opens the payments)
-        var loanIds = {}; (d.loans || []).forEach(function (l0) { if (!l0.deleted) loanIds[l0.id] = true; });
-        if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and " + (banked() ? "your bank hasn't shown it" : "it isn't marked as paid") + ". Still to pay?", loanIds[n.item] ? "nIou" : "go", loanIds[n.item] ? n.item : "payments", "See"]); }); });
         // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out
         // of it are counted nowhere, so the moves and the Monthly check are out by that much until it's matched)
         // (the bank's first current account stands for Main until it's matched, as the bank feed reads it, so it isn't one)
@@ -244,16 +230,18 @@
           var bankAccs = S.bank.connected ? S.bank.accounts : [], primary = (bankAccs.filter(function (x) { return x.kind === "main"; })[0] || {}).extId;
           loose = bankAccs.filter(function (x) { return (x.mappedTo === null || x.mappedTo === undefined) && x.extId !== primary && Math.abs(+x.balance || 0) >= 1; });
         } else loose = (S.data && Array.isArray(S.data.bankLoose) && S.data.bankLoose) || [];
-        if (!S.prefs.demo) loose.forEach(function (x) { items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
         // (something in the Google Sheet itself to put right by hand, a row pasted in twice say: one line, and the sheet says
         // what each one is and what to do)
         var fixes = (S.data && Array.isArray(S.data.sheetIssues) && S.data.sheetIssues) || [];
-        if (fixes.length && !S.prefs.demo) items.push(["<b>Your Google Sheet</b> has " + (fixes.length === 1 ? "one thing" : fixes.length + " things") + " to put right", "nSheetFix", "", "See"]);
-        // (an IOU paid back a few pennies over, the last standing order at the usual amount say: what's to give back, once,
-        // with a tap for when it's done, as Money owed says)
-        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) {
-          if (!(l.left < -0.004)) return; var other = A.person(l.lender === p ? l.borrower : l.lender).name || "your partner";
-          items.push([(l.lender === p ? "Give <b>" + M(-l.left) + "</b> back to " + E(other) : "<b>" + E(other) + "</b> gives you " + M(-l.left) + " back") + ": " + E(l.name) + " was paid back " + M(-l.left) + " over", "nIouBack", l.id, "Done"]);
+        // (the list is the engine's, the same one the Sunday email lists: only what each line's button does is Home's)
+        var list = B.needsYou(d, p, today(), {money: M, day: day, unplaced: unfiled.length && !hasMoves ? unfiled.length : 0, loose: loose, sheet: fixes.length, banked: banked(), pc: pc0, demo: !!S.prefs.demo});
+        if (only) list = list.filter(function (x) { return only.indexOf(x.kind) >= 0; });
+        var tap = {unplaced: ["nPay", unfiled[0] && unfiled[0].id, "Choose"], guessed: ["go", "checks", "Check"], update: ["go", "checks", "Update"], loose: ["go", "bank", "Match"], sheet: ["nSheetFix", "", "See"]};
+        var items = list.map(function (x) {
+          // (a repayment opens its own IOU, where it can be marked as paid; anything else opens the payments)
+          var t = x.kind === "late" ? (x.loan ? ["nIou", x.item, "See"] : ["go", "payments", "See"]) : x.kind === "iouBack" ? ["nIouBack", x.item, "Done"] : tap[x.kind] || ["go", "more", "See"];
+          var html = E(x.text); x.bold.forEach(function (b0) { var eb = E(b0), i = b0 ? html.indexOf(eb) : -1; if (i >= 0) html = html.slice(0, i) + "<b>" + eb + "</b>" + html.slice(i + eb.length); });
+          return [html, t[0], t[1] || "", t[2]];
         });
         if (!items.length) return "";
         return A.card("<h2>Needs you</h2>" + '<div class="list">' + items.map(function (x) { return '<div class="li"><span class="grow"><span class="what" style="font-weight:500">' + x[0] + '</span></span><button type="button" class="btn sm ghost" data-a="' + x[1] + '" data-v="' + E(x[2]) + '">' + E(x[3]) + "</button></div>"; }).join("") + "</div>");
@@ -677,7 +665,8 @@
       ACT.nSetupPay = function () { S.ui.preset = {table: "income", row: {name: "Pay", isPay: true}}; ACT["new"]("income"); };
       V.today = function () {
         var d = db(), p = me(); if (!d || !p) return oldToday();
-        if (needsSetup(d, p)) return setupCard(d, p);
+        // (the Google Sheet needing putting right is said even while setting up: syncing may have stopped for it)
+        if (needsSetup(d, p)) { var fix0 = ""; try { fix0 = needsYou(d, p, ["sheet"]); } catch (e) { fix0 = ""; } return setupCard(d, p) + fix0; }
         var pc, ar;
         try { pc = check(); ar = areas(d, p); } catch (e) { console.error(e); return oldToday(); }
         var parts = [okStatus(pc, d, p, ar)], said = /Waiting for your pay/.test(parts[0]);

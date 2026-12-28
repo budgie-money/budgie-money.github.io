@@ -3598,6 +3598,51 @@
       biggestMonth: big, noSpendDays: noSpend};
   }
 
+  // ---------- needs you ----------
+  // Everything else that wants a decision, as Home's Needs you lists it and the Sunday email lists it too, from one place so
+  // the two always say the same. Each item: {kind, text (one plain sentence), bold (the parts Home shows in bold), short
+  // (the sentence without its amount, for a row with the amount beside it), amount, item}. The phone and the sheet know
+  // different things, so they're passed in:
+  //   ctx.money(n), ctx.day(iso): how amounts and dates are written (Easy read writes dates out in full)
+  //   ctx.unplaced: how many payments Budgie couldn't place; ctx.loose: bank accounts not matched [{name, balance}]
+  //   ctx.sheet: how many things in the Google Sheet to put right; ctx.banked: the bank reads the main account
+  //   ctx.pc: the pot check, if worked out already; ctx.demo: Show and tell (no guesses, no bank, no sheet)
+  function needsYou(db, p, date, ctx) {
+    ctx = ctx || {}; var out = [], mo = ctx.money || money, dy = ctx.day || nice;
+    var add = function (kind, text, bold, more) { out.push(Object.assign({kind: kind, text: text, bold: bold || [], short: text}, more || {})); };
+    var n = +ctx.unplaced || 0;
+    if (n) { var np = n + (n === 1 ? " payment" : " payments"); add("unplaced", np + " Budgie couldn't place", [np], {count: n}); }
+    // (the figures Budgie guessed when it was set up: one quiet line; a Lifetime ISA or cash ISA due its monthly look is its
+    // own line, by name: it's no guess from setting up)
+    var guessed = []; try { guessed = (checks(db, p, date) || []).filter(function (c) { return c && c.text; }); } catch (e) { guessed = []; }
+    var monthly = guessed.filter(function (c) { return /^(lisa|isa)-month-/.test(String(c.id)); }), worth = [];
+    guessed = guessed.filter(function (c) { return monthly.indexOf(c) < 0; });
+    monthly.forEach(function (c) { var nm = accName(db, c.value); if (nm && worth.indexOf(nm) < 0) worth.push(nm); });
+    if (guessed.length && !ctx.demo) { var g = guessed.length === 1 ? "One figure" : guessed.length + " figures"; add("guessed", g + " Budgie guessed when it was set up", [g], {count: guessed.length}); }
+    if (worth.length && !ctx.demo) add("update", "Time to update what's in " + worth.map(function (nm, i) { return (i ? (i === worth.length - 1 ? " and " : ", ") : "") + nm; }).join(""), worth);
+    // (a bill or repayment that was due and hasn't gone: Pots still keeps its money)
+    var pc = ctx.pc !== undefined ? ctx.pc : null; if (ctx.pc === undefined) { try { pc = potCheck(db, p, date); } catch (e) { pc = null; } }
+    var loanIds = dict(); db.loans.forEach(function (l) { loanIds[l.id] = true; });
+    if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (x) {
+      if (!x.late) return;
+      var tail = " was due " + dy(x.date) + " and " + (ctx.banked ? "your bank hasn't shown it" : "it isn't marked as paid") + ". Still to pay?";
+      add("late", x.what + " (" + mo(x.amount) + ")" + tail, [x.what], {short: x.what + tail, amount: x.amount, item: x.item, loan: !!loanIds[x.item]});
+    }); });
+    // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out of it
+    // are counted nowhere until it's matched)
+    if (!ctx.demo) (ctx.loose || []).forEach(function (x) { var amt = Math.abs(+x.balance || 0); add("loose", x.name + " (" + mo(amt) + ") is at your bank but not in Budgie", [x.name], {short: x.name + " is at your bank but not in Budgie", amount: amt}); });
+    // (something in the Google Sheet itself to put right by hand, a row pasted in twice say: the sheet says what each is)
+    var ns = +ctx.sheet || 0;
+    if (ns && !ctx.demo) add("sheet", "Your Google Sheet has " + (ns === 1 ? "one thing" : ns + " things") + " to put right", ["Your Google Sheet"], {count: ns});
+    // (an IOU paid back over, the last standing order at the usual amount say: what's to give back, once)
+    loans(db, p, date).forEach(function (l) {
+      if (!(l.left < -0.004)) return; var other = person(db, l.lender === p ? l.borrower : l.lender).name || "your partner", amt = round(-l.left);
+      var head = l.lender === p ? "Give " + mo(amt) + " back to " + other : other + " gives you " + mo(amt) + " back";
+      add("iouBack", head + ": " + l.name + " was paid back " + mo(amt) + " over", [l.lender === p ? mo(amt) : other], {amount: amt, item: l.id});
+    });
+    return out;
+  }
+
   // ---------- things to check ----------
   // settings rows "check:<id>" hold {t: what to check, a: action, v: what it opens}; "done" once confirmed
   // date (optional, default the day the data was loaded for): adds a monthly reminder to check each Lifetime ISA
@@ -3723,7 +3768,7 @@
     budgetState: budgetState, sameBudget: sameBudget, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
     bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
-    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
+    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, needsYou: needsYou, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
     accountsOf: accountsOf, accName: accName, outsider: outsider, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,
