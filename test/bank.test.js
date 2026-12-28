@@ -2893,5 +2893,15 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   readS([rt]);
   ok("CANCEL: a direct debit Starling is trying again waits like a hold", rt.pending === true && live("sfi-rt").length === 1 && !!(G.c.bankStatus_("sophie").pending || {})["sfi-rt"]);
 }
+// ================= round 2 sweep 2: a pot matched to the main account the current account already stands for =================
+{
+  freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z"); monzo.txns = monzoData(planned);
+  const G = bankEnv();
+  connectMonzo(G, {pot_bills: "e-bills"});
+  const r = G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-main"});
+  ok("MAINMAP: a pot can't be matched to the main account while the current account stands for it (both balances, and moves from it to itself)", r.ok === false && /Main account is already matched to Monzo current account\. Choose a different one\.$/.test(r.error) && G.c.bankStatusFor_("ethan").accounts.find(a => a.extId === "pot_food").mappedTo === null, r);
+  ok("MAINMAP: the current account itself can be matched to it", G.call({key: G.kE, action: "bank.map", extId: "acc_00009main", account: "e-main"}).ok === true);
+  ok("MAINMAP: and once the current account is matched elsewhere, the main account is free", G.call({key: G.kE, action: "bank.map", extId: "acc_00009main", account: ""}).ok === true && G.call({key: G.kE, action: "bank.map", extId: "pot_food", account: "e-main"}).ok === true);
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

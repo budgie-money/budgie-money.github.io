@@ -631,6 +631,13 @@ function bankMap_(me, b) {
       var x = String(r.key).slice(9); if (x === extId) return;
       other = (s.accounts || []).filter(function (y) { return y.extId === x; })[0] || null;
     });
+    // (and until your current account at the bank is matched, it stands for your main account in Budgie, so a pot or Space
+    // matched to your main account would be read as it too)
+    var primary = (s.accounts || []).filter(function (y) { return y.kind === "main"; })[0];
+    if (!other && primary && primary.extId !== extId) {
+      var mapped = readTable_("settings").rows.some(function (r) { return r.person === me && !bankTrue_(r.deleted) && String(r.key) === "bank.map." + primary.extId; });
+      if (!mapped && acc === Budgie.mainOf(Budgie.load(allTables_()), me)) return {ok: false, error: (a.name || "Your main account") + " is already matched to " + (primary.name || "your current account") + ". Choose a different one."};
+    }
     if (other) return {ok: false, error: (a.name || "That account") + " is already matched to " + (other.name || "another account at the bank") + ". Choose a different one, or set " + (other.name || "that one") + " to Ignore it first."};
   }
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
