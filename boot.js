@@ -5,14 +5,27 @@
 (function () {
   "use strict";
   var get = function (k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
-  var main = document.getElementById("main"), top = document.getElementById("top"), nav = document.getElementById("nav");
+  var main = document.getElementById("main"), top = document.getElementById("top"), nav = document.getElementById("nav"), looked = false;
+  // The look first, picture or not (with the fingerprint lock on there's no picture, and the page would start in the
+  // standard light colours, then turn dark): the colours, Easy read and text size, light or dark as the phone is now
+  try {
+    var look = get("budgie.look"), p0 = get("budgie.prefs") || {};
+    if (look && look.v === 1 && get("budgie.cfg") && !p0.demo && !/#connect=/.test(location.hash) && !/^alertrobot\./i.test(location.hostname)) {
+      var dk = !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches), st = dk ? look.dark : look.light;
+      if (st) {
+        document.documentElement.setAttribute("style", st); document.body.classList.toggle("easy", !!look.easy); looked = true;
+        var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", dk ? look.bgDark : look.bgLight);
+      }
+    }
+  } catch (e) {}
   try {
     var s = get("budgie.snap"), css = get("budgie.snapcss"), prefs = get("budgie.prefs") || {};
     if (!s || s.v !== 1 || !s.main || !css || !main || !get("budgie.cfg") || get("budgie.lock") || prefs.demo || (prefs.hide && !s.hidden) || /#connect=/.test(location.hash) || /^alertrobot\./i.test(location.hostname)) return;
     var d = new Date(), today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     // the look it had (its colours, Easy read and text size), and the screens' own styles, until theirs load
-    if (s.root) document.documentElement.setAttribute("style", s.root);
-    if (s.body) document.body.className = s.body;
+    // (the look above is newer than the picture's, and knows if the phone has turned dark since)
+    if (s.root && !looked) document.documentElement.setAttribute("style", s.root);
+    if (s.body && !looked) document.body.className = s.body;
     (css.list || []).forEach(function (t) { var el = document.createElement("style"); el.setAttribute("data-snap", ""); el.textContent = t; document.head.appendChild(el); });
     var from = "";
     if (s.day !== today) {

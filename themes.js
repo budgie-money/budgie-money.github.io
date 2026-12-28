@@ -220,7 +220,8 @@
     nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.warn, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
     if (easy) nudge("muted", function () { return [[v.card, 7], [v.bg, 7], [v.soft, 6], [tint(v.accent, 0.13), 6], [tint(v.good, 0.13), 6], [tint(v.warn, 0.13), 6], [tint(v.bad, 0.13), 6]]; }, dk);
   }
-  function apply(t) {
+  // the whole look for these choices: its colours, fonts and sizes, and whether it's light or dark
+  function build(t) {
     t = t || {};
     var mode = t.mode || "system", dark = mode === "dark" || (mode === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
     // (only the looks listed here: a setting typed as "constructor", say, is just an unknown look)
@@ -237,11 +238,24 @@
     vars.display = sp ? vars.head || vars.font : vars.head;
     if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; vars.display = vars.head; }
     vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px";
-    var root = document.documentElement;
+    return {vars: vars, scheme: sp ? (sp.vars.bg < "#5" ? "dark" : "light") : (dark ? "dark" : "light")};
+  }
+  function apply(t) {
+    t = t || {};
+    var b = build(t), vars = b.vars, root = document.documentElement;
     Object.keys(vars).forEach(function (k) { root.style.setProperty("--" + k, vars[k]); });
-    root.style.colorScheme = sp ? (sp.vars.bg < "#5" ? "dark" : "light") : (dark ? "dark" : "light");
+    root.style.colorScheme = b.scheme;
     document.body.classList.toggle("easy", !!t.easy);
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", vars.bg);
   }
-  window.BudgieThemes = {COLOURS: COLOURS, SPECIAL: SPECIAL, PALETTE: PALETTE, GROUPS: GROUPS, nameOf: nameOf, settle: settle, apply: apply, fromColour: fromColour, ratio: ratio};
+  // the look as boot.js puts it on the page before the rest of Budgie has loaded: for "match your phone", both the light
+  // and the dark one, so the first moment is in the phone's colours even if it has switched since
+  function saved(t) {
+    t = t || {};
+    var one = function (mode) { var b = build(Object.assign({}, t, {mode: mode})); return {style: Object.keys(b.vars).map(function (k) { return "--" + k + ": " + b.vars[k]; }).join("; ") + "; color-scheme: " + b.scheme + ";", bg: b.vars.bg}; };
+    var sys = (t.mode || "system") === "system" && !Object.prototype.hasOwnProperty.call(SPECIAL, t.special);
+    var mode = t.mode === "dark" ? "dark" : "light", l = one(sys ? "light" : mode), d = sys ? one("dark") : l;
+    return {v: 1, easy: !!t.easy, light: l.style, dark: d.style, bgLight: l.bg, bgDark: d.bg};
+  }
+  window.BudgieThemes = {COLOURS: COLOURS, SPECIAL: SPECIAL, PALETTE: PALETTE, GROUPS: GROUPS, nameOf: nameOf, settle: settle, apply: apply, build: build, saved: saved, fromColour: fromColour, ratio: ratio};
 })();

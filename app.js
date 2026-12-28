@@ -217,8 +217,13 @@
   function applyTheme() {
     var col = S.prefs.colour || (me() === "sophie" || me() === "sam" ? "green" : "blue");
     var easy = S.prefs.easy === null ? (demoOn() ? me() === "sam" : false) : S.prefs.easy;
-    TH.apply({mode: S.prefs.mode, colour: col, special: S.prefs.special, easy: easy, size: S.prefs.size});
+    var t = {mode: S.prefs.mode, colour: col, special: S.prefs.special, easy: easy, size: S.prefs.size};
+    TH.apply(t);
+    // (and kept for boot.js, which puts these colours on the page before the rest of Budgie loads: with the fingerprint
+    // lock on, or before there's a picture of Home, the page would otherwise start light and then turn dark)
+    if (!demoOn() && me() && S.cfg) { var k = JSON.stringify(t); if (k !== lookKey) { lookKey = k; LS.set("budgie.look", TH.saved(t)); } }
   }
+  var lookKey = "";
   var isEasy = function () { return document.body.classList.contains("easy"); };
   // Easy read writes every date in full, whichever screen wrote it: "Wed 23 Dec" reads "Wednesday 23 December",
   // "Dec 2026" reads "December 2026". Only date-shaped words change (a day before a number, a month next to one).
