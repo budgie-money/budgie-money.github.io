@@ -217,16 +217,7 @@ function exSundayModel_(db, p, today, easy) {
   mine.forEach(function (x) { have[x.sendKey] = true; });
   sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
     // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
-    note: (function () {
-      if (!n) return "Nothing for you to do.";
-      var banked = exBanked_(pc);
-      var more = unplaced ? (unplaced === 1 ? "There's a payment Budgie couldn't place. It's on Home. " : "There are " + unplaced + " payments Budgie couldn't place. They're on Home. ") : "";
-      // (a repayment is made in your bank and marked paid on Home, not one of the moves)
-      if (!mine.some(function (x) { return x.type === "move"; })) return more + "Open Budgie to see " + (mine.length === 1 ? "it" : "these") + " on Home.";
-      // (Home's button says "I've done it" for one move)
-      var one = mine.filter(function (x) { return x.type === "move"; }).length === 1;
-      return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : one ? "Open Budgie to see this on Home, and tap \u201cI've done it\u201d once it's done." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
-    })()});
+    note: n ? exThingsNote_(mine, exBanked_(pc), undefined, unplaced) : "Nothing for you to do."});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
   for (var dd = 1; dd <= 7; dd++) {
@@ -318,7 +309,7 @@ function exTodoItems_(db, p, today) {
     if (x.type === "loan") return x.borrower === p;
     if (x.type === "settle") return x.from === p;
     return false;
-  }).map(function (x) { return Object.assign({}, x, {sendKey: x.type === "settle" ? "split" : String(x.key)}); });
+  }).map(function (x) { return Object.assign({}, x, {sendKey: x.type === "settle" ? "split" : String(x.key)}, x.type === "settle" ? {owedTo: (Budgie.person(db, x.to) || {}).name || ""} : {}); });
   if (Budgie.potCheck) {
     var pc = Budgie.potCheck(db, p, today);
     if (!pc.waiting) {
@@ -343,6 +334,22 @@ function exBankedFor_(db, p, today) { var pc = null; try { pc = Budgie.potCheck 
 function exBanked_(pc) { return !!pc && !pc.waiting && Budgie.bankSees(pc); }
 // (a short, steady name for a key in Script Properties: some keys are long)
 function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
+// what to do about the things listed, as Home has them: moves are ticked with Home's button ("I've done it" for one)
+// unless the bank reads the main account; a repayment is on Home; what you owe your partner for split payments and
+// shared bills isn't on Home, it's in Money owed, under More. moves: how many moves Home lists (some may not be new).
+function exThingsNote_(items, banked, moves, unplaced, reminder) {
+  var nMoves = items.filter(function (x) { return x.type === "move"; }).length, owed = items.filter(function (x) { return x.type === "settle"; })[0];
+  var onHome = items.length - (owed ? 1 : 0), shown = moves !== undefined ? moves : nMoves, out = "";
+  var add = function (t) { out += (out ? " " : "") + t; };
+  if (unplaced) add(unplaced === 1 ? "There's a payment Budgie couldn't place. It's on Home." : "There are " + unplaced + " payments Budgie couldn't place. They're on Home.");
+  if (nMoves) {
+    var btn = "\u201c" + (shown === 1 ? "I've done it" : "I've done these") + "\u201d";
+    if (reminder) add(banked ? "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick." : shown === 1 ? "Make the move in your bank, then tap " + btn + " on Home." : "Make the moves in your bank, then tap " + btn + " on Home.");
+    else add(banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : onHome === 1 ? "Open Budgie to see this on Home, and tap " + btn + " once it's done." : "Open Budgie to see these on Home, and tap " + btn + " once " + (shown === 1 ? "the move is" : "they're") + " done.");
+  } else if (onHome) add("Open Budgie to see " + (onHome === 1 ? "it" : "these") + " on Home.");
+  if (owed) add("What you owe " + (owed.owedTo || "your partner") + " is in Money owed. Find it under More.");
+  return out;
+}
 // onHome: how many moves Home lists (its button says "I've done it" for one), when only some of them are new
 function exTodoModel_(r, items, banked, onHome) {
   var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
@@ -355,7 +362,7 @@ function exTodoModel_(r, items, banked, onHome) {
     intro: items.length === 1 ? "There's something new for you to do." : "There are " + items.length + " new things for you to do.",
     sections: [{title: "Things to do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
       // (as Home and the Sunday email say it: without a bank reading the accounts, the moves are ticked in Budgie)
-      note: !items.some(function (x) { return x.type === "move"; }) ? "Open Budgie to see these on Home." : banked === false ? ((onHome !== undefined ? onHome : items.filter(function (x) { return x.type === "move"; }).length) === 1 ? "Make the move in your bank, then tap \u201cI've done it\u201d on Home." : "Make the moves in your bank, then tap \u201cI've done these\u201d on Home.") : "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
+      note: exThingsNote_(items, banked, onHome, 0, true)}],
     why: "You get this when Budgie has something new for you to do. Turn these off in Budgie's settings, under Emails."
   };
 }
