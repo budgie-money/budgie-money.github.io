@@ -404,7 +404,8 @@
         var top = ar.tiles.filter(function (x) { return x.left > 0.004; }).sort(function (a, b) { return b.left - a.left; });
         if (top.length > 1 && top[0].left + top[1].left >= amount - 0.004) {
           var a1 = B.round(top[0].left), a2 = B.round(amount - a1);
-          return '<div class="n-answer"><b>Yes, split across two</b>' + M(a1) + " from " + E(top[0].name) + " and " + M(a2) + " from " + E(top[1].name) + ". Both would be empty until payday.</div>";
+          var rest2 = B.round(top[1].left - a2);
+          return '<div class="n-answer"><b>Yes, split across two</b>' + M(a1) + " from " + E(top[0].name) + " and " + M(a2) + " from " + E(top[1].name) + ". " + (rest2 > 0.004 ? E(top[0].name) + " would be empty until payday, and " + E(top[1].name) + " would have " + M(rest2) + " left." : "Both would be empty until payday.") + "</div>";
         }
         var have = B.round(top.reduce(function (t0, x) { return t0 + x.left; }, 0)), gap = B.round(amount - have), fb = B.fallbackOf(d, p), fbRow = pc.accounts.filter(function (r) { return r.id === fb; })[0];
         // (what the fallback pot has once the moves have taken what they need from it: never money that's already spoken for)
