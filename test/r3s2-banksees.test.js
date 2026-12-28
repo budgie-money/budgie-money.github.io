@@ -21,6 +21,17 @@ ok("a pot read but not the main account: not (a move to or from Main isn't seen)
 ok("a reading after the day asked about doesn't count", B.bankSees(pcOf(t => bank(t, {"e-main": 5000}, "2026-12-06"), D)) === false);
 ok("nothing to read: not", B.bankSees(null) === false && B.bankSees({}) === false);
 
+// payday with a bank that stopped reading before it: the pay counts as in on its day (no week of "Waiting for your
+// pay to land" with no moves), as without a bank; a bank still reading waits for it as before
+{
+  const PD = "2026-12-24", pcAt = (readOn) => pcOf(t => bank(t, {"e-main": 20, "e-bills": 0, "e-food": 0, "e-car": 0}, readOn), PD);
+  ok("payday, bank read yesterday: waits for the pay", pcAt("2026-12-23").waiting === true);
+  ok("payday, bank read 3 days before: still waits", pcAt("2026-12-21").waiting === true);
+  const dead = pcAt("2026-12-10");
+  ok("payday, bank stopped a fortnight before: the pay counts as in, and the moves are there", dead.waiting === false && dead.moves.length > 0, {waiting: dead.waiting, moves: dead.moves.length});
+  ok("and they're ticked in Budgie (the bank won't see them)", B.bankSees(dead) === false);
+}
+
 // ---------- the emails, on the fake Apps Script ----------
 const env = makeEnv(), c = env.ctx; c.setup();
 const load = (mut) => {

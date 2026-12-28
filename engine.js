@@ -1499,11 +1499,17 @@
   function bankFed(db, p) {
     return db.valuations.some(function (v) { return /^bk-/.test(String(v.id)) && (db.byId[v.account] || {}).owner === p; }) || db.transactions.some(function (x) { return x.person === p && (!!x.bankId || /^bk-/.test(String(x.id))); });
   }
+  // the bank has read one of this person's accounts on or after a day (a bank-feed balance dated then or later)
+  function bankReadSince(db, p, from) {
+    return db.valuations.some(function (v) { return /^bk-/.test(String(v.id)) && !v.deleted && v.date >= from && (db.byId[v.account] || {}).owner === p; });
+  }
   function payPending(db, p, per, today) { return !!per && diff(per.start, today) <= 7 && payUnseen(db, p, per, today); }
   // pay the bank hasn't shown and nothing's been moved out of yet (payPending is the first week of that: after it,
   // Payday says the pay hasn't been seen rather than waiting for it)
   function payUnseen(db, p, per, today) {
-    if (!per || !per.pay || per.opening || diff(per.start, today) < 0 || !bankFed(db, p)) return false;
+    // (only a bank that's still reading can show it: one that stopped before payday (disconnected, or waiting to be
+    // approved again) never will, so the pay counts as in on its day, as it does without a bank)
+    if (!per || !per.pay || per.opening || diff(per.start, today) < 0 || !bankFed(db, p) || !bankReadSince(db, p, addDays(per.start, -3))) return false;
     var found = false, seen = false;
     db.income.forEach(function (i) {
       if (i.person !== p || !i.isPay) return;
