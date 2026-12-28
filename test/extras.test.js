@@ -316,6 +316,22 @@ const yearHousehold = (fx) => {
   ok("ROUND-UP: preview this year so far, nothing sent", pv.subject === "Your 2026/27 in money so far" && withYR.env.mail.length === 2 && withYR.env.logs.some(l => /^<!DOCTYPE html>/.test(l)), pv.subject);
 }
 
+// ================= Easy read: every email writes dates in full, whichever part of Budgie wrote them =================
+{
+  const {env, c} = setupEnv(fx => { yearHousehold(fx); fx.settings.push({id: "sophie:easy", person: "sophie", key: "easy", value: "true"}); });
+  delete c.Budgie.yearReview;
+  c.exYearReviewCheck_("2027-04-06");
+  const s = env.mail.find(m => m.to === "sophie@example.com"), e = env.mail.find(m => m.to === "ethan@example.com");
+  const SHORT = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?= \d)|\d (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b/;
+  ok("EASY: the round-up writes the day Budgie started in full for Sophie", s && !SHORT.test(all(s)) && /Monday 26 October/.test(s.body), s && s.body.slice(0, 400));
+  ok("EASY: Ethan's (not Easy read) is as before", e && /Mon 26 Oct/.test(e.body), e && e.body.slice(0, 400));
+  // a To do line worked out by the pot check names its bill's date the short way; in the email it's in full
+  const r = c.exPotRecipients_().find(x => x.id === "sophie") || {id: "sophie", name: "Sophie", to: "sophie@example.com", easy: true};
+  c.exSend_(Object.assign({}, r, {easy: true}), c.exTodoModel_(Object.assign({}, r, {easy: true}), [{type: "move", what: "Move £40.00 from Main account to Rent & bills Space", why: "Rent on Tue 15 Dec", hold: true, due: "2026-12-15", toName: "Rent & bills Space", amount: 40}]));
+  const t = env.mail[env.mail.length - 1];
+  ok("EASY: a To do email's reasons write dates in full too", !SHORT.test(all(t)) && /Rent on Tuesday 15 December/.test(t.body) && /£40\.00/.test(t.body), t.body);
+}
+
 // ================= 4. installExtras =================
 {
   const {env, c} = setupEnv();

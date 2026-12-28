@@ -153,7 +153,19 @@ function exText_(m) {
   out.push("", "Open Budgie: " + EXTRAS_APP_LINK, "", m.why);
   return out.join("\n");
 }
+// Easy read: every date in full, whichever part of Budgie wrote it ("Rent on Tue 15 Dec", from the pot check, reads
+// "Rent on Tuesday 15 December"), as the app shows it. Only date-shaped words change.
+var EX_FULL_DAY_ = {Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday"};
+var EX_FULL_MONTH_ = {Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Sept: "September", Oct: "October", Nov: "November", Dec: "December"};
+var EX_EASY_DATE_ = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?= \d)|(\d )(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b|\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?= \d{4}\b)/g;
+function exEasy_(v) {
+  if (typeof v === "string") return v.replace(EX_EASY_DATE_, function (all, dd, pre, mm, my) { return dd ? EX_FULL_DAY_[dd] : mm ? pre + EX_FULL_MONTH_[mm] : EX_FULL_MONTH_[my]; });
+  if (Array.isArray(v)) return v.map(exEasy_);
+  if (v && typeof v === "object") { var o = {}; Object.keys(v).forEach(function (k) { o[k] = exEasy_(v[k]); }); return o; }
+  return v;
+}
 function exSend_(r, m) {
+  if (r.easy) m = exEasy_(m);
   var colour = exColour_(r.colour, r.id);
   MailApp.sendEmail({to: r.to, subject: m.subject, htmlBody: exHtml_(m, colour), body: exText_(m), name: "Budgie"});
 }
