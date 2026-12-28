@@ -194,7 +194,9 @@
     var r = {};
     Object.keys(row).forEach(function (k) {
       var v = row[k];
-      if (NUM.indexOf(k) >= 0) r[k] = v === "" || v === null || v === undefined ? "" : (typeof v === "number" ? v : +String(v).replace(/[£,\s]/g, "") || 0);
+      // (one too big to be a number, "1e999" typed into the sheet, is as unreadable as words: £0, never infinity, which made
+      // every figure it touched £NaN. The sheet says which row on Home's Needs you)
+      if (NUM.indexOf(k) >= 0) { r[k] = v === "" || v === null || v === undefined ? "" : (typeof v === "number" ? v : +String(v).replace(/[£,\s]/g, "") || 0); if (r[k] !== "" && !isFinite(r[k])) r[k] = 0; }
       else if (DATE.indexOf(k) >= 0) r[k] = parseDate(v);
       // carry on a budget: yes (what's unspent carries, up to a month's worth) or a number of months (it builds up to that
       // many months' worth, and a once-a-month budget, Unplanned say, carries too)
