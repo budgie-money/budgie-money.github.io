@@ -217,7 +217,7 @@
   function applyTheme() {
     var col = S.prefs.colour || (me() === "sophie" || me() === "sam" ? "green" : "blue");
     var easy = S.prefs.easy === null ? (demoOn() ? me() === "sam" : false) : S.prefs.easy;
-    var t = {mode: S.prefs.mode, colour: col, special: S.prefs.special, easy: easy, size: S.prefs.size};
+    var t = {mode: S.prefs.mode, colour: col, special: S.prefs.special, easy: easy, size: S.prefs.size, classic: CLASSIC};
     TH.apply(t);
     // (and kept for boot.js, which puts these colours on the page before the rest of Budgie loads: with the fingerprint
     // lock on, or before there's a picture of Home, the page would otherwise start light and then turn dark)
@@ -375,7 +375,8 @@
   // a label has room when it stays inside the button's padding (it may use a few pixels of it)
   function roomFor(k) {
     var cs = getComputedStyle(k), r = document.createRange(); r.selectNodeContents(k);
-    return k.scrollWidth <= k.clientWidth && r.getBoundingClientRect().width <= k.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 4;
+    // (the words' width is on screen, so under a larger text size it's measured back in the button's own units)
+    return k.scrollWidth <= k.clientWidth && r.getBoundingClientRect().width / (k.currentCSSZoom || 1) <= k.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 4;
   }
   var fitSoon = 0;
   new MutationObserver(function () { fitRows(); }).observe(document.body, {childList: true, subtree: true});
@@ -1232,7 +1233,7 @@
           parts.map(function (x) { var pc = tot ? Math.round(x.amount / tot * 100) : 0; return '<div style="margin-top:6px"><div class="row small"><span>' + esc(x.name) + '</span><span class="num">' + M0(x.amount) + " · " + pc + "%</span></div>" + bar(pc, null, "var(--k-save)") + "</div>"; }).join("");
       }
       var sub = Mo.value ? "Worth about this today" + (Mo.priceDate ? ", from fund prices on " + esc(B.nice(Mo.priceDate)) : "") + ". Last checked " + M(Mo.lastCheck.amount) + " on " + esc(B.nice(Mo.lastCheck.date)) + "." : Mo.vals.length ? "Last checked " + esc(B.nice(Mo.vals[Mo.vals.length - 1].date)) + ", plus anything paid in since." : "";
-      html += card('<div class="small muted">' + whose + " Lifetime ISA</div>" + '<div class="row" style="align-items:center"><span style="font-size:32px;font-weight:800;font-family:var(--head)">' + M0(value) + "</span>" + (a.owner === me() ? '<button type="button" class="btn ghost sm" data-a="potcheck" data-v="' + esc(a.id) + '">Update</button>' : "") + "</div>" +
+      html += card('<div class="small muted">' + whose + " Lifetime ISA</div>" + '<div class="row" style="align-items:center;flex-wrap:wrap"><span style="font-size:32px;font-weight:800;font-family:var(--head);white-space:nowrap">' + M0(value) + "</span>" + (a.owner === me() ? '<button type="button" class="btn ghost sm" data-a="potcheck" data-v="' + esc(a.id) + '">Update</button>' : "") + "</div>" +
         (sub ? '<div class="tiny muted">' + sub + "</div>" : "") + chartHtml + holdHtml +
         (L.bonusReceived || L.feesThisYear ? '<div class="small muted" style="margin-top:10px">This tax year: ' + M(L.bonusReceived) + " bonus received · " + M(L.feesThisYear) + " fees</div>" : "") +
         (L.expectedBonus && L.expectedBonus.length ? '<div class="small" style="margin-top:6px">Bonus on its way: about <b>' + M(L.expectedBonusTotal || L.expectedBonus.reduce(function (t, x) { return t + x.amount; }, 0)) + "</b>" + (L.expectedBonus[0].due ? (L.expectedBonus[0].due < now ? ", the first was due by " : ", the first by ") + esc(B.nice(L.expectedBonus[0].due)) : "") + ". Your provider claims it for you.</div>" : "") +

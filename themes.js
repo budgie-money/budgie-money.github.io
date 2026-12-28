@@ -271,11 +271,21 @@
     settle(vars, !!t.easy);
     vars.display = sp ? vars.head || vars.font : vars.head;
     if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; vars.display = vars.head; }
-    vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px";
+    // text size: the whole screen grows or shrinks together (Budgie 2's screens set their own sizes for each kind of words,
+    // so changing only the body's size reached hardly any of them), as the phone's own zoom would
+    // (the older layout, kept as it was, still only changes the body's size)
+    if (t.classic) { vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px"; vars.zoom = "1"; }
+    else {
+      vars.fs = "15px"; var z = ({small: 0.933, normal: 1, large: 1.133, larger: 1.267})[t.size || "normal"] || 1;
+      // (but never so much that the screen has less than 290 points of room: on a very narrow phone Larger grows less)
+      var w = +window.innerWidth || 412; if (z > 1) z = Math.max(1, Math.min(z, Math.floor(w / 290 * 1000) / 1000));
+      vars.zoom = String(z);
+    }
     return {vars: vars, scheme: sp ? (sp.vars.bg < "#5" ? "dark" : "light") : (dark ? "dark" : "light")};
   }
+  var last = null;
   function apply(t) {
-    t = t || {};
+    t = t || {}; last = t;
     var b = build(t), vars = b.vars, root = document.documentElement;
     Object.keys(vars).forEach(function (k) { root.style.setProperty("--" + k, vars[k]); });
     root.style.colorScheme = b.scheme;
@@ -291,5 +301,7 @@
     var mode = t.mode === "dark" ? "dark" : "light", l = one(sys ? "light" : mode), d = sys ? one("dark") : l;
     return {v: 1, easy: !!t.easy, light: l.style, dark: d.style, bgLight: l.bg, bgDark: d.bg};
   }
+  // (turning the phone, or a window made narrower, may change how much a larger text size can grow)
+  if (window.addEventListener) window.addEventListener("resize", function () { if (last) apply(last); });
   window.BudgieThemes = {COLOURS: COLOURS, SPECIAL: SPECIAL, PALETTE: PALETTE, GROUPS: GROUPS, nameOf: nameOf, settle: settle, apply: apply, build: build, saved: saved, fromColour: fromColour, ratio: ratio};
 })();

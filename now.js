@@ -78,10 +78,13 @@
         ".n-hero.n-ok{--st:var(--good)}.n-hero.n-bad{--st:var(--bad)}.n-hero.n-act{--st:var(--warn)}",
         ".n-hero h2{font-family:var(--display);font-size:30px;line-height:1.08;letter-spacing:-.6px;font-weight:800;margin:0;color:var(--ink)}",
         ".n-hero p{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.45}",
-        ".n-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));gap:8px;margin-top:16px}",
+        ".n-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));gap:8px;margin-top:16px;container-type:inline-size}",
+        // (the figures size to the room the two facts have, not the screen's width, so a larger text size or a narrow phone
+        // never splits an amount over two lines; with too little room for two side by side, they go one under the other)
+        "@container (max-width:240px){.n-fact{grid-column:1 / -1}}",
         ".n-fact{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;padding:10px 12px;border-radius:12px;border:0;background:color-mix(in srgb,var(--card) 78%,transparent);color:var(--ink);font:inherit}",
-        ".n-fact span{font-size:12.5px;color:var(--muted);font-weight:600}.n-fact b{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:-.2px;line-height:1.2;overflow-wrap:anywhere}",
-                "@media (max-width:360px){.n-hero h2{font-size:26px}.n-fact b{font-size:17px}}",
+        ".n-fact span{font-size:12.5px;color:var(--muted);font-weight:600}.n-fact b{font-family:var(--display);font-size:clamp(14px,6.6cqi,19px);font-weight:700;letter-spacing:-.2px;line-height:1.2;overflow-wrap:anywhere}",
+                "@media (max-width:360px){.n-hero h2{font-size:26px}}",
         // the pots: what each has, from the bank, against what it needs
         ".n-rows{margin-top:4px}.n-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:11px 0;text-align:left;color:inherit;font:inherit}",
         ".n-row:first-child{border-top:0}.n-row .k{font-weight:700;font-size:15.5px}.n-row .v{font-family:var(--display);font-weight:700;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}",
@@ -160,7 +163,7 @@
         ".n-chart .act{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.n-chart.over .act{stroke:var(--bad)}.n-chart .dot{fill:var(--accent)}.n-chart.over .dot{fill:var(--bad)}",
         ".n-chart text{font-size:13px;fill:var(--muted);font-family:inherit}",
         ".n-axis{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:2px 0 0}.n-axis span:last-child{text-align:right}",
-        ".n-fact .nw{white-space:nowrap}body.easy .n-fact b{font-size:clamp(14px,4.6vw,19px)}",
+        ".n-fact .nw{white-space:nowrap}body.easy .n-fact b{font-size:clamp(14px,5.7cqi,19px)}",
         ".n-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--muted)}.n-legend span{white-space:nowrap}",
         ".n-key{display:inline-block;width:14px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin:0 6px 0 0}.n-key.pace{border-top:2px dotted var(--muted)}.n-key.cap{border-top:2px dashed color-mix(in srgb,var(--muted) 55%,transparent)}",
         ".n-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:6px;padding:10px 0 0;border:0;border-top:1px solid var(--line2);background:none;color:var(--accent);font:inherit;font-weight:700;font-size:15px}"

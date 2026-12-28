@@ -25,14 +25,14 @@ const origin = new URL(links.ethan).origin + "/";
       await p.waitForTimeout(1600);
       // what the look should be, from the running app: the page's colours with the phone as it will be
       await p.emulateMedia({colorScheme: then}); await p.evaluate(() => BudgieApp.render()); await p.waitForTimeout(100);
-      const want = await p.evaluate(() => ({bg: getComputedStyle(document.documentElement).backgroundColor, fs: getComputedStyle(document.body).fontSize, easy: document.body.classList.contains("easy")}));
+      const want = await p.evaluate(() => ({bg: getComputedStyle(document.documentElement).backgroundColor, fs: getComputedStyle(document.body).fontSize + " " + document.body.currentCSSZoom, easy: document.body.classList.contains("easy")}));
       const std = "rgb(243, 245, 248)";
       if (extra === "lock") await p.evaluate(() => localStorage.setItem("budgie.lock", JSON.stringify({id: "made-up", at: 1})));
       if (extra === "demo") await p.evaluate(() => { const x = JSON.parse(localStorage.getItem("budgie.prefs")); x.demo = true; localStorage.setItem("budgie.prefs", JSON.stringify(x)); });
       const p2 = await ctx.newPage(); await p2.emulateMedia({colorScheme: then});
       await p2.route(/engine\.js$/, async r => { await new Promise(res => setTimeout(res, 1500)); r.continue().catch(() => {}); });
       p2.goto(origin).catch(() => {}); await p2.waitForTimeout(600);
-      const got = await p2.evaluate(() => ({bg: getComputedStyle(document.documentElement).backgroundColor, fs: getComputedStyle(document.body).fontSize, easy: document.body.classList.contains("easy"), app: !!window.BudgieApp, meta: document.querySelector('meta[name="theme-color"]').content}));
+      const got = await p2.evaluate(() => ({bg: getComputedStyle(document.documentElement).backgroundColor, fs: getComputedStyle(document.body).fontSize + " " + document.body.currentCSSZoom, easy: document.body.classList.contains("easy"), app: !!window.BudgieApp, meta: document.querySelector('meta[name="theme-color"]').content}));
       ok(name + ": checked before Budgie itself has loaded", !got.app, got);
       if (extra === "demo") ok(name + ": its look isn't put on the page (Show and tell has its own)", got.bg === std, got);
       else {

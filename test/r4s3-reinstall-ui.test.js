@@ -14,16 +14,16 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     await p.evaluate(() => BudgieApp.go("settings")); await p.check('main input[data-v="easy"], main input[data-c="easy"]').catch(async () => { await p.evaluate(() => { const el = [...document.querySelectorAll("main input[type=checkbox]")].find(x => /Easy read/.test(x.closest("label").innerText)); el.click(); }); });
     await p.evaluate(() => BudgieApp.put("transactions", {id: "t-reinstall", date: "2026-12-11", person: "sophie", amount: 4.2, budget: "s-fun", account: "s-main", note: "Before the reinstall"}));
     await p.waitForFunction(() => BudgieApp.S.data.queue.length === 0 && !BudgieApp.S.syncing, null, {timeout: 15000});
-    const was = await p.evaluate(() => ({size: BudgieApp.S.prefs.size, colour: BudgieApp.S.prefs.colour, easy: document.body.classList.contains("easy"), fs: getComputedStyle(document.documentElement).getPropertyValue("--fs").trim()}));
-    ok("(set on the first phone: purple, Larger text, Easy read)", was.size === "larger" && was.colour === "purple" && was.easy && was.fs === "19px", was);
+    const was = await p.evaluate(() => ({size: BudgieApp.S.prefs.size, colour: BudgieApp.S.prefs.colour, easy: document.body.classList.contains("easy"), fs: getComputedStyle(document.documentElement).getPropertyValue("--zoom").trim()}));
+    ok("(set on the first phone: purple, Larger text, Easy read)", was.size === "larger" && was.colour === "purple" && was.easy && +was.fs > 1.2, was);
     await ctx.close();
     [ctx, p] = await phone();   // (a phone with nothing saved, opened with the same connect link)
     await p.waitForTimeout(300);
-    const now = await p.evaluate(() => ({size: BudgieApp.S.prefs.size, colour: BudgieApp.S.prefs.colour, easy: document.body.classList.contains("easy"), fs: getComputedStyle(document.documentElement).getPropertyValue("--fs").trim(), pay: BudgieApp.db().transactions.some(x => x.id === "t-reinstall"), n: BudgieApp.db().transactions.length}));
+    const now = await p.evaluate(() => ({size: BudgieApp.S.prefs.size, colour: BudgieApp.S.prefs.colour, easy: document.body.classList.contains("easy"), fs: getComputedStyle(document.documentElement).getPropertyValue("--zoom").trim(), pay: BudgieApp.db().transactions.some(x => x.id === "t-reinstall"), n: BudgieApp.db().transactions.length}));
     ok("the payments come back", now.pay && now.n === payments0 + 1, now);
     ok("the colour comes back", now.colour === "purple", now);
     ok("Easy read comes back", now.easy, now);
-    ok("and the text size comes back", now.size === "larger" && now.fs === "19px", now);
+    ok("and the text size comes back", now.size === "larger" && +now.fs > 1.2, now);
     await ctx.close();
   } finally { await browser.close(); }
   console.log(passes + " passed, " + fails + " failed"); process.exit(fails ? 1 : 0);
