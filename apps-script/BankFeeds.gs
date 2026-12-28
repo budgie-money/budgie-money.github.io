@@ -569,7 +569,7 @@ function starlingRead_(p, full, wide) {
     var b = money(bal.effectiveBalance); if (b === null) b = money(bal.clearedBalance); if (b === null) b = money(bal.amount);
     out.accounts.push({extId: uid, name: a.name || (a.accountType === "PRIMARY" ? "Starling account" : "Starling " + String(a.accountType || "account").toLowerCase()), kind: "main", balance: b});
     // spaces: every uid a Space goes by (its own and its category's) -> the Space; own: the account's own uids
-    var spaces = {}, cats = [a.defaultCategory], catExt = {}, own = {};
+    var spaces = {}, cats = [a.defaultCategory], catExt = {}, own = {}, names = {};
     own[uid] = true; if (a.defaultCategory) own[a.defaultCategory] = true;
     var goals = starlingGet_(p, "/api/v2/account/" + encodeURIComponent(uid) + "/savings-goals", null, true);
     ((goals && (goals.savingsGoalList || goals.savingsGoals)) || []).forEach(function (g) {
@@ -584,6 +584,8 @@ function starlingRead_(p, full, wide) {
       catExt[s.categoryUid || id] = id;
     });
     ((sp && sp.savingsGoals) || []).forEach(function (g) { var id = g.savingsGoalUid || g.uid; if (id && !bankHas_(spaces, id)) { spaces[id] = id; out.accounts.push({extId: id, name: g.name || "Space", kind: "space", balance: money(g.totalSaved)}); } });
+    // (two Spaces with the same name: neither is known by its name)
+    var seenName = {}; out.accounts.forEach(function (x) { if (x.kind !== "space" || !bankHas_(spaces, x.extId)) return; var k = starlingSpaceKey_(x.name); if (!k) return; if (bankHas_(seenName, k)) delete names[k]; else names[k] = x.extId; seenName[k] = true; });
     // the feed, in 90-day windows (all of it the first time, the last two weeks after that)
     // (the first time, the last 400 days at most: enough for a year's trends, and far fewer requests than all of it)
     var first = now.getTime() - STARLING_FIRST_DAYS_ * BANK_DAY_, made = a.createdAt && !isNaN(new Date(a.createdAt)) ? new Date(a.createdAt).getTime() : first;
@@ -596,7 +598,7 @@ function starlingRead_(p, full, wide) {
         var feed = starlingGet_(p, "/api/v2/feed/account/" + encodeURIComponent(uid) + "/category/" + encodeURIComponent(cat) + "/transactions-between",
           {minTransactionTimestamp: new Date(t0).toISOString(), maxTransactionTimestamp: new Date(t1).toISOString()}, ci > 0);
         // a payment belongs to the Space whose category it's in, when Starling says so (else to where it was read from)
-        ((feed && feed.feedItems) || []).forEach(function (f) { var at = f.categoryUid && bankHas_(catExt, f.categoryUid) ? catExt[f.categoryUid] : f.categoryUid === a.defaultCategory ? uid : accFor, n = starlingTxn_(f, at, spaces, own, at !== uid); if (n) out.txns.push(n); });
+        ((feed && feed.feedItems) || []).forEach(function (f) { var at = f.categoryUid && bankHas_(catExt, f.categoryUid) ? catExt[f.categoryUid] : f.categoryUid === a.defaultCategory ? uid : accFor, n = starlingTxn_(f, at, spaces, own, at !== uid, names); if (n) out.txns.push(n); });
       }
     });
   });
@@ -606,13 +608,18 @@ function starlingRead_(p, full, wide) {
 // Spaces, the side it left from) is the move; the other side is left out, so it's never also a payment, or money in
 // that could be taken for the pay. A move to a Space Budgie can't see (a box not ticked) isn't spending either.
 // fromSpace: read from a spending Space's own feed (accId is that Space)
-function starlingTxn_(f, accId, spaces, own, fromSpace) {
+// names: each Space's name (as starlingSpaceKey_ has it) -> the Space. A move Starling lists with an id that isn't the
+// Space's own, but by the Space's name, is still a move to that Space (Starling's types for these vary)
+function starlingSpaceKey_(name) { return bankMerchantKey_(String(name || "").replace(/&/g, " and ")); }
+function starlingTxn_(f, accId, spaces, own, fromSpace, names) {
   if (!f || !f.feedItemUid) return null;
   var status = String(f.status || "").toUpperCase(), dir = String(f.direction || "").toUpperCase(), minor = Math.round(+((f.amount || {}).minorUnits) || 0);
   if (/^(UPCOMING|ACCOUNT_CHECK)$/.test(status)) return null;
   own = own || {};
   var cp = String(f.counterPartyUid || ""), internal = /INTERNAL_TRANSFER/i.test(String(f.source || "")), toSpaceType = /SAVINGS_GOAL|CATEGORY|SPACE/i.test(String(f.counterPartyType || ""));
   var other = cp && bankHas_(spaces, cp) && spaces[cp] !== accId ? spaces[cp] : "";
+  var nk = !other && names && (internal || toSpaceType) ? starlingSpaceKey_(f.counterPartyName) : "";
+  if (nk && bankHas_(names, nk) && names[nk] !== accId) other = names[nk];
   var pot = other && (internal || toSpaceType) ? other : "";
   if (fromSpace && (internal || other || own[cp]) && !(pot && dir === "OUT")) return null;
   if (!pot && internal && (own[cp] || toSpaceType)) return null;
@@ -836,7 +843,15 @@ var BANK_CATS_ = {
 // card: a card payment at a shop (only those fall back to your everyday budget when nothing else knows the shop)
 // acc: the Budgie account it was paid from (a shop's history only counts from the same kind of account: a payment from a
 // bills pot isn't guessed from what you bought on your card)
+// a payment you said is money moved between your own accounts ("Moved to my Rent & bills Space"): the next one with that
+// name is too, to or from the same account ("move:<account>"; only one of yours, and not the one it was paid from)
+function bankMoveRule_(db, p, name, acc) {
+  var key = bankMerchantKey_(name), rule = key ? String(Budgie.setting(db, p, "bank.rule." + key, "") || "") : "", a = Budgie.moveAccOf({budget: rule});
+  var row = a ? db.byId[a] : null;
+  return row && db.accounts.indexOf(row) >= 0 && row.owner === p && a !== (acc || Budgie.mainOf(db, p)) ? rule : "";
+}
 function bankGuess_(db, p, name, category, date, card, acc) {
+  var mv = bankMoveRule_(db, p, name, acc); if (mv) return {budget: mv, split: "", splitHint: "", rule: true};
   // (a name with no letters in it, or none at all, is no shop: a rule saved for it would take every such payment)
   var key = bankMerchantKey_(name), rule = key ? Budgie.setting(db, p, "bank.rule." + key, "") : "";
   var inPer = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date));
@@ -1929,7 +1944,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
           // never brought in again as other money in, even once a later read no longer takes it for the pay)
           if (db.exceptions.some(function (x) { return x.bankId === t.id && !bankTrue_(x.deleted) && /paid/i.test(String(x.action || "")) && db.income.some(function (i) { return i.id === x.item && i.person === p; }); })) return;
           if (boxIn) { putMove(t, boxIn.id, acc, inAmt, "bank:" + t.id, true, t.name); return; }
-          create("transactions", {id: "bk-" + provider + "-" + t.id, date: t.date, person: p, amount: t.amount, budget: "", account: acc, split: "", splitHint: "", note: t.name, source: provider, bankId: t.id, review: t.date >= st});
+          // (or money back from one of your own accounts, by a name you've said that of before: that move again)
+          var mvIn = bankMoveRule_(db, p, t.name, acc);
+          create("transactions", {id: "bk-" + provider + "-" + t.id, date: t.date, person: p, amount: t.amount, budget: mvIn, account: acc, split: "", splitHint: "", note: t.name, source: provider, bankId: t.id, review: !mvIn && t.date >= st});
           return;
         }
       }
