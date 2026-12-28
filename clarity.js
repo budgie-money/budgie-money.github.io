@@ -1184,7 +1184,10 @@
         box.innerHTML = oldPartner();
         if (box.firstElementChild) box.firstElementChild.remove();
         // (figures worked out on another day, the last time this phone synced, say so)
-        var next = (sm.nextPay ? "Next payday: " + B.nice(sm.nextPay) + "." : "") + (sm.asOf && sm.asOf !== now() ? (sm.nextPay ? " " : "") + "Figures from " + B.nice(sm.asOf) + "." : "");
+        // (and when nothing new has come from them since an earlier day, from their phone or their bank, that day: the figures
+        // are only as new as what they've sent)
+        var asOf = sm.asOf && sm.fresh && sm.fresh < sm.asOf ? sm.fresh : sm.asOf;
+        var next = (sm.nextPay ? "Next payday: " + B.nice(sm.nextPay) + "." : "") + (asOf && asOf < now() ? (sm.nextPay ? " " : "") + "Figures from " + B.nice(asOf) + "." : "");
         var overview = '<section id="c-partner"><div class="card"><div class="row"><h2>' + E(A.person(q).name) + '</h2></div><p class="small muted">' + E(next) + '</p><div class="list c-partner-overview">';
         overview += sm.mainBalance ? A.li("Current account", "Last balance · " + E(B.nice(sm.mainBalance.date)), A.num(M(sm.mainBalance.amount))) : A.li("Current account", "Bank balance isn’t shared", "");
         // (headed as their own Home is: what's left to spend until payday, with Unplanned beside it; worked out by the

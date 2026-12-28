@@ -233,6 +233,7 @@ function handle_(b) {
     var out = app ? appSync_(me, app, b.since || "", !!b.full, snap) : sync_(me, b.since || "", !!b.full, snap);
     out.applied = applied; out.rejected = rejected; out.keyType = keyType;
     if (!app) { try { out.sheetIssues = sheetIssues_(me); } catch (x) { out.sheetIssues = []; } }
+    if (!app && out.ok) { try { seen_(me); } catch (x) {} }
     if (applied.length) { try { queueBudgetViews_(); } catch (x) { out.viewError = String(x); } }
     return json_(out);
   } catch (err) {
@@ -1152,6 +1153,9 @@ function sync_(me, since, full, snap) {
   Object.keys(rows).forEach(function (t) { count += rows[t].length; });
   var summary = null;
   if (partner) summary = partnerSummary_(tables, partner, today, key, loadDb);
+  // (when nothing new has come from your partner since an earlier day, their phone or their bank, the day it last did, so
+  // their tab can say how old the figures are: a day only, and only once it's before today)
+  if (summary && !summary.error && (summary.status || summary.tiles || summary.leftToSpend !== undefined)) { var fr = freshDay_(partner); summary = Object.assign({}, summary); if (fr && fr < today) summary.fresh = fr; else delete summary.fresh; }
   // (your own bank's accounts that aren't matched in Budgie, so Home's Needs you knows without the Bank screen: yours only)
   var loose; try { loose = typeof bankLoose_ === "function" ? bankLoose_(me, tables.settings) : undefined; } catch (e) { loose = undefined; }
   return {ok: true, person: me, keyType: "full", now: at, today: today, full: full, rows: rows, count: count, partnerSummary: summary, bankLoose: loose, engine: Budgie.VERSION, schema: SCHEMA_VERSION};
@@ -1162,6 +1166,18 @@ function dataKey_(tables) {
   var latest = 0, counts = [];
   Object.keys(tables).sort().forEach(function (t) { counts.push(tables[t].length); tables[t].forEach(function (r) { var u = +r.updated || 0; if (u > latest) latest = u; }); });
   return latest + ":" + counts.join(".");
+}
+// the last time each person's phone synced (kept to ten minutes, so it isn't written every minute)
+function seen_(me) {
+  var props = PropertiesService.getScriptProperties(), k = "SEEN_" + me, was = +props.getProperty(k) || 0, now = Date.now();
+  if (now - was > 10 * 60 * 1000) props.setProperty(k, String(now));
+}
+// the last day anything new came from a person: their phone's last sync, or their bank's last read, whichever is later
+// ("" when neither is known yet)
+function freshDay_(p) {
+  var t = +PropertiesService.getScriptProperties().getProperty("SEEN_" + p) || 0;
+  try { if (typeof bankStatus_ === "function") t = Math.max(t, +bankStatus_(p).lastSync || 0); } catch (x) {}
+  return t ? Utilities.formatDate(new Date(t), tz_(), "yyyy-MM-dd") : "";
 }
 // worked out once per change and day, then kept for a few hours (each phone asks every minute)
 function partnerSummary_(tables, partner, today, key, loadDb) {
