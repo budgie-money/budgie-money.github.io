@@ -235,6 +235,7 @@
     // worth what their shares add up to, so repayments, Between you two and net worth all keep working from one number
     db.itemsByLoan = dict();
     db.loanItems.forEach(function (x, i) { x.seq = i; if (x.loan) (db.itemsByLoan[x.loan] = db.itemsByLoan[x.loan] || []).push(x); });
+    movedPayments(db);
     db.transactions.forEach(function (x) { var credit = db.accounts.filter(function (a) { return a.id === x.creditAccount && a.kind === "credit" && a.owner === x.person; })[0]; if (credit) { x.observedAccount = x.account; x.account = credit.id; } });
     // A refund remains a cash fact on its own date. Its budget and IOU effects belong to the purchase.
     var txById = dict(); db.transactions.forEach(function (x) { txById[x.id] = x; });
@@ -285,6 +286,7 @@
     // (no built-in keys either: a setting typed in for a person or key called "__proto__" or "constructor" is just a setting)
     db.set = Object.create(null);
     db.settings.forEach(function (s) { var p = s.person || "all"; (db.set[p] = db.set[p] || Object.create(null))[s.key] = s.value; });
+    movedTicked(db);
     // a payday move ticked twice (in the app and by the bank feed) counts once: the latest one
     var payTick = {};
     db.moves.forEach(function (m) { if (!/^(pay:|net:)/.test(m.key || "")) return; var k = m.person + "|" + m.key, c = payTick[k]; if (!c || (+m.updated || 0) >= (+c.updated || 0)) payTick[k] = m; });
@@ -340,6 +342,44 @@
   // in the app later: the same money twice. A loose bank move that is the same as one ticked in the app (the same two
   // accounts, the same amount to the penny, in the same pay period, one for one) is the tick itself, so it counts once:
   // the tick stays (it carries the key) and the loose bank move is set aside as a duplicate.
+  // A bank payment you said was money moved between your own accounts (its budget is "move:<account>": "Moved to my Rent &
+  // bills Space" for money out, "Moved from" it for money in) is that move, just as the bank feed saves a pot move: never
+  // spending, or money in. It keeps the payment's id (a bank one, so a balance the bank read already has it in) and takes
+  // the bank's key, "bank:<payment>", so a move ticked in Budgie for the same money counts once (see movedTicked and
+  // dupBankTicks). Only to or from an account of the same person's: one naming anyone else's counts nowhere, as a payment
+  // not for a budget. (db.movedTx: the payments, so they can still be listed and changed back)
+  function moveAccOf(x) { var m = /^move:(.+)$/.exec(String((x && x.budget) || "")); return m ? m[1] : ""; }
+  function movedPayments(db) {
+    db.movedTx = [];
+    var ids = dict(); db.moves.forEach(function (m) { ids[m.id] = true; });
+    db.transactions = db.transactions.filter(function (x) {
+      var acc = moveAccOf(x); if (!acc) return true;
+      var a = db.accounts.filter(function (r) { return r.id === acc; })[0], home = x.account || mainOf(db, x.person), amt = round(+x.amount || 0);
+      var bank = !!x.bankId || /^bk-/.test(String(x.id));
+      if (!bank || (a && a.owner !== x.person) || acc === home || !amt) { x.budget = ""; return true; }
+      x.moveAcc = acc; db.movedTx.push(x);
+      var id = /^bk-/.test(String(x.id)) ? x.id : "bk-tx-" + x.id;
+      // (one bank payment is one thing: a move the bank feed already has for it stands)
+      if (!ids[id]) db.moves.push({id: id, date: x.date, person: x.person, from: amt > 0 ? home : acc, to: amt > 0 ? acc : home, amount: Math.abs(amt), key: "bank:" + (x.bankId || x.id), note: x.note || "", review: false, updated: x.updated, by: "bank", fromTx: x.id});
+      return false;
+    });
+  }
+  // ...and one that is payday's move to that account, already ticked on Pots (the same two accounts, within a week of
+  // payday, within 10%): the tick stands for it, taking the bank's amount, as when the bank feed finds such a move
+  function movedTicked(db) {
+    var taken = dict();
+    db.moves.forEach(function (m) {
+      if (!m.fromTx) return;
+      var t = db.moves.filter(function (k) {
+        var key = String(k.key || ""), day = key.slice(4, 14);
+        return !taken[k.id] && !k.fromTx && !k.dup && k.person === m.person && k.from === m.from && k.to === m.to && /^pay:\d{4}-\d{2}-\d{2}:/.test(key) && key.slice(15) === m.to &&
+          diff(day, m.date) >= 0 && diff(day, m.date) <= 7 && Math.abs((+k.amount || 0) - m.amount) <= (+k.amount || 0) * 0.1 + 0.01;
+      });
+      if (!t.length) return;
+      m.dup = true; t.forEach(function (k) { taken[k.id] = true; });
+      if (t.length === 1) t[0].amount = m.amount;
+    });
+  }
   var TODO_TICK = /^(back|cover|fill|fund|hold|lent|late|refund|goal|sweep|net):|^pay:\d{4}-\d{2}-\d{2}:cover$/;
   function tickPeriod(db, m) {
     var k = String(m.key || "").match(/^(?:back|cover|lent|refund):.*:(\d{4}-\d{2}-\d{2}):[^:]*$/);
@@ -3772,7 +3812,7 @@
   }
 
   return {
-    VERSION: VERSION, TABLES: TABLES, shareMade: shareMade, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
+    VERSION: VERSION, TABLES: TABLES, moveAccOf: moveAccOf, shareMade: shareMade, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
     load: load, byBalance: byBalance, partsOf: partsOf, working: working, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, sameBudget: sameBudget, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
