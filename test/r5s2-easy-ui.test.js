@@ -1,6 +1,8 @@
 // Round 5 sweep 2: Sophie's phone in Easy read, 360px. Made-up household only.
 // - A date in the week ahead is written in full ("Friday 1 January"), never a bare "Friday" (the check-in's week ahead,
 //   the IOU card); without Easy read the short "Friday" stays.
+// - The partner tab's IOU card never says "You pay Ethan £200.00 on" a day that's gone by: the line above it says what
+//   was due, the card says what's next.
 let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
 const {chromium} = pw, links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -21,6 +23,12 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     // Wednesday 30 December: the bills share goes on Friday 1 January
     let S = await open("sophie", "2026-12-30", true), t = await text(S.p, "checkin");
     ok("Easy read check-in: the week ahead says Friday 1 January, not just Friday", /Bills share to Ethan\nFriday 1 January( 2027)?\n/.test(t), t.slice(t.indexOf("The week ahead"), t.indexOf("The week ahead") + 80));
+    // the partner tab's IOU card (the £200 due on Monday 28 December isn't marked as paid)
+    t = await text(S.p, "partner");
+    const between = t.slice(t.indexOf("Between you two"));
+    ok("the line above says what was due", /£200\.00 was due Monday 28 December/.test(between), between.slice(0, 200));
+    ok("the card never says 'You pay Ethan … on' a day that's gone", !/You pay Ethan £[\d.,]+ on Monday 28 December/.test(between), between.slice(0, 300));
+    ok("the card says the next one", /You pay Ethan £200\.00 on Thursday 28 January/.test(between), between.slice(0, 300));
     ok("no errors", S.errors.length === 0, S.errors); await S.ctx.close();
     // without Easy read, the week's short day name stays
     S = await open("sophie", "2026-12-30", false); t = await text(S.p, "checkin");

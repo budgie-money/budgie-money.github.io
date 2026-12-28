@@ -1655,9 +1655,12 @@
     var d = db(), p = me(), now = todayIso(), qp = person(l.lender === p ? l.borrower : l.lender), bw = {mine: l.borrower === p, name: shortName(person(l.borrower).name)};
     if (l.left < -0.004) return card('<h2>' + esc(l.name) + '</h2><div class="what">' + (l.lender === p ? "Return " + M(-l.left) + " to " + esc(qp.name) : esc(qp.name) + " returns " + M(-l.left) + " to you") + '</div><p class="small muted">It was paid back ' + M(-l.left) + ' more than it was for. Your Needs you list keeps track until it is given back.</p>');
     var who = l.lender === p ? esc(qp.name) + " owes you" : "You owe " + esc(qp.name), next = l.plan[0];
+    // (the next one still to come: one whose day has gone by is said just above it, as due, so it isn't "You pay … on" a
+    // day that's passed)
+    var nextOn = l.plan.filter(function (r) { return !r.paid && r.date >= now; })[0];
     var parts = l.items.length ? [] : l.notes.split(/\s*[;\n]\s*/).filter(Boolean);
     return '<button type="button" class="card li" style="display:block;text-align:left;padding:16px" data-a="edit" data-v="loans:' + esc(l.id) + '"><div class="row"><span style="font-weight:700">' + esc(l.name) + "</span>" + num(M(l.left)) + '</div><div class="small muted">' +
-      (full ? who + " · " + M(l.paid) + " paid so far" : (l.lender === p ? esc(qp.name) + " pays you" : "You pay " + esc(qp.name)) + (next ? " " + M(next.amount) + " on " + esc(B.nice(next.date)) : "")) + "</div>" +
+      (full ? who + " · " + M(l.paid) + " paid so far" : (nextOn ? (l.lender === p ? esc(qp.name) + " pays you" : "You pay " + esc(qp.name)) + " " + M(nextOn.amount) + " on " + esc(B.nice(nextOn.date)) : next ? M(next.left !== undefined ? next.left : next.amount) + " was due on " + esc(B.nice(next.date)) : (l.lender === p ? esc(qp.name) + " pays you" : "You pay " + esc(qp.name)))) + "</div>" +
       (parts.length ? '<div class="tiny muted" style="margin-top:4px">' + parts.map(esc).join("<br>") + "</div>" : "") + '<div style="margin:8px 0">' + bar(l.pct) + "</div>" +
       (l.items.length ? '<div class="list">' + l.items.map(function (x) { return itemRow(x, bw); }).join("") + '</div><div class="row small" style="padding-top:8px;border-top:1px solid var(--line2);font-weight:700"><span>Total ' + M(l.amount) + '</span><span class="muted" style="font-weight:600">' + M(l.paid) + " of " + M(l.amount) + " paid back</span></div>" : "") +
       (full ? l.plan.slice(0, 4).map(function (r) { return '<div class="row small" style="padding:4px 0"><span>' + esc(B.nice(r.date) + (String(r.date).slice(0, 4) !== todayIso().slice(0, 4) ? " " + String(r.date).slice(0, 4) : "")) + "</span>" + num(M(r.amount)) + "</div>"; }).join("") : "") + "</button>";
