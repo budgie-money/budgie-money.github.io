@@ -313,7 +313,15 @@ function exTodoItems_(db, p, today) {
     if (x.type === "loan") return x.borrower === p;
     if (x.type === "settle") return x.from === p;
     return false;
-  }).map(function (x) { return Object.assign({}, x, {sendKey: x.type === "settle" ? "split" : String(x.key)}, x.type === "settle" ? {owedTo: (Budgie.person(db, x.to) || {}).name || ""} : {}); });
+  }).map(function (x) {
+    var y = Object.assign({}, x, {sendKey: x.type === "settle" ? "split" : String(x.key)}, x.type === "settle" ? {owedTo: (Budgie.person(db, x.to) || {}).name || ""} : {});
+    // (as Home says them: an IOU paid back pennies over is given back with Done on Home, never "ticked"; and no dots
+    // between the parts of a line)
+    if (x.type === "loan" && /^loanreturn:/.test(String(x.key))) { var ln = db.byId[x.loan] || {}, who = (Budgie.person(db, x.lender) || {}).name || "your partner";
+      y.what = "Give " + Budgie.money(x.amount) + " back to " + who; y.why = (ln.name || "The IOU") + " was paid back " + Budgie.money(x.amount) + " over. Tap Done beside it on Home once you've given it back."; }
+    else if (x.type === "loan") y.why = String(x.why || "").replace(" \u00b7 due today", ", due today");
+    return y;
+  });
   if (Budgie.potCheck) {
     var pc = Budgie.potCheck(db, p, today);
     if (!pc.waiting) {
