@@ -100,7 +100,11 @@
     return row;
   }
   function del(t, id, quiet, ifBankId) {
-    upsert(t, {id: id, deleted: true, updated: Date.now()});
+    // (the row keeps the sheet's time it was deleted from, as put does, so putting it back with Undo before the sheet has
+    // answered only undoes the delete: this phone's clock, ahead of the sheet's, made it write back the whole row as this
+    // phone last had it, over a change made on another phone meanwhile)
+    var was = (tables()[t] || []).filter(function (r) { return r.id === id; })[0];
+    upsert(t, {id: id, deleted: true, updated: Date.now(), _base: was ? (was._base !== undefined ? +was._base || 0 : +was.updated || 0) : 0});
     if (!demoOn()) { var op = {op: "delete", table: t, id: id}; if (ifBankId) op.ifBankId = ifBankId; S.data.queue.push(op); persist(); syncSoon(); }
     dirty(); if (!quiet) render();
   }
