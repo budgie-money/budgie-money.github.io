@@ -340,14 +340,14 @@
           if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
         } else if (veryFast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
-          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". " + fastLine + (coverLine ? " " + coverLine : "");
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track." + (coverLine ? " " + coverLine : "");
         } else if (covers.length) {
           // gone over somewhere, and Unplanned covered it: that's what it's for, so you're OK
           head = "You're OK"; cls = "n-ok";
           sub = coverLine + (fast ? " " + fastLine : " " + bills);
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
-          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". " + fastLine;
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
         } else {
           head = "You're on track"; cls = "n-ok"; sub = bills;
         }
