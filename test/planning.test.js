@@ -92,4 +92,14 @@ const monitor=t=>t.transactions.push({id:'monitor',person:'ethan',date:'2026-10-
  near(line.amount,4000-(2600+300+2*167)-4*167,'guard: this payday\'s LISA saving leaves room only for the top-ups still to come');
  assert(on.onCourse<=4000.005,'guard: on course is never over £4,000: '+on.onCourse);n++;
 }
+// D7: the LISA guard is on unless it's been turned off: with nothing set, planned LISA saving is kept within £4,000
+{
+ const t=basic();t.settings=t.settings.filter(x=>!/^lisa\./.test(x.key));t.settings.push({person:'ethan',key:'lisa.paidBefore.e-lisa',value:3900});
+ let d=B.load(t,'2026-10-29');
+ eq(B.planningRule(d,'ethan','lisa.guardFrom','2026-10-29'),'2026-10-29','D7: the guard is on from the day you started');
+ near(B.planFor(d,'ethan',B.periodAt(d,'ethan','2026-10-29')).lines.find(x=>x.id==='lisa').amount,100,'D7: so this payday asks for only the £100 of allowance left');
+ t.settings.push({person:'ethan',key:'lisa.guardFrom.history',value:JSON.stringify([{from:'2026-10-29',on:false}])});d=B.load(t,'2026-10-29');
+ eq(B.planningRule(d,'ethan','lisa.guardFrom','2026-10-29'),'','D7: turned off, it stays off');
+ near(B.planFor(d,'ethan',B.periodAt(d,'ethan','2026-10-29')).lines.find(x=>x.id==='lisa').amount,334,'D7: and the full saving is planned');
+}
 console.log('All '+n+' planning checks passed: net cash conservation, partial/returned transfers, LISA caps, purchases, finance scenarios and reconciliation.');
