@@ -327,6 +327,25 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's Insights and Year ahead: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Short before payday: Home only says it comes out of savings when savings really has it
+    {
+      const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.put("valuations", {id: "short-ui-main", account: "s-main", date: "2026-12-27", amount: 1500}); BudgieApp.go("today"); });
+      await p.waitForTimeout(200);
+      const hero = await p.locator(".n-status").innerText();
+      ok("short, with nothing in savings: Home says so, not that it comes out of savings", /short before payday/.test(hero) && /There's nothing in Savings Space to cover it\./.test(hero) && !/comes out of savings/.test(hero), hero);
+      await p.evaluate(() => { BudgieApp.put("valuations", {id: "short-ui-sav", account: "s-savings", date: "2026-12-27", amount: 20000}); BudgieApp.put("transactions", {id: "short-ui-tx", date: "2026-12-27", person: "sophie", amount: 600, note: "Big food order", budget: "s-food", account: "s-main"}); BudgieApp.go("today"); });
+      await p.waitForTimeout(200);
+      const hero2 = await p.locator(".n-status").innerText();
+      ok("over, with enough in savings: if not, it comes out of Savings Space", /Food is £[\d,.]+ over/.test(hero2) && /If not, it comes out of Savings Space\./.test(hero2), hero2);
+      await p.evaluate(() => { const d = BudgieApp.db(); ["short-ui-main", "short-ui-sav"].forEach(id => { const v = d.valuations.filter(x => x.id === id)[0]; if (v) BudgieApp.put("valuations", Object.assign({}, v, {deleted: true}), true); }); const t = d.transactions.filter(x => x.id === "short-ui-tx")[0]; if (t) BudgieApp.put("transactions", Object.assign({}, t, {deleted: true}), true); });
+      await p.waitForTimeout(300);
+      ok("short before payday: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];

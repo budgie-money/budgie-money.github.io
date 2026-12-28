@@ -322,6 +322,16 @@
         return {t: t, per: per, tiles: tiles, left: left, arriving: arriving, days: Math.max(1, B.diff(today(), per.next))};
       }
       var unplannedOf = function (ar) { return ar.tiles.filter(function (x) { return /unplanned/i.test(x.name); })[0]; };
+      // what savings can do about money that's short: only what the fallback pot really has free after the moves, so it
+      // never says "it comes out of savings" when there's nothing there
+      function fromSavings(pc, d, p, amount) {
+        var fb = B.fallbackOf(d, p), r = pc.accounts.filter(function (x) { return x.id === fb; })[0];
+        if (!r) return "If not, it's short.";
+        var free = B.round(Math.max(0, r.after !== undefined ? r.after : r.has)), name = nameOf(d, fb);
+        if (free >= amount - 0.004) return "If not, it comes out of " + name + ".";
+        if (free > 0.004) return name + " has " + M(free) + ", which covers only part of it.";
+        return "There's nothing in " + name + " to cover it.";
+      }
       function okStatus(pc, d, p, ar) {
         var per = pc.period, days = B.diff(today(), per.next), tiles = ar.tiles, un = unplannedOf(ar);
         var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
@@ -336,12 +346,12 @@
         var veryFast = fast && -fast.pace > 0.25 * Math.max(1, fast.amount);
         if (short) {
           head = M(pc.short) + " short before payday"; cls = "n-bad";
-          sub = "Even after the moves. Spend less until payday, or it comes out of savings.";
+          sub = "Even after the moves. Spend less until payday. " + fromSavings(pc, d, p, pc.short);
         } else if (overs.length) {
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
           head = o.name + " is " + M(by) + " over"; cls = "n-bad";
-          sub = (un ? "Unplanned can't cover it all. " : "") + "Spend less elsewhere to cover it. If not, it comes out of savings.";
+          sub = (un ? "Unplanned can't cover it all. " : "") + "Spend less elsewhere to cover it. " + fromSavings(pc, d, p, by);
           if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
         } else if (veryFast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
