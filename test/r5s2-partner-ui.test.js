@@ -1,0 +1,43 @@
+// Round 5 sweep 2: the partner tab, read on Sophie's phone (Easy read).
+// - Its saving figure is the one Ethan's own Plan gives: "Saving next payday", on that payday (before, "Saving this pay
+//   month" was a figure none of Ethan's screens showed).
+// Made-up household only.
+let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
+const {chromium} = pw, links = require("./.links.json");
+let fails = 0, passes = 0;
+const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console.log("FAIL", name, info !== undefined ? JSON.stringify(info).slice(0, 700) : ""); };
+const idle = p => p.waitForFunction(() => !BudgieApp.S.syncing && !(BudgieApp.S.data.queue || []).length, null, {timeout: 15000}).catch(() => {});
+const origin = new URL(links.ethan).origin;
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const open = async (who, day, easy) => {
+      await fetch(origin + "/clock?d=" + day);
+      const ctx = await browser.newContext({viewport: {width: 360, height: 740}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date(day + "T12:00:00Z"));
+      await p.goto(links[who]); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate((on) => { const i = document.createElement("input"); i.type = "checkbox"; i.dataset.c = "toggle"; i.dataset.v = "easy"; i.checked = on; i.style.display = "none"; document.querySelector("#main").appendChild(i); i.dispatchEvent(new Event("change", {bubbles: true})); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); }, easy);
+      await idle(p);
+      return {ctx, p, errors};
+    };
+    const tab = async (p) => { await p.evaluate(() => BudgieApp.sync(false)); await idle(p); await p.evaluate(() => BudgieApp.go("partner")); await p.waitForTimeout(300); return p.locator("#main").innerText(); };
+    // Ethan's phone syncs on Monday 4 January, then not again
+    const E = await open("ethan", "2027-01-04", false);
+    await E.p.evaluate(() => BudgieApp.go("plan")); await E.p.waitForTimeout(300);
+    const plan = await E.p.locator("#main").innerText();
+    const saving = (plan.match(/\nSaving\t(£[\d,.]+)/) || [])[1], nextPay = (plan.match(/Next payday\n+(\w+ \d+ \w+)/) || [])[1];
+    await E.ctx.close();
+    // three days later Sophie opens hers
+    const S = await open("sophie", "2027-01-07", true);
+    let t = await tab(S.p);
+    ok("no 'Saving this pay month' (a figure none of Ethan's screens shows)", !/Saving this pay month/.test(t));
+    const row = (t.match(/Saving next payday\n([^\n]+)\n(£[\d,.]+)/) || []);
+    ok("'Saving next payday' is the saving on Ethan's own Plan, to the penny", saving && row[2] === saving, {plan: saving, tab: row[2]});
+    ok("…on the payday his Plan names", nextPay && row[1] && row[1].indexOf(nextPay) === 0, {plan: nextPay, tab: row[1]});
+    ok("no errors", S.errors.length === 0, S.errors);
+    await S.ctx.close();
+  } finally { await fetch(origin + "/clock?d=").catch(() => {}); await browser.close(); }
+  console.log("r5s2-partner-ui: " + passes + " passed, " + fails + " failed");
+  process.exit(fails ? 1 : 0);
+})();

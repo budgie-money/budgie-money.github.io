@@ -3788,7 +3788,11 @@
     if (share("totals", true)) { var allowance=dailyAllowances(db,p,date,t);out.accumulated={available:allowance.available,builtUp:allowance.builtUp,daily:allowance.daily,cashLimited:allowance.cashLimited};out.safe = t.safe; out.saved = kinds(t.plan.lines).save; out.bills = kinds(t.plan.lines).bill;
       // (what's left to spend as their own Home heads it: every area's left, Unplanned, the safety net, beside it)
       var lts = 0, unl = 0; t.tiles.forEach(function (x) { if (!/^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily")) return; var v = Math.max(0, x.left); if (/unplanned/i.test(x.name)) unl += v; else lts += v; });
-      out.leftToSpend = round(lts); out.unplannedLeft = round(unl); }
+      out.leftToSpend = round(lts); out.unplannedLeft = round(unl);
+      // (what their own Plan says goes into saving on their next payday, and that payday: the same lines, grouped as Plan
+      // groups them, so the partner tab never shows a saving figure their own screens don't)
+      var pcV = null; try { pcV = potCheck(db, p, date); } catch (e) { pcV = null; }
+      if (pcV && pcV.period) { var nxV = pcV.waiting ? pcV.period : nextPeriod(db, p, pcV.period), svV = 0; planFor(db, p, nxV).lines.forEach(function (l) { if (l.amount > 0.004 && !/^(in|bill|spend)$/.test(l.kind)) svV += l.amount; }); out.savingNext = {date: nxV.start, amount: round(svV)}; } }
     if (share("cats", true)) {
       // (as their own Home shows them: when their moves cover payday, what the moves bring over from savings counts)
       var pcS = null; try { pcS = potCheck(db, p, date); } catch (e) { pcS = null; }

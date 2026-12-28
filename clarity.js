@@ -1195,7 +1195,8 @@
         else if(sm.accumulated) overview+=A.li("Built up to spend","Grows by "+M(sm.accumulated.daily)+" a day"+(sm.accumulated.cashLimited?", up to what's in the bank":""),A.num(M(sm.accumulated.available)));
         else if (sm.safe !== undefined) overview += A.li("Daily guide", "What can be spent each day", A.num(M(sm.safe)));
         if (sm.billDetails && sm.billDetails.length) overview += '<details class="trust-details"><summary>Bill breakdown · ' + M(sm.billDetails.reduce(function(n,l){return n+l.amount;},0)) + '</summary><div class="list">' + sm.billDetails.map(function(l){return A.li(E(l.name), E(l.date ? B.nice(l.date) : "Set aside this payday") + (l.estimate ? " · estimate" : ""), A.num(M(l.amount)));}).join("") + '</div></details>';
-        if (sm.saved > 0.004) overview += A.li("Saving this pay month", "What's planned to be saved", A.num(M(sm.saved)));
+        // (what their own Plan says goes into saving next payday, on that day: never a figure none of their screens shows)
+        if (sm.savingNext && sm.savingNext.amount > 0.004) overview += A.li("Saving next payday", E(B.nice(sm.savingNext.date)), A.num(M(sm.savingNext.amount)));
         overview += '</div></div></section>';
         var shared = Array.from(box.children).filter(function(el){return Array.from(el.querySelectorAll("h2")).some(function(h){return h.textContent === "Shared bills";});})[0];
         if (shared) { shared.remove(); overview += shared.outerHTML; }
