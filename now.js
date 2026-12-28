@@ -317,6 +317,9 @@
         });
         // (what covered going over: the engine's Unplanned takes it from what it has left)
         var nameOf = {}; tiles.forEach(function (x) { nameOf[x.id] = x.name; });
+        // (which areas are spending fast, by the engine's one rule, for the headline and each area's line alike)
+        var fastR = {}; (B.fastAreas ? B.fastAreas(d, p, today()) : []).forEach(function (f, i) { fastR[f.id] = i + 1; });
+        tiles.forEach(function (x) { if (fastR[x.id] && x.left > 0.004) { x.fast = true; x.fastRank = fastR[x.id]; } });
         tiles.forEach(function (x) { if (x.covered > 0.004) x.coverName = nameOf[x.coveredBy] || "Unplanned"; });
         var left = B.round(tiles.reduce(function (s0, x) { return s0 + Math.max(0, x.left); }, 0));
         return {t: t, per: per, tiles: tiles, left: left, arriving: arriving, days: Math.max(1, B.diff(today(), per.next))};
@@ -335,7 +338,9 @@
       function okStatus(pc, d, p, ar) {
         var per = pc.period, days = B.diff(today(), per.next), tiles = ar.tiles, un = unplannedOf(ar);
         var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
-        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") && x.pace < -1 && x.left > 0.004; }).sort(function (a, b) { return a.pace - b.pace; })[0];
+        // (spending fast is the engine's one rule: ahead of an even pace by more than one usual payment, and heading to run
+        // out before payday; the one heading furthest over is named)
+        var fast = tiles.filter(function (x) { return x.fast; }).sort(function (a, b) { return a.fastRank - b.fastRank; })[0];
         var covers = tiles.filter(function (x) { return x.covered > 0.004; });
         var head, sub, cls, short = !pc.waiting && pc.short > 0.004;
         var todo = pc.waiting ? 0 : openMoves(pc).length;
@@ -385,7 +390,7 @@
       function areaRow(x) {
         var pct = x.amount > 0 ? Math.min(100, Math.max(0, x.spent / x.amount * 100)) : (x.spent > 0 ? 100 : 0);
         var mark = (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") ? x.paceMark : null;
-        var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
+        var state = x.left < -0.004 ? "over" : mark !== null && x.fast ? "fast" : "ok";
         var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " used to cover other areas" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? ((x.weekLeft || 0) > 0.004 ? M(x.weekLeft) + " left this week" : x.nextWeek ? M(0) + " left this week. More on " + day(x.nextWeek) : M(0) + " left this week") : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
         // (spending fast is said in words too, not only by the bar's colour)
         if (state === "fast" && !(x.covered > 0.004)) sub = "A bit fast. " + sub;

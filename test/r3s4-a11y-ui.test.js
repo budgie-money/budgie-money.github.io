@@ -17,6 +17,9 @@ const setup = (p, look) => p.evaluate(look => {
   // Fun spent fast: a big night out early in the pay month
   A.put("transactions", {id: "r3y-x1", date: "2026-12-26", person: "sophie", amount: 900, note: "Night out", budget: "s-fun", account: "s-main"});
   A.put("transactions", {id: "r3y-x2", date: "2026-12-29", person: "sophie", amount: 23.4, note: "Corner shop", budget: "s-fun", account: "s-main", review: true});
+  // Food spent fast too: small shops every day, well ahead of the line (combine 3: "fast" is ahead by more than a usual
+  // payment, so one big payment alone isn't)
+  ["2026-12-28", "2026-12-28", "2026-12-29", "2026-12-29", "2026-12-30", "2026-12-30"].forEach((d, k) => A.put("transactions", {id: "r3y-f" + k, date: d, person: "sophie", amount: 18, note: "Lidl", budget: "s-food", account: "s-main"}));
   const i = document.createElement("input"); i.type = "checkbox"; i.dataset.c = "toggle"; i.dataset.v = "easy"; i.checked = true; i.style.display = "none"; document.querySelector("#main").appendChild(i); i.dispatchEvent(new Event("change", {bubbles: true}));
   document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); A.go("today");
 }, look);
@@ -47,9 +50,10 @@ const act = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
       let s = await scan(p);
       ok(tag + "Home: every control has a name", s.bad.length === 0, s.bad);
       ok(tag + "Home: tap targets 44px or more", s.small.length === 0, s.small);
-      const fun = p.locator(".n-ar", {hasText: "Fun"});
-      ok(tag + "an area spending fast says so in words, not only by colour", /fast/.test(await fun.getAttribute("class")) && /A bit fast\./.test(await fun.innerText()), await fun.innerText());
-      ok(tag + "an area on track doesn't", !/A bit fast/.test(await p.locator(".n-ar", {hasText: "Food"}).innerText()));
+      const food = p.locator(".n-ar", {hasText: "Food"});
+      ok(tag + "an area spending fast says so in words, not only by colour", /fast/.test(await food.getAttribute("class")) && /A bit fast\./.test(await food.innerText()), await food.innerText());
+      const funT = await p.locator(".n-ar", {hasText: "Fun"}).innerText();
+      ok(tag + "and Fun, spent well ahead too, says it as well (an area that isn't fast not saying it: c3-fast-ui)", /A bit fast\./.test(funT), funT);
       // the payment sheet: the area it's counted in has a tick, hidden from screen readers (aria-pressed says it)
       await p.locator(".n-pay", {hasText: "Corner shop"}).click(); await p.waitForTimeout(250);
       const tick = await p.evaluate(() => { const b = document.querySelector("#sheets .n-pick[aria-pressed=true] span"); return b ? getComputedStyle(b, "::before").content : ""; });

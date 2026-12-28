@@ -2911,6 +2911,36 @@
     return {period: per, from: from, day: dayNo, days: days, daysLeft: rest, early: early, sure: sure, budgets: out};
   }
 
+  // an area's usual single payment: the middle one of its payments in the last 90 days (your share of a split one), so a
+  // tank of fuel or the big weekly shop is what's usual for it, and £0 with none
+  function typicalPayment(db, p, id, date) {
+    return memo(db, "typ|" + p + "|" + id + "|" + date, function () {
+      var from = addDays(date, -90), xs = [];
+      db.transactions.forEach(function (x) { if (x.deleted || x.budget !== id || x.isBillPayment || x.refundOf || x.date < from || x.date > date) return; var a = myShare(db, p, x); if (a > 0.004) xs.push(a); });
+      if (!xs.length) return 0;
+      xs.sort(function (a, b) { return a - b; }); var m = Math.floor(xs.length / 2);
+      return round(xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2);
+    });
+  }
+  // spending fast, as Home says it: an area is "a bit fast" only when it's ahead of spending evenly by more than its usual
+  // single payment (one tank of fuel, or one big shop, is never fast on its own) and, at this pace, it would run out
+  // before payday (once the forecast can say: in the first days of a pay month it can't yet, and being ahead by more
+  // than a usual payment is enough). The one heading furthest over comes first.
+  function fastAreas(db, p, date) {
+    return memo(db, "fast|" + p + "|" + date, function () {
+      var fc = null; try { fc = forecast(db, p, date); } catch (e) { fc = null; }
+      var f = dict(); if (fc) fc.budgets.forEach(function (b) { f[b.id] = b; });
+      var out = [];
+      today(db, p, date).tiles.forEach(function (x) {
+        if (!(x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") || !(x.pace < -1) || !(x.left > 0.004)) return;
+        var ahead = round(-x.pace), typical = typicalPayment(db, p, x.id, date); if (ahead <= typical + 0.004) return;
+        var g = f[x.id], end = g && g.end !== null ? g.end : null; if (end !== null && !(end > g.avail + 0.004)) return;
+        out.push({id: x.id, name: x.name, ahead: ahead, typical: typical, end: end, over: end === null ? null : round(end - g.avail), pace: x.pace});
+      });
+      return out.sort(function (a, b) { return (b.over === null ? -1 : b.over) - (a.over === null ? -1 : a.over) || a.pace - b.pace; });
+    });
+  }
+
   // ---------- goals, LISA, net worth ----------
   // ---------- goals: where the money comes from ----------
   function goalAccIds(g) { return String(g.accounts || "").split(/[,\s]+/).filter(Boolean); }
@@ -3585,7 +3615,7 @@
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
     bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
-    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
+    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
     accountsOf: accountsOf, accName: accName, outsider: outsider, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,
