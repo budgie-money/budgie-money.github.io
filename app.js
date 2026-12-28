@@ -79,8 +79,13 @@
     // (what this phone last had of the row, and which fields this edit changes: if the row changed elsewhere since, only
     // those fields are written, so an old edit synced late never undoes a newer one or brings back a deleted row)
     var keyF = t === "meta" ? "key" : "id", was = (tables()[t] || []).filter(function (r) { return r[keyF] === row[keyF]; })[0], changed = [];
-    if (was) Object.keys(row).forEach(function (k) { if (k !== "updated" && k !== "by" && JSON.stringify(row[k]) !== JSON.stringify(was[k])) changed.push(k); });
+    if (was) Object.keys(row).forEach(function (k) { if (k !== "updated" && k !== "by" && k !== "_base" && k !== "_changed" && JSON.stringify(row[k]) !== JSON.stringify(was[k])) changed.push(k); });
+    // (the sheet's own time for the row, as it last sent it: a row this phone has changed and not sent yet keeps the
+    // sheet's time it was changed from, never this phone's clock, which may be ahead of the sheet's)
+    var base = was ? (was._base !== undefined ? +was._base || 0 : +was.updated || 0) : 0;
     row = Object.assign({}, row, {updated: Date.now(), by: me()});
+    row._base = base;   // (0 for a row the sheet hasn't seen yet: it's all this phone's)
+    delete row._changed;
     // a budget that builds up over months keeps how many in its carry column (the engine reads the number back)
     if (t === "budgets" && row.carry === true && +row.carryMonths > 0) row.carry = +row.carryMonths;
     if (t === "budgets") delete row.carryMonths;
@@ -88,7 +93,7 @@
     // (Undo, or in the sheet) brings it back, rather than leaving it off on the phone and in the sheet
     if ((t === "settings" || t === "exceptions") && row.deleted === undefined) row.deleted = false;
     upsert(t, row);
-    if (!demoOn()) { S.data.queue.push({op: "put", table: t, row: was ? Object.assign({}, row, {_base: +was.updated || 0, _changed: changed}) : row}); persist(); syncSoon(); }
+    if (!demoOn()) { S.data.queue.push({op: "put", table: t, row: was ? Object.assign({}, row, {_base: base, _changed: changed}) : row}); persist(); syncSoon(); }
     dirty(); if (!quiet) render();
     return row;
   }

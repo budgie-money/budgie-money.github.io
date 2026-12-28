@@ -2794,5 +2794,33 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   const rl = G.call({key: G.kS, action: "settle.retag", id: "set-sx", as: "loan", loan: "nope"}), rs = G.call({key: G.kS, action: "settle.retag", id: "set-sx", as: "shop", tx: "e-priv-tx"});
   ok("PLAIN: putting a payment right names people, not their ids", /Sophie owes Ethan/.test(rl.error) && /payment Ethan made/.test(rs.error) && !/\b(ethan|sophie)\b/.test(rl.error + rs.error), [rl.error, rs.error]);
 }
+// ================= round 2 sweep 2: a phone whose clock is ahead of the sheet's =================
+// Two edits made offline on a phone 10 minutes fast, while the other phone changed the same payment: the second edit
+// used the phone's own time as the sheet's, so the whole row was written and the other phone's change was undone
+{
+  const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  const src = app.slice(app.indexOf("  function upsert(t, row) {"), app.indexOf("  function del(t, id, quiet, ifBankId) {"));
+  NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  const G = bankEnv(); let clock = NOW;
+  const tick = ms => { clock += ms; NOW = clock; };
+  const phoneAt = (key, who, skew) => {
+    const ctx = {S: {data: {queue: [], tables: {}}}, demoOn: () => false, persist: () => {}, syncSoon: () => {}, dirty: () => {}, render: () => {}, me: () => who, Date: {now: () => clock + skew}, JSON, Object};
+    ctx.tables = () => ctx.S.data.tables; vm.createContext(ctx); vm.runInContext(src + "\nthis.put = put;", ctx);
+    ctx.sync = () => { const j = G.call({key: key, full: true, ops: ctx.S.data.queue.splice(0)}); ctx.S.data.tables = JSON.parse(JSON.stringify(j.rows)); return j; };
+    ctx.edit = (id, f) => { const x = Object.assign({}, ctx.S.data.tables.transactions.find(r => r.id === id), f); ctx.put("transactions", x, true); };
+    return ctx;
+  };
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: {id: "t-skew", date: "2026-11-10", person: "ethan", amount: 20, budget: "e-fun", account: "e-main", split: "half", note: "Dinner"}}]});
+  const fast = phoneAt(G.kE, "ethan", 10 * 60000), other = phoneAt(G.kE, "ethan", 0); fast.sync(); other.sync();
+  fast.edit("t-skew", {note: "Dinner out"}); tick(60000); fast.edit("t-skew", {amount: 22});
+  tick(60000); other.edit("t-skew", {budget: "e-food-b"}); other.sync();
+  tick(60000); fast.sync();
+  const r = rows(G, "transactions").find(x => x.id === "t-skew");
+  ok("SKEW: two offline edits on a phone with a fast clock keep the other phone's change in between", r.budget === "e-food-b" && r.note === "Dinner out" && +r.amount === 22, {note: r.note, amount: r.amount, budget: r.budget});
+  // and a row this phone made and changed again before it was sent is still all its own
+  fast.put("transactions", {id: "t-skew2", date: "2026-11-11", person: "ethan", amount: 5, budget: "e-fun", account: "e-main", note: "Bus"}, true); fast.edit("t-skew2", {amount: 6}); fast.sync();
+  const r2 = rows(G, "transactions").find(x => x.id === "t-skew2");
+  ok("SKEW: a new row changed again before it was sent is saved as it ended up", r2 && +r2.amount === 6 && r2.note === "Bus" && r2._base === undefined, r2);
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
