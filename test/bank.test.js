@@ -2737,5 +2737,27 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   readS(G2, [s2]); readE(G2, [e2]); const b2 = snap(G2); NOW += 1000; readS(G2, [s2]); readE(G2, [e2]);
   ok("BOTH: an IOU repayment and a share paid together a day late, read again from both sides, changes nothing", snap(G2) === b2 && sets(G2).length === 1 && !liveTx(G2).length, {sets: sets(G2), tx: liveTx(G2)});
 }
+// ================= round 2 sweep 2: the last IOU repayment, paid at the usual amount =================
+// An IOU of £599.92 repaid at £199.99 a month leaves £199.94 for the last one; a standing order pays £199.99
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const readS = (G, txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns.map(t => Object.assign({acc: "sacc-0001", pending: false, declined: false, reversed: false, card: false, pot: "", load: false, category: "general"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const sets = G => grow(G, "settlements").filter(live), liveTx = G => grow(G, "transactions").filter(live).filter(r => r.bankId);
+  const mut = (extra) => t => { t.loans[0].amount = 599.92; t.loans[0].repay = 199.99; t.loans[0].repayDay = "13"; t.loans[0].repayFrom = "2026-12-13"; t.settlements.push({id: "p1", date: "2026-12-13", from: "sophie", to: "ethan", amount: 199.99, loan: "sofa", key: "loan:sofa:2026-12-13"}, {id: "p2", date: "2027-01-13", from: "sophie", to: "ethan", amount: 199.99, loan: "sofa", key: "loan:sofa:2027-01-13"}); if (extra) extra(t); };
+  const state = G => { G.c.CACHE_ = {}; const d = B.load(G.c.allTables_(), "2027-02-14"); return {left: B.loans(d, "ethan", "2027-02-14")[0].left, between: B.between(d, "ethan", "2027-02-14").net, give: B.todo(d, "ethan", "2027-02-14").filter(x => /^loanreturn:/.test(x.key || "")).map(x => x.what)}; };
+  NOW = RealDate.parse("2027-02-14T12:00:00Z");
+  const sLast = (a) => ({id: "sfi-last", date: "2027-02-13", amount: a, name: "Ethan Example"}), eLast = (a) => ({id: "tx_last", date: "2027-02-13", amount: -a, name: "SOPHIE EXAMPLE"});
+  let G = bankEnv(mut()); readS(G, [sLast(199.99)]); readE(G, [eLast(199.99)]); let st = state(G);
+  ok("LAST: the last repayment paid at the usual amount pays the IOU off, and the 5p over is to give back", sets(G).some(r => /sfi-last/.test(r.bankId) && r.loan === "sofa" && r.key === "loan:sofa:2027-02-13") && !liveTx(G).length && Math.abs(st.left + 0.05) < 0.001 && st.give.length === 1 && /£0\.05/.test(st.give[0]) && Math.abs(st.between) < 0.001, {sets: sets(G), st});
+  G = bankEnv(mut()); readS(G, [sLast(699.99)]); readE(G, [eLast(699.99)]); st = state(G);
+  ok("LAST: the last repayment at the usual amount with the rent share is both, not £699.99 of settling up", sets(G).some(r => /sfi-last/.test(r.bankId) && r.loan === "sofa" && Math.abs(r.amount - 199.99) < 0.001) && Math.abs(st.between) < 0.001 && Math.abs(st.left + 0.05) < 0.001, {sets: sets(G), st});
+  G = bankEnv(mut(t => t.settlements.push({id: "tick", date: "2027-02-13", from: "sophie", to: "ethan", amount: 199.94, loan: "sofa", key: "loan:sofa:2027-02-13", by: "sophie"})));
+  readS(G, [sLast(199.99)]); readE(G, [eLast(199.99)]); st = state(G);
+  ok("LAST: ticked on her phone for the £199.94 left, the bank's £199.99 is that tick (at the bank's amount), not part of the rent share", sets(G).length === 3 && sets(G).find(r => r.id === "tick").bankId.split(",").sort().join(",") === "ethan:tx_last,sophie:sfi-last" && Math.abs(sets(G).find(r => r.id === "tick").amount - 199.99) < 0.001 && Math.abs(st.between) < 0.001, {sets: sets(G), st});
+  // not a repayment earlier in the plan, nor more than a pound over
+  G = bankEnv(mut()); readS(G, [sLast(201)]);
+  ok("LAST: an amount that isn't the IOU's usual one isn't taken for its last repayment", !sets(G).some(r => /sfi-last/.test(r.bankId) && r.loan === "sofa"), sets(G));
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

@@ -1434,9 +1434,21 @@ function bankApply_(p, data, windowFrom, payCarry) {
     var setTags = function (s) { return String(s.bankId || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); };
     var setAll = function () { if (setRows === null) setRows = readTable_("settlements").rows; return setRows; };
     // a repayment due on a loan between you (the same amount, 3 days either way): the settlement is that repayment
+    // the last repayment of an IOU whose total isn't a whole number of repayments (12 of £122.66 is 4p more than
+    // £1,471.88) is a few pennies less than the others, but a standing order pays the usual amount: that's still the last
+    // repayment, and the pennies over are shown to give back
+    var lastOfIou = function (l, r, amt) { var row = db.byId[l.id] || {}, plan = l.plan || [], rp = +row.repay || 0; return !!rp && plan[plan.length - 1] === r && near(rp, amt) && amt > r.left + 0.0105 && amt - r.left < 1; };
+    // the last repayment of an IOU ticked on a phone ("I've paid") for what was left, a few pennies less than the usual amount
+    // the bank shows went
+    var lastLogged = function (s, amt) {
+      var l = s.loan ? db.byId[String(s.loan)] : null, rp = l ? +l.repay || 0 : 0;
+      if (!l || db.loans.indexOf(l) < 0 || !/^loan:/.test(String(s.key || "")) || !rp || !near(rp, amt) || !(amt > +s.amount + 0.0105) || amt - +s.amount >= 1) return false;
+      // (and it was the last one: what's been paid back, this one included, comes to all of it)
+      return D.loanPaid(db, l) >= (+l.amount || 0) - 0.004;
+    };
     var loanDueFor = function (from, to, amt, date) {
       var hit = null;
-      D.loans(db, p, date).forEach(function (l) { if (hit || l.lender !== to || l.borrower !== from) return; (l.plan || []).forEach(function (r) { if (!hit && !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && (near(r.left, amt) || near(r.amount, amt))) hit = {tier: 1, l: l, r: r}; }); });
+      D.loans(db, p, date).forEach(function (l) { if (hit || l.lender !== to || l.borrower !== from) return; (l.plan || []).forEach(function (r) { if (!hit && !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && (near(r.left, amt) || near(r.amount, amt) || lastOfIou(l, r, amt))) hit = {tier: 1, l: l, r: r}; }); });
       // (or part of one: no more than is left of a repayment due within two weeks before it, or up to five weeks after)
       if (!hit) D.loans(db, p, date).forEach(function (l) { if (hit || l.lender !== to || l.borrower !== from) return; (l.plan || []).forEach(function (r) { var dd = D.diff(r.date, date); if (!hit && !r.paid && dd >= -14 && dd <= 35 && amt <= r.left + 0.0105) hit = {tier: 2, l: l, r: r}; }); });
       // (or more than one, up to all that's left: paying it off early, or paying ahead. It's keyed to the first one still
@@ -1490,9 +1502,14 @@ function bankApply_(p, data, windowFrom, payCarry) {
       D.loans(db, p, date).forEach(function (l) {
         if (l.lender !== to || l.borrower !== from) return;
         (l.plan || []).forEach(function (r) {
-          var far = Math.abs(D.diff(r.date, date)); if (r.paid || !(r.left > 0.004) || far > 3 || !(amt > r.left + 0.0105) || (best && best.far <= far)) return;
-          var sh = sharesTogether(from, to, Math.round((amt - r.left) * 100) / 100, date, true);
-          if (sh && sh.length <= 2) best = {l: l, r: r, sh: sh, far: far};
+          var far = Math.abs(D.diff(r.date, date)); if (r.paid || !(r.left > 0.004) || far > 3 || (best && best.far <= far)) return;
+          // (the last repayment may have been paid at the usual amount, a few pennies more than is left)
+          var rp = +(db.byId[l.id] || {}).repay || 0, parts = [r.left].concat((l.plan || [])[(l.plan || []).length - 1] === r && rp > r.left + 0.0105 && rp - r.left < 1 ? [rp] : []);
+          parts.forEach(function (part) {
+            if ((best && best.far <= far) || !(amt > part + 0.0105)) return;
+            var sh = sharesTogether(from, to, Math.round((amt - part) * 100) / 100, date, true);
+            if (sh && sh.length <= 2) best = {l: l, r: r, sh: sh, far: far, part: part};
+          });
         });
       });
       return best;
@@ -1501,7 +1518,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // repayment and regular payments together. It's that, however close it is to another planned payment (a £122 IOU
     // repayment three days before a £140 bills share, or a £500 rent share and a £110 bills share in one go)
     var exactPlanned = function (from, to, amt, date) {
-      if (D.loans(db, p, date).some(function (l) { return l.lender === to && l.borrower === from && (l.plan || []).some(function (r) { return !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && near(r.left, amt); }); })) return true;
+      if (D.loans(db, p, date).some(function (l) { return l.lender === to && l.borrower === from && (l.plan || []).some(function (r) { return !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && (near(r.left, amt) || lastOfIou(l, r, amt)); }); })) return true;
       return !!sharesTogether(from, to, amt, date) || !!dueWithShares(from, to, amt, date) || !!theirShares(from, to, amt, date) || !!theirLoanSplit(from, to, amt, date);
     };
     // an IOU repayment and regular payments in one go that your partner's bank feed got to first: its settlement for the
@@ -1552,7 +1569,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // (one already on a settlement, from an earlier read of this payment, is that settlement: the guesses below don't come into it)
       var tag0 = p + ":" + t.id, sid0 = "bk-" + provider + "-" + t.id;
       var onSet0 = setAll().some(function (s) { return !bankTrue_(s.deleted) && ((s.from === p && s.to === partnerId) || (s.from === partnerId && s.to === p)) && (s.id === sid0 || setTags(s).indexOf(tag0) >= 0); });
-      var logged0 = onSet0 || setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && near(+s.amount, a0) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
+      var logged0 = onSet0 || setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && (near(+s.amount, a0) || lastLogged(s, a0)) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
       if (!logged0 && nearPlanned(f0, t0, a0, t.date) && !exactPlanned(f0, t0, a0, t.date)) return false;
       // (a late regular payment, unless that much is owed between you for something else: then it's settling that)
       var net0 = D.between(db, p, t.date).net, owes0 = t.amount > 0 ? Math.max(0, -net0) : Math.max(0, net0);
@@ -1610,7 +1627,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
         var due = dueWithShares(from, to, amt, t.date); if (!due) return null;
         var sh = due.sh;
         sh.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); });
-        var lrow = {id: sid, date: t.date, from: from, to: to, amount: Math.round(due.r.left * 100) / 100, fromAccount: "", toAccount: "", loan: due.l.id, key: due.r.key,
+        var lrow = {id: sid, date: t.date, from: from, to: to, amount: Math.round(due.part * 100) / 100, fromAccount: "", toAccount: "", loan: due.l.id, key: due.r.key,
           note: (due.l.name || "IOU") + ", paid with " + sh.map(function (h) { return h.item.name || "a regular payment"; }).join(" and ") + " (" + D.money(amt) + " in all)", bankId: tag};
         if (acc && acc !== main) lrow[side] = acc;
         create("settlements", lrow); setTaken[sid] = true; return true;
@@ -1624,13 +1641,15 @@ function bankApply_(p, data, windowFrom, payCarry) {
       var share = loan && loan.tier === 1 ? null : shareFor(from, to, amt, t.date); if (share) loan = null;
       var cands = setAll().filter(function (s) {
         var d = D.parseDate(s.date);
-        return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === from && s.to === to && near(+s.amount, amt) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; });
+        return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === from && s.to === to && (near(+s.amount, amt) || lastLogged(s, amt)) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; });
       }).map(function (s) {
         var theirs = setTags(s).some(function (x) { return x.indexOf(partnerId + ":") === 0; }), loanFit = loan ? s.loan === loan.l.id : !s.loan;
         return {s: s, score: (theirs ? 0 : 2) + (loanFit ? 0 : 4) + Math.abs(D.diff(D.parseDate(s.date), t.date)) + Math.abs((+s.amount || 0) - amt)};
       }).sort(function (a, b) { return a.score - b.score; });
       if (cands.length) {
         var s0 = cands[0].s, f = {bankId: setTags(s0).concat(tag).join(",")}; setTaken[s0.id] = true;
+        // (the last repayment ticked on a phone for what was left, paid at the usual amount: the bank's amount is what went)
+        if (!near(+s0.amount, amt) && !/^bk-/.test(String(s0.id))) f.amount = amt;
         if (acc && acc !== main && !s0[side]) f[side] = acc;
         update("settlements", s0.id, f);
         // (the last part of your share that your partner's bank feed saw first: the share's paid once the parts add up)
