@@ -310,7 +310,7 @@
       function earlyPayCard(d, p, date) {
         var e = earlyPay(d, p, date); if (!e) return "";
         S.ui.hEarly = {inc: e.i.id, orig: e.o.orig, tx: e.x.id, amount: B.round(-e.x.amount), date: e.x.date, planned: e.o.amount};
-        return '<section id="h-early">' + card("<h2>Has your pay come early?</h2><p>" + M(-e.x.amount) + " came in on " + E(fmtDate(e.x.date)) + ". Your " + E(e.i.name || "pay") + " was due " + E(fmtDate(e.o.date)) + ".</p>" +
+        return '<section id="h-early">' + card("<h2>Has your pay come early?</h2><p>" + M(-e.x.amount) + " came in on " + E(fmtDate(e.x.date)) + ". Your " + E(/^(pay|salary|wages?)$/i.test(e.i.name || "pay") ? String(e.i.name || "pay").toLowerCase() : e.i.name) + " was due " + E(fmtDate(e.o.date)) + ".</p>" +
           '<p class="h-note">If it\'s your pay, this pay month starts on ' + E(fmtDate(e.x.date)) + " and has to last until your next pay.</p>" +
           '<div class="two fit" style="margin-top:12px">' + btn("Yes, it's my pay", "hEarlyYes", undefined, "") + btn("No", "hEarlyNo", undefined, "ghost") + "</div>") + "</section>";
       }
