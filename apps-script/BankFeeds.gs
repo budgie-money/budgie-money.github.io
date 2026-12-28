@@ -798,13 +798,17 @@ var BANK_CATS_ = {
 // bills pot isn't guessed from what you bought on your card)
 function bankGuess_(db, p, name, category, date, card, acc) {
   var key = bankMerchantKey_(name), rule = Budgie.setting(db, p, "bank.rule." + key, "");
+  var inPer = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date));
+  // (never a budget that has nothing this month, Household before it starts say: the payment would show as over at once,
+  // whichever way Budgie came to it: a rule, the shop's history, the bank's category or your everyday budget)
+  var hasMoney = function (b) { return !(b.amount !== "" && b.amount !== undefined && b.amount !== null && +Budgie.amountAt(db, b, date) <= 0); };
   if (rule) {
     var parts = String(rule).split("|"), b = db.byId[parts[0]], sp = parts[1] ? db.byId[parts[1]] : null;
     // the split is only a hint until you confirm the payment (splitting shares it with your partner)
     // (a shop you've told Budgie about is filed with nothing to check: rule says so)
     // (only a budget that's running on the payment's date: one that has ended counts nothing, so the payment would be
     // lost from every total with nothing to say so. Then the shop is guessed as if it had no rule)
-    var running = b && db.budgets.indexOf(b) >= 0 && Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date)).indexOf(b) >= 0;
+    var running = b && db.budgets.indexOf(b) >= 0 && inPer.indexOf(b) >= 0 && hasMoney(b);
     if (b && b.person === p && running) return {budget: b.id, split: "", splitHint: sp && db.splits.indexOf(sp) >= 0 ? sp.id : "", rule: !(sp && db.splits.indexOf(sp) >= 0)};
     // a payee you said is part of a pooled bill (the flat bills): it's counted against it straight away, with nothing
     // more to ask (its split is the bill's own)
@@ -812,7 +816,7 @@ function bankGuess_(db, p, name, category, date, card, acc) {
     if (b && b.person === p && db.bills.indexOf(b) >= 0 && Budgie.poolOffer(db, b, date)) return {budget: b.id, split: "", splitHint: "", pool: true};
     if (b && db.bills.indexOf(b) >= 0) return {budget: "", split: "", splitHint: ""};
   }
-  var buds = Budgie.budgetsIn(db, p, Budgie.periodAt(db, p, date)).filter(function (b) { return b.mode !== "saving" && b.mode !== "remainder"; });
+  var buds = inPer.filter(function (b) { return b.mode !== "saving" && b.mode !== "remainder" && hasMoney(b); });
   // the last time you filed a payment at this shop yourself
   if (!db.__lastAt) {
     db.__lastAt = {};
@@ -824,9 +828,8 @@ function bankGuess_(db, p, name, category, date, card, acc) {
   }
   var last = key && db.__lastAt[p + "|" + key], main = Budgie.mainOf(db, p), spendy = function (a) { return !a || a === main || ((db.byId[a] || {}).kind === "credit"); };
   if (last && buds.some(function (b) { return b.id === last.budget; }) && (last.account === (acc || "") || (spendy(last.account) && spendy(acc)))) return {budget: last.budget, split: "", splitHint: ""};
-  // (never a budget that has nothing this month, Household before it starts say: the payment would show as over at once)
-  var res = BANK_CATS_[String(category || "").toLowerCase()] || [], live = buds.filter(function (b) { return !(b.amount !== "" && b.amount !== undefined && b.amount !== null && +Budgie.amountAt(db, b, date) <= 0); });
-  for (var r = 0; r < res.length; r++) for (var i = 0; i < live.length; i++) if (res[r].test(String(live[i].name))) return {budget: live[i].id, split: "", splitHint: ""};
+  var res = BANK_CATS_[String(category || "").toLowerCase()] || [];
+  for (var r = 0; r < res.length; r++) for (var i = 0; i < buds.length; i++) if (res[r].test(String(buds[i].name))) return {budget: buds[i].id, split: "", splitHint: ""};
   // nothing knows this shop: a card payment goes to your everyday spending (your choice in settings "bank.default", or
   // the budget called fun or spending), so every payment is counted somewhere and none waits to be checked
   if (card) {

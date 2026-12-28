@@ -2091,6 +2091,23 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("POOL9: the payee rule doesn't count it in once pooling has stopped for good", G.c.bankGuess_(db, "ethan", "Southern Water", "bills", "2026-11-10").budget === "", G.c.bankGuess_(db, "ethan", "Southern Water", "bills", "2026-11-10"));
 }
 
+{
+  // ZERO: a budget with nothing in it this month (a one-off one between purchases) is never where a payment is filed,
+  // whether by a rule, the shop's history or the everyday default: it would show as over at once. It's guessed instead.
+  const G = bankEnv(t => {
+    t.budgets.push({id: "e-house", person: "ethan", name: "Household", amount: 0, mode: "oneoff", account: "e-main"});
+    t.transactions.push({id: "old-argos", date: "2026-10-27", person: "ethan", amount: 30, budget: "e-house", account: "e-main", note: "Argos", review: false});
+    t.settings.push({id: "ethan:bank.rule.dunelm", person: "ethan", key: "bank.rule.dunelm", value: "e-house"}, {id: "ethan:bank.default", person: "ethan", key: "bank.default", value: "e-house"});
+  });
+  const db = B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "goals", "valuations", "amounts", "exceptions", "settings", "meta"].map(t => [t, grow(G, t)])), "2026-11-17");
+  const rule = G.c.bankGuess_(db, "ethan", "Dunelm", "home", "2026-11-16", true, "e-main"), hist = G.c.bankGuess_(db, "ethan", "Argos", "shopping", "2026-11-16", true, "e-main"), dflt = G.c.bankGuess_(db, "ethan", "Somewhere New", "general", "2026-11-16", true, "e-main");
+  ok("ZERO: a rule to a budget with £0 this month isn't followed: guessed, and marked as a guess", rule.budget && rule.budget !== "e-house" && !rule.rule, rule);
+  ok("ZERO: nor the shop's history", hist.budget && hist.budget !== "e-house", hist);
+  ok("ZERO: nor an everyday default set to it", dflt.budget && dflt.budget !== "e-house" && dflt.fallback === true, dflt);
+  db.budgets.find(b => b.id === "e-house").amount = 50; db._c = {};
+  ok("ZERO: with money in it this month, the rule is followed as before", G.c.bankGuess_(db, "ethan", "Dunelm", "home", "2026-11-16", true, "e-main").budget === "e-house" && G.c.bankGuess_(db, "ethan", "Dunelm", "home", "2026-11-16", true, "e-main").rule === true);
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));
