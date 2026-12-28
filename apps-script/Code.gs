@@ -12,6 +12,9 @@
  * Keys live only in this script's properties. Run "newKey" with a name to change someone's key.
  * Other apps (Peckish) get their own narrower key: run appLink("ethan", "peckish") and open the link it logs.
  */
+// The partner tab and the emails are worked out here as Budgie 2 works them out on the phone: its plan goes by the
+// balances, as its Pots does (the old layout, one switch away in More, counts its own To do's payday moves instead)
+if (typeof Budgie !== "undefined" && Budgie.byBalance) Budgie.byBalance(true);
 var WEB_APP_URL = "";   // leave blank: the Script Property WEB_APP_URL is used, so pasting new code never loses it
 // the web app's own address (ending /exec): for connect links, linked apps and the bank's sign-in page
 function webAppUrl_() {

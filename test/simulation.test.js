@@ -14,12 +14,15 @@
 //  - what's owed between you is what the split payments, shared bills, bills months and settling up say, on both phones
 //  - the Lifetime ISA's paid in, bonus and allowance left this tax year, and no more than £4,000 asked for
 //  - with a bank feed, the monthly check finds no difference in an account the bank reads
+//  - on payday, what Plan says payday puts into each pot is the move Pots asks for, and what Plan said for it the day before
 //  - each phone, working only on the rows the server sends it, says what the whole sheet says about its owner
 // With "bank", Ethan's accounts are read by a bank feed each day and his pay sometimes lands a day late.
 // Also: a car bought with a 0% loan from Ethan's dad (not his partner) paid back in 12 monthly repayments, the pay rise
 // from February, a budget that ends, and big nights out that send everyday Fun over for Unplanned to cover.
 // Every name and amount is invented.
 const B = require("../engine.js");
+// (the household uses Budgie 2, whose plan goes by the balances; CLASSIC=1 runs the old layout's plan instead)
+B.byBalance(!process.env.CLASSIC);
 const SEED = +(process.argv[2] || 20261226), DAYS = +(process.argv[3] || 430), BANK = process.argv[4] === "bank" || !!process.env.BANK;
 // BANK: Ethan's accounts are read by a bank feed every day (his payments, bills paid, moves and balances come from it, and
 // his pay sometimes lands a day late); the Lifetime ISA isn't read
@@ -111,6 +114,9 @@ const carSchedule = Array.from({length: 12}, (_, i) => { const y = 2027 + Math.f
 // the pay rise: the pay from 1 February 2027 is £2,500 (before it £2,300), worked out here from the date it's for
 const payFor = orig => orig >= "2027-02-01" ? 2500 : 2300;
 const flexOwed = () => B.round(Math.max(0, -ledger["e-flex"]));
+// what a pay period's plan puts into an account: what it needs from it, less what it has coming in to it (already in it, say)
+const planPut = (pl, acc) => B.round(pl.lines.reduce((n, l) => l.account !== acc ? n : n + (l.kind === "in" ? -l.amount : l.amount), 0));
+const planEst = {};
 const cashMove = (from, to, amount) => { ledger[from] = B.round(ledger[from] - amount); ledger[to] = B.round(ledger[to] + amount); };
 
 // the share of a payment that counts for p (half each, the payer has the odd penny)
@@ -200,6 +206,20 @@ for (let k = 0; k < DAYS; k++) {
     if (BANK && b.person === "ethan") t.exceptions.push({id: "x-" + b.id + "-" + o.orig + "-bankpaid-ethan", item: b.id, date: o.orig, action: "paid"});
     ledger[b.account] = B.round(ledger[b.account] - o.amount);
   }));
+  // --- Plan and Pots on payday: payday morning, once the pay is in and before anything is spent, what Plan says payday
+  // puts into each pot that only pays for budgets (what it needs, less what's already in it) is the move Pots asks for
+  // into it; and it's what Plan said for that pot the day before (planEst, below), when the moves had all been made
+  ["ethan", "sophie"].forEach(p => { const dbP = B.load(t, day), per = B.periodAt(dbP, p, day); if (!per.pay || per.start !== day || per.opening) return;
+    const pc = B.potCheck(dbP, p, day); if (pc.waiting || pc.short > 0.004) return;
+    const pl = B.planFor(dbP, p, per);
+    pc.accounts.filter(r => r.role === "spend" && !r.payer && r.group === undefined && r.needs.length && r.needs.every(n => n.kind === "budget" || n.kind === "saved")).forEach(r => {
+      const plan = planPut(pl, r.id), into = B.round(pc.moves.filter(m => m.to === r.id).reduce((n, m) => n + m.amount, 0) - pc.moves.filter(m => m.from === r.id).reduce((n, m) => n + m.amount, 0));
+      report.planPots = (report.planPots || 0) + 1;
+      ok("payday: what Plan puts into a pot is the move Pots asks for", near(plan, Math.max(0, into), 0.02), {day, p, pot: r.id, plan, pots: into, has: r.has, needs: r.needs, lines: pl.lines.filter(l => l.account === r.id)});
+      const est = planEst[p + "|" + r.id + "|" + day];
+      if (est !== undefined) { report.planEst = (report.planEst || 0) + 1; ok("payday: what Plan said the day before for a pot is what payday puts in", near(est, plan, 0.02), {day, p, pot: r.id, before: est, now: plan}); }
+    });
+  });
   // the real flat bills, paid from the bills pot (now and then from Main)
   if (chance(0.1)) { const acc = chance(0.8) ? "e-bills" : "e-main", amt = cash(25, 120); t.transactions.push({id: (BANK ? "bk-" : "") + id("fb"), bankId: BANK ? "b" + ids : "", date: day, person: "ethan", amount: amt, budget: "e-flat", account: acc, note: pick(["Octopus", "Water", "Council tax"]), updated: tick()}); ledger[acc] = B.round(ledger[acc] - amt); }
   // what the two of you spend
@@ -333,6 +353,15 @@ for (let k = 0; k < DAYS; k++) {
     if (pc.moves.some(m => m.from === B.fallbackOf(db, p))) report.fallbackMoves++;
     if (p === "ethan" && flexOwed() > 0) report.flexOwed++;
     if (p === "ethan" && !pc2.short) { const fp = pc2.accounts.find(r => r.id === "e-flexpot"); ok("the Flex pot holds what's owed on Flex", near(fp.has, flexOwed(), 1.001), {day, flexPot: fp.has, owed: flexOwed(), needs: fp.needs}); }
+  });
+  // (the day before payday, with every move made: what Plan says the next payday puts into each pot, for the check above.
+  // Only for a pot whose budgets carry over all that's left in them: what a budget that doesn't carry has left can still
+  // be spent until payday, so Plan keeps it, and on payday it's free)
+  ["ethan", "sophie"].forEach(p => { const dbE = B.load(t, day), per = B.periodAt(dbE, p, day); if (per.next !== B.addDays(day, 1)) return;
+    const pc = B.potCheck(dbE, p, day); if (pc.waiting || pc.moves.length || pc.short > 0.004) return;
+    const nx = B.nextPeriod(dbE, p, per); if (!nx.pay) return;
+    const pl = B.planFor(dbE, p, nx), st = B.budgetState(dbE, p, per);
+    pc.accounts.forEach(r => { if (Object.keys(st).some(id => { const x = st[id], b = x.budget; return b && (b.account === r.id) && b.mode !== "saving" && x.left > (x.carryOut || 0) + 0.005; })) return; planEst[p + "|" + r.id + "|" + nx.start] = planPut(pl, r.id); });
   });
   if (k % 60 === 0) process.stderr.write(day + " ");
 }

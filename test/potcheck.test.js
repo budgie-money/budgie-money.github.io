@@ -374,5 +374,28 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("RECON: the bank feed's own payday and To do moves count", r3.status === "Balances agree" && near(r3.difference, 0), r3);
 }
 
+// --- PLAN (round 3): Budgie 2's Plan goes by the balances, as Pots does. On payday, what Plan says payday puts into each
+// pot (what it needs, less what's in it) is the move Pots asks for; before payday, the next payday starts from where the
+// money will be once Pots' moves are made, so nothing is "Already in" a pot, or to "Catch up" in Main, because of the old
+// To do's payday moves (round 2's open item 1). The old layout's plan is as it was.
+{
+  const put = (pl, a) => B.round(pl.lines.reduce((n, l) => l.account !== a ? n : n + (l.kind === "in" ? -l.amount : l.amount), 0));
+  const was = B.byBalance();
+  B.byBalance(true);
+  const db = B.load(fixture(), "2026-12-24"), pc = B.potCheck(db, "ethan", "2026-12-24"), pl = B.planFor(db, "ethan", B.periodAt(db, "ethan", "2026-12-24"));
+  ok("PLAN: the pot check on payday has moves (the made-up pots are short)", !pc.waiting && pc.moves.length >= 3 && !pc.short, pc.moves);
+  pc.moves.forEach(m => ok("PLAN: on payday, what Plan puts into " + m.to + " is Pots' move", near(put(pl, m.to), m.amount), {plan: put(pl, m.to), pots: m.amount, lines: pl.lines.filter(l => l.account === m.to)}));
+  ok("PLAN: nothing is 'Already in' a pot that Pots says is short", !pl.lines.some(l => l.already && pc.accounts.some(r => r.id === l.account && r.status === "short")), pl.lines.filter(l => l.already));
+  const d2 = B.load(fixture(), "2026-12-28"), pc2 = B.potCheck(d2, "ethan", "2026-12-28"), nx = B.nextPeriod(d2, "ethan", pc2.period), pl2 = B.planFor(d2, "ethan", nx);
+  ok("PLAN: next payday has nothing to catch up (Pots covers everything once its moves are made)", !pc2.short && !pl2.lines.some(l => l.catchup), pl2.lines.filter(l => l.catchup || l.already || l.leftover));
+  const lo = pl2.lines.find(l => l.leftover);
+  ok("PLAN: what's left in Main next payday is what Pots says is spare", lo && near(lo.amount, pc2.spare), {leftover: lo, spare: pc2.spare});
+  // (and the old layout's plan still counts its own To do's payday moves as made)
+  B.byBalance(false);
+  const d3 = B.load(fixture(), "2026-12-28"), pl3 = B.planFor(d3, "ethan", B.periodAt(d3, "ethan", "2026-12-28"));
+  ok("PLAN: the old layout's plan is unchanged", pl3.lines.some(l => l.already && l.account === "e-food" && near(l.amount, 200)), pl3.lines.filter(l => l.already || l.leftover || l.catchup));
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

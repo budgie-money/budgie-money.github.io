@@ -217,9 +217,15 @@
     if (pp.some(function (pt) { return !pt.budget || !(pt.amount > 0); })) return [];
     return pp.reduce(function (n, pt) { return n + pt.amount; }, 0) > +x.amount + 0.005 ? [] : pp;
   }
+  // Which layout's model the plan follows. Budgie 2 (Home, Pots, Plan) works its moves out from the balances, so its plan
+  // does too (byBalance): a pay period starts from what each pot really has. The old layout's plan counts its own To do's
+  // payday moves as made, as that layout asks for them. Set once, for every load: the phone by its layout, the backend
+  // (the partner tab, the emails) as Budgie 2, as both phones use it unless one is switched to the old layout.
+  var BY_BALANCE = false;
+  function byBalance(on) { if (on !== undefined) BY_BALANCE = !!on; return BY_BALANCE; }
   function load(tables, today) {
     // (lookups by id have no built-in keys, so an id like "constructor" or "__proto__" is only ever that row)
-    var db = {byItem: {amounts: Object.create(null), exceptions: Object.create(null)}, byId: Object.create(null), _c: {}, today: today || ""};
+    var db = {byItem: {amounts: Object.create(null), exceptions: Object.create(null)}, byId: Object.create(null), _c: {}, today: today || "", byBalance: BY_BALANCE};
     TABLES.forEach(function (t) { db[t] = (tables[t] || []).map(clean).filter(function (r) { return !r.deleted && (t === "meta" || t === "settings" || r.id); }); });
     db.amounts.forEach(function (a) { (db.byItem.amounts[a.item] = db.byItem.amounts[a.item] || []).push(a); });
     db.exceptions.forEach(function (x) { (db.byItem.exceptions[x.item] = db.byItem.exceptions[x.item] || []).push(x); });
@@ -1090,9 +1096,15 @@
         if (bal[from2] !== undefined && (!(vd[from2] >= when) || pendingBankDay && vbank[from2] && vd[from2] >= when)) bal[from2] = round(bal[from2] - amt);
         if (bal[to2] !== undefined && (!(vd[to2] >= when) || pendingBankDay && vbank[to2] && vd[to2] >= when)) bal[to2] = round(bal[to2] + amt);
       };
+      // Budgie 2 (Pots): the balances are the truth. Its moves are worked out from what each pot really has, never from the
+      // old To do's payday moves, so none of those count as made or still to come. For the next payday, the moves Pots
+      // asks for now (not made yet) are counted as made: that's where the money will be once you've made them
+      if (db.byBalance) {
+        if (upcoming) { var pcN = potCheck(db, p, db.today); if (pcN && !pcN.waiting) pcN.moves.forEach(function (m) { if (bal[m.from] !== undefined) bal[m.from] = round(bal[m.from] - m.amount); if (bal[m.to] !== undefined) bal[m.to] = round(bal[m.to] + m.amount); }); }
+      }
       // (a move ticked from payday on, say last month's on payday morning, isn't in the balance the day before, so it
       // still counts as one to do: ticking it doesn't change this month's plan)
-      if (!first) trackedBefore(db, p, from).forEach(function (pk) {
+      else if (!first) trackedBefore(db, p, from).forEach(function (pk) {
         if (pk.start >= from || pk.next <= st) return;
         // (a move already made in the bank, as a loose move in that pay period, is in the balance already: not still to come)
         var rbk = reimbursements(db, p, pk, minS(dayBefore, addDays(pk.next, -1))), tkn = dict();
@@ -2475,7 +2487,7 @@
   // money into the main account first. spare: what the main account has after everything it has to cover and every move.
   // waiting: payday's pay hasn't landed yet (nothing is asked for until it has).
   var PC_MIN = 1;   // pounds: a difference smaller than this isn't worth a move
-  function potCheck(db, p, date) { return memo(db, "pc|" + p + "|" + date, function () { return pc0(db, p, date); }); }
+  function potCheck(db, p, date) { return memo(db, "pc|" + p + "|" + date, function () { return pc0(db, p, date); }, function () { db.pcBusy = (db.pcBusy || 0) + 1; return null; }); }
   // the bank reads this person's main account, so a move is done when the bank shows it and there's nothing to tick in
   // Budgie. One rule for Home, Payday and the emails. Its last reading has to be recent (within the last 3 days): a bank
   // that has stopped reading (disconnected, or waiting to be approved again) never sees the moves, so they're ticked
@@ -2591,7 +2603,7 @@
       });
       var left = round(l.amount - Math.max(0, got));
       // (a Lifetime ISA takes no more than £4,000 a tax year: past that, the provider won't take it, so it isn't asked for)
-      if ((db.byId[l.account] || {}).kind === "lisa") left = round(Math.min(left, lisa(db, l.account, date).allowanceLeft));
+      if ((db.byId[l.account] || {}).kind === "lisa") left = round(Math.min(left, lisa(db, l.account, date, true).allowanceLeft));
       if (left >= PC_MIN) { add(main, l.name + " (to " + row[l.account].name + ")", left, {kind: "save", to: l.account}); saves.push({to: l.account, amount: left, what: l.name}); }
     });
     // the main account: owed to your partner, and the buffer you keep
@@ -3237,7 +3249,7 @@
     lines.forEach(function(l){if(l.kind!=='save'||l.setAside||l.direct||(db.byId[l.account]||{}).kind!=='lisa')return;var floor=Math.min(l.amount,floors[l.account]||0);floors[l.account]=Math.max(0,(floors[l.account]||0)-floor);var allowed=round(Math.min(l.amount,floor+room));room=round(Math.max(0,room-(allowed-floor)));if(allowed<l.amount-.004){var requested=l.amount;l.amount=allowed;changes.push({id:l.id,name:l.name,requested:requested,amount:allowed,reduction:round(requested-allowed),reason:'lisa-limit'});}});
     return changes;
   }
-  function lisa(db, accId, date) {
+  function lisa(db, accId, date, paidOnly) {
     var tys = taxYearStart(date), paid = 0, all = 0;
     // history copied from the provider's statement lives in moves with keys lisa:in / lisa:bonus / lisa:fee
     var bonusIds = dict(), feeIds = dict(), bonusIn = 0, fees = 0;
@@ -3267,6 +3279,9 @@
     var guard=planningRule(db,acc?acc.owner:'','lisa.guardFrom',date);
     if(isIso(guard)&&date>=guard)paid=confirmedLisa(db,acc.owner,date).accounts[accId]||0;
     bonus = round(Math.min(1000, paid * 0.25));
+    // (only what's gone in so far, for the pot check's cap: what's planned to go in comes from the plans, which count the
+    // moves the pot check asks for)
+    if (paidOnly) return {account: accId, paidThisYear: paid, allowanceLeft: round(Math.max(0, 4000 - paid)), bonusThisYear: bonus};
     // what's still planned to go in before the tax year ends: savings on each payday (including this period's,
     // until its move is ticked) and money paid straight in
     var tyEnd = addDays(ymd(+tys.slice(0, 4) + 1, 3, 6), -1), planned = 0, owner = acc ? acc.owner : "";
@@ -3543,7 +3558,7 @@
 
   return {
     VERSION: VERSION, TABLES: TABLES, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
-    load: load, partsOf: partsOf, working: working, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
+    load: load, byBalance: byBalance, partsOf: partsOf, working: working, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,

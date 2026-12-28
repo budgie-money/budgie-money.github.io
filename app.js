@@ -55,7 +55,8 @@
   var tables = function () { return demoOn() ? S.demo.tables : S.data.tables; };
   var me = function () { return demoOn() ? S.demo.me : S.data.me; };
   // worked out again once the date changes, so a phone left open overnight (or offline) isn't a day behind
-  var db = function () { var t = todayIso(); if (!DB || DB.today !== t) DB = B.load(tables(), t); return DB; };
+  // (Budgie 2's plan goes by the balances, as its Pots does; the old layout's plan counts its own To do's payday moves)
+  var db = function () { var t = todayIso(); if (!DB || DB.today !== t) { B.byBalance(LS.get("budgie.classic", false) !== true); DB = B.load(tables(), t); } return DB; };
   var dirty = function () { DB = null; };
   var savePrefs = function () { LS.set("budgie.prefs", S.prefs); };
   var persist = function () { if (!demoOn()) store.set("data", S.data); };

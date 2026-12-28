@@ -514,6 +514,8 @@ const phone = (F, k) => { const P = {T: {}, since: 0}; P.sync = (ops) => { const
 // top-up in what's saved and what's left over, for both of you and every month column
 {
   const B = require("../engine.js");
+  // (the backend works the plan out as Budgie 2 does, by the balances: so does this check)
+  const wasBal = B.byBalance(); B.byBalance(true);
   const F = fresh(t => t.transactions.push({id: "t-over", date: "2026-11-10", person: "ethan", amount: 300, budget: "e-fun", account: "e-main"}));
   const real = F.c.Utilities.formatDate; F.c.Utilities.formatDate = (d, tz, f) => f === "yyyy-MM-dd" ? "2026-12-05" : real(d, tz, f);
   F.c.refreshBudgetTabs(); F.c.Utilities.formatDate = real;
@@ -537,6 +539,7 @@ const phone = (F, k) => { const P = {T: {}, since: 0}; P.sync = (ops) => { const
     ok("T1 " + p + ": a top-up is in what's saved", top.every(x => at("What's saved") > 0 && at(x) > at("What's saved") && at(x) < at("Left over")), {top, col0});
     if (p === "ethan") ok("T1 ethan: unperformed emergency moves do not create top-ups", !top.includes("Top up Emergency pot"), col0);
   });
+  B.byBalance(wasBal);
 }
 
 // R12: text the sheet would turn into a date, time or number is kept as typed; a list is written as text
