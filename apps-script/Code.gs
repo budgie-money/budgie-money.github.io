@@ -459,6 +459,14 @@ function sheetIssues_(me) {
     var v = r.value; if (v === "" || v === null || v === undefined || Budgie.parseDate(v)) return;
     out.push({tab: "settings", row: r._row, kind: "date", text: "Row " + r._row + " of the settings tab has \u201c" + v + "\u201d as the day you started Budgie, which isn't a date Budgie can read. Type it like 2026-10-26. Until then Budgie counts from Monday 26 October 2026."});
   });
+  // (a bank account matched to an account that isn't one of yours, a typo in the sheet say: the bank feed leaves out
+  // everything in it, and Needs you's "at your bank but not in Budgie" doesn't list it, as it counts as matched)
+  readTable_("settings").rows.forEach(function (r) {
+    if (out.length >= SHEET_ISSUES_MAX_ || String(r.person) !== String(me) || toBoolCell_(r.deleted) || !/^bank\.map\./.test(String(r.key))) return;
+    var v = String(r.value === undefined || r.value === null ? "" : r.value).trim(), acc = v ? byId_("accounts", v) : null;
+    if (!v || (acc && String(acc.owner) === String(me) && !toBoolCell_(acc.deleted))) return;
+    out.push({tab: "settings", row: r._row, kind: "map", text: "Row " + r._row + " of the settings tab matches a bank account to \u201c" + v + "\u201d, which isn't one of your accounts in Budgie. Nothing from that bank account is counted until it's put right: match it again on the Bank screen."});
+  });
   return out.slice(0, SHEET_ISSUES_MAX_);
 }
 // the columns the engine reads as numbers (its money ones are said as \u00a30) and as dates
