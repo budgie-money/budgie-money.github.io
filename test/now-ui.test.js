@@ -264,7 +264,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const tab = await text(p), jargon = /all square|in loans|category allowance|daily allowance|Planned contributions|Cash-limited|isn't there|pay period/i;
       ok("Sophie's Ethan tab: no idioms or jargon", !jargon.test(tab), (tab.match(new RegExp(".{0,40}(" + jargon.source + ").{0,20}", "i")) || [""])[0]);
       ok("Sophie's Ethan tab: what she owes, in plain words", /You owe Ethan £[\d,]+\.\d\d to pay back/.test(tab) && /Nothing owed on shared bills and payments/.test(tab), tab.slice(tab.indexOf("Between"), tab.indexOf("Between") + 200));
-      ok("Sophie's Ethan tab: his figures say what they are", /Grows by £[\d,.]+ a day/.test(tab) && /Saving this pay month/.test(tab) && /Left is what each budget has left, not the bank balance/.test(tab), tab.slice(0, 500));
+      ok("Sophie's Ethan tab: his figures say what they are", /Left to spend\n£[\d,.]+/.test(tab) && !/Built up to spend/.test(tab) && /Saving this pay month/.test(tab) && /Left is what each budget has left, not the bank balance/.test(tab), tab.slice(0, 500));
       await p.evaluate(() => BudgieApp.go("money")); await p.waitForTimeout(150);
       const money = await text(p);
       ok("Sophie's Money tab: plain words", !jargon.test(money), money.slice(0, 600));

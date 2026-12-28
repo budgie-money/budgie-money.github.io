@@ -3464,7 +3464,10 @@
     // "on track" or "over budget" says how the money's going, so it's only there when some of it is shared
     if (share("totals", true) || share("cats", true)) out.status = t.status;
     // saving as the Money tab counts it: money put by for a yearly bill is bills money, not saved
-    if (share("totals", true)) { var allowance=dailyAllowances(db,p,date,t);out.accumulated={available:allowance.available,builtUp:allowance.builtUp,daily:allowance.daily,cashLimited:allowance.cashLimited};out.safe = t.safe; out.saved = kinds(t.plan.lines).save; out.bills = kinds(t.plan.lines).bill; }
+    if (share("totals", true)) { var allowance=dailyAllowances(db,p,date,t);out.accumulated={available:allowance.available,builtUp:allowance.builtUp,daily:allowance.daily,cashLimited:allowance.cashLimited};out.safe = t.safe; out.saved = kinds(t.plan.lines).save; out.bills = kinds(t.plan.lines).bill;
+      // (what's left to spend as their own Home heads it: every area's left, Unplanned, the safety net, beside it)
+      var lts = 0, unl = 0; t.tiles.forEach(function (x) { if (!/^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily")) return; var v = Math.max(0, x.left); if (/unplanned/i.test(x.name)) unl += v; else lts += v; });
+      out.leftToSpend = round(lts); out.unplannedLeft = round(unl); }
     if (share("cats", true)) {
       // (as their own Home shows them: when their moves cover payday, what the moves bring over from savings counts)
       var pcS = null; try { pcS = potCheck(db, p, date); } catch (e) { pcS = null; }

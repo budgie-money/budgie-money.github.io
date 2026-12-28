@@ -1203,6 +1203,15 @@ const tickPay11 = (t, p, d) => { const L0 = B.load(t, d), per = B.periodAt(L0, p
   eq("I10b: Unplanned covered Fun's £40 over", [st.absorbed, st.left], [40, 10]);
   eq("I10b: By payday: Unplanned has £10 left, not £50", [u.end, u.under, u.absorbed], [50, 10, 40]);
 }
+// O4: the partner view heads with what's left to spend as their own Home does (every area's left, Unplanned beside it)
+{
+  const d = dbt(t => { t.budgets.push({id: "s-unpl", person: "sophie", name: "Unplanned", amount: 50, mode: "oneoff", account: "s-main"}); t.transactions.push({id: "o4", date: "2026-12-02", person: "sophie", amount: 31.5, budget: "s-food", account: "s-main"}); }, "2026-12-05");
+  const sm = B.summary(d, "sophie", "2026-12-05"), T = B.today(d, "sophie", "2026-12-05");
+  const home = B.round(T.tiles.filter(x => !/unplanned/i.test(x.name)).reduce((n, x) => n + Math.max(0, x.left), 0));
+  near("O4: left to spend is Home's", sm.leftToSpend, home);
+  near("O4: Unplanned is beside it", sm.unplannedLeft, 50);
+  eq("O4: not shared when the totals aren't", B.summary(dbt(t => t.settings.push({person: "sophie", key: "share.totals", value: "false"}), "2026-12-05"), "sophie", "2026-12-05").leftToSpend, undefined);
+}
 // I11: a Cash ISA gets a monthly reminder like the LISA's, first a month after starting
 {
   const isa = (d, p, x) => B.checks(d, p, x).filter(c => /^isa-/.test(c.id));
