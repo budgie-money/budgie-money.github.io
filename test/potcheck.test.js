@@ -485,5 +485,18 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   B.byBalance(was);
 }
 
+// --- TOPUP (combine 3): in Budgie 2, money Pots took out of the fallback pot is put back on the next payday ("Top up
+// Emergency pot") whether the bank made the move or it was ticked on Home with "I've done these" (no bank): the plan was
+// different with a bank and without one (round 3 sweep 1's open item 3). The old layout is as it was.
+{
+  const was = B.byBalance();
+  const top = (bb, key) => { B.byBalance(bb); const t = fixture(); t.moves.push({id: "tu-1", date: "2026-12-30", person: "ethan", from: "e-emergency", to: "e-main", amount: 100, key: key + ":2026-12-30:e-emergency:e-main"});
+    const d = B.load(t, "2027-01-05"), pl = B.planFor(d, "ethan", B.nextPeriod(d, "ethan", B.periodAt(d, "ethan", "2027-01-05"))); return B.round(pl.lines.filter(l => l.kind === "topup").reduce((n, l) => n + l.amount, 0)); };
+  ok("TOPUP: made by the bank, it's put back", near(top(true, "bank"), 100));
+  ok("TOPUP: ticked on Home without a bank, it's put back too", near(top(true, "check"), 100), top(true, "check"));
+  ok("TOPUP: the old layout is unchanged", near(top(false, "bank"), 100) && near(top(false, "check"), 0));
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

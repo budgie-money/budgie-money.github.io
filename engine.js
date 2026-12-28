@@ -1059,7 +1059,8 @@
         db.moves.forEach(function (m) { if (!m.dup && m.person === p && m.from === fb && /^(fill|lent):/.test(m.key || "") && m.date >= pvT.start && m.date < pvT.next) top += +m.amount || 0; });
         // (or made in the bank another way, through the main account say: what the bank moved out of it that period, less
         // what went back in, the same as a ticked move)
-        var bnk = 0; db.moves.forEach(function (m) { if (m.dup || m.person !== p || !/^bank:/.test(m.key || "") || m.date < pvT.start || m.date >= pvT.next) return; if (m.from === fb) bnk += +m.amount || 0; if (m.to === fb) bnk -= +m.amount || 0; });
+        // (in Budgie 2, a move ticked on Home with "I've done these", without a bank, is the same: Pots asked for it)
+        var bnk = 0, ownKey = db.byBalance ? /^(bank|check):/ : /^bank:/; db.moves.forEach(function (m) { if (m.dup || m.person !== p || !ownKey.test(m.key || "") || m.date < pvT.start || m.date >= pvT.next) return; if (m.from === fb) bnk += +m.amount || 0; if (m.to === fb) bnk -= +m.amount || 0; });
         if (bnk > 0.004) top += bnk;
         // and what last payday's move into it came up short of (or over), once it was ticked: spending from before then
         // logged after it was moved (its cover is asked for, but that payday's top-up was already done), say
