@@ -678,6 +678,28 @@
       };
       A.TITLES.oldtoday = function () { return ["Old home screen", "As it was before Budgie 2"]; };
 
+      // ---------- How it works: a short tour of these screens (the old one is about the old layout's screens) ----------
+      if (A.tour) A.tour(function () {
+        var q = partnerName(), pw = potsWord(), one = pw.toLowerCase().replace(/s$/, "");
+        var bar = function (pct, mark) { return '<span class="bar"><i style="width:' + pct + '%"></i><b style="left:' + mark + '%"></b></span>'; };
+        var cards = [
+          {t: "Home", s: "Home tells you if you\u2019re OK. It shows what is left to spend until payday.",
+            m: '<div class="n-hero n-ok" style="margin:0"><h2>You\u2019re on track</h2><div class="n-facts"><div class="n-fact"><span>Payday</span><b>In 9 days</b></div><div class="n-fact"><span>Left to spend</span><b>£412.50</b></div></div></div>'},
+          {t: "What\u2019s left in each area", s: "The line is where you would be today if you spent evenly. Past the line means you\u2019re spending fast. Tap an area to see more.",
+            m: '<div class="n-ars"><div class="n-ar ok"><span class="k">Food</span><span class="v">£180.00</span>' + bar(40, 55) + '<span class="s">£60.00 left this week</span><span class="s r">£120.00 of £300.00</span></div></div>'},
+          {t: "Can I afford it?", s: "Type a price. Budgie says which area it can come from, and what is left after.",
+            m: '<div class="n-answer" style="margin:0"><b>Yes</b>From Fun: £95.00 now, £70.00 after.</div>'},
+          {t: "Payments file themselves", s: "Payments from your bank go to an area by themselves. If one is in the wrong place, tap it and pick another. Undo puts it back.",
+            m: '<div class="n-pays"><div class="n-pay"><span class="k">Corner shop</span><span class="v">£12.40</span><span class="s"><span class="n-w">Food</span> £167.60 left</span><span class="s r">today</span></div></div>'},
+          {t: "Moves", s: "When a " + one + " needs money, Home shows the moves to make in your bank. Once your bank shows them, they\u2019re done. There is nothing to tick.",
+            m: '<div class="n-jobs" style="padding:12px"><span class="k">2 moves to make in your bank</span><span class="s">So every ' + one + ' has what it needs until payday</span></div>'},
+          {t: pw, s: pw + " shows what each " + one + " has, what it needs until payday, and what is spare.", m: '<div class="n-pot" style="padding:0"><div class="top"><span class="nm">Bills</span><span class="has">£640.00</span></div><div class="n-bar"><i style="width:100%"></i><b style="left:calc(90% - 1px)"></b></div><div class="say">Has what it needs</div></div>', show: "pots"}
+        ];
+        if (q) cards.push({t: q, s: "How " + q + " is doing, your shared bills, and what you owe each other.", m: '<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">All square on shared bills</b></p>', show: "partner"});
+        cards.push({t: "Plan", s: "Your next payday, your goals and what\u2019s coming up. Everything else is in More.", m: '<table class="n-ledger" style="margin:0"><tr class="tot"><td>Coming in</td><td>£2,000.00</td></tr><tr><td>Pay</td><td>£2,000.00</td></tr></table>', show: "plan"});
+        return cards;
+      });
+
       // ---------- shops: which budget each shop's payments go to ----------
       V.rules = function () {
         var d = db(), p = me(), set = (d.set && d.set[p]) || {}, rows = [];
