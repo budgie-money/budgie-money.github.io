@@ -341,6 +341,17 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   t2.valuations.push({id: "bk-e-food-2026-12-20", account: "e-food", date: "2026-12-20", amount: 200, updated: 2});
   const r2 = B.reconcile(B.load(t2, "2026-12-20"), "ethan", "2026-12-20").accounts.find(a => a.id === "e-food");
   ok("RECON: a payment the bank never took still shows", near(r2.difference, 50), r2);
+  // (a move the bank feed itself recorded under a payday or To do key, pay:, net: or back:, is the bank's own move, not a
+  // tick in the app: it counts. Before, any key but bank: was taken for a tick, so this pay month's payday moves, which
+  // the feed saves under their payday keys, all showed as differences)
+  const t3 = fixture(); t3.loans = [];
+  t3.valuations.push({id: "bk-e-food-2026-11-25", account: "e-food", date: "2026-11-25", amount: 0, updated: 1});
+  t3.moves.push({id: "bk-monzo-tx9", person: "ethan", date: "2026-11-26", from: "e-main", to: "e-food", amount: 300, key: "pay:2026-11-26:e-food", by: "bank"});
+  t3.moves.push({id: "bk-monzo-tx10", person: "ethan", date: "2026-11-30", from: "e-food", to: "e-main", amount: 40, key: "back:e-food-b:2026-11-26:e-main", by: "bank"});
+  t3.transactions.push({id: "bk-monzo-tx11", person: "ethan", date: "2026-12-02", amount: 120, budget: "e-food-b", account: "e-food", note: "Shop", bankId: "tx11"});
+  t3.valuations.push({id: "bk-e-food-2026-12-20", account: "e-food", date: "2026-12-20", amount: 140, updated: 2});
+  const r3 = B.reconcile(B.load(t3, "2026-12-20"), "ethan", "2026-12-20").accounts.find(a => a.id === "e-food");
+  ok("RECON: the bank feed's own payday and To do moves count", r3.status === "Balances agree" && near(r3.difference, 0), r3);
 }
 
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");

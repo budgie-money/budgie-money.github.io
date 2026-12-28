@@ -3059,8 +3059,9 @@
   function reconcile(db,p,date,per) {
     per=per||periodAt(db,p,date);var end=minS(date,addDays(per.next,-1)),issues=[],accounts=[],facts=dict(),paid=dict(),theirs=dict();
     db.transactions.forEach(function(x){if(x.person!==p||x.date> end)return;facts[x.id]=true;if(x.date>=per.start&&x.review&&!x.budget&&+x.amount>0)issues.push({text:(x.note||'Payment')+' needs checking',kind:'receipt'});});
-    var ticks=dict();db.moves.forEach(function(m){if(m.person===p&&!m.dup){facts[m.id]=true;if(m.key&&!/^bank:/.test(String(m.key)))ticks[m.id]=true;}});db.settlements.forEach(function(s){if(s.from===p||s.to===p)facts[s.id]=true;});db.loans.forEach(function(l){if(l.lender===p)facts[l.id]=true;});
+    var ticks=dict();db.moves.forEach(function(m){if(m.person===p&&!m.dup){facts[m.id]=true;if(m.key&&!/^bank:/.test(String(m.key))&&!/^bk-/.test(String(m.id)))ticks[m.id]=true;}});db.settlements.forEach(function(s){if(s.from===p||s.to===p)facts[s.id]=true;});db.loans.forEach(function(l){if(l.lender===p)facts[l.id]=true;});
     db.income.concat(db.bills).concat(db.transfers).forEach(function(it){if(it.person!==p&&it.from!==p&&it.to!==p)return;occurrences(db,it,addDays(per.start,-400),addDays(end,1)).forEach(function(o){if(o.paid)paid[o.key]=true;else if(db.transfers.indexOf(it)>=0&&it.to===p&&it.from!==p)theirs[o.key]=true;});});
+    // (a move the bank feed recorded itself, its id bk-, is the bank's own, whatever key it was saved under: pay:, net:, back:)
     // (an account the bank read at both ends: the bank's balances are the truth, so a move ticked in the app isn't counted
     // on top of the bank's own moves: only what the bank showed, and payments logged by hand, which it should have)
     // (a regular payment from your partner, a rent share say, into an account the bank reads: the bank feed takes it as
