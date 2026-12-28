@@ -143,5 +143,20 @@ const tiny = (accounts, more) => Object.assign({
   ok("NETSAVE: once it's ticked, nothing more", r2.pc2.moves.length === 0, r2.pc2.moves.map(m => [m.from, m.to, m.amount]));
 }
 
+// FBKEEP. The fallback pot that keeps a bills pot's money for a bill a few days off isn't raided for Main: that money is
+// the bill's. Before, Pots took it to cover Main (£200 of the gym's £684), and the gym's pot was then short on the day.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 300}, {id: "a-fun", name: "Gym pot", kind: "pot"}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 684}], {
+    bills: [{id: "phone", person: "a", name: "Phone", amount: 500, account: "a-main", unit: "month", on: "31", start: "2027-01-01"}, {id: "gym", person: "a", name: "Gym", amount: 684, account: "a-fun", unit: "month", on: "1", start: "2027-01-01"}]});
+  t.settings.push({id: "hold", person: "a", key: "hold.a-fun", value: "a-save"});
+  const day = "2027-03-27", pc = B.potCheck(B.load(t, day), "a", day);
+  ok("FBKEEP: nothing is taken from the money kept for the gym", !pc.moves.some(m => m.from === "a-save"), pc.moves.map(m => [m.from, m.to, m.amount]));
+  ok("FBKEEP: Main's £200 gap is said as short", pc.short === 200, pc.short);
+  // (with more in it than the gym needs, the rest covers Main)
+  t.valuations.find(v => v.account === "a-save").amount = 784;
+  const pc2 = B.potCheck(B.load(t, day), "a", day);
+  ok("FBKEEP: what's more than the gym's covers Main", (pc2.moves.find(m => m.from === "a-save") || {}).amount === 100 && pc2.short === 100, [pc2.moves.map(m => [m.from, m.to, m.amount]), pc2.short]);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

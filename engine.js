@@ -2743,8 +2743,9 @@
     var availBefore = avail, giveBack = dict();
     list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.group === undefined && r.diff >= PC_MIN; })
       .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); if (!payerPot[r.id]) giveBack[r.id] = true; });
-    // (only what it still has once it's given what it keeps for a bills pot, when it's that pot's keeper too)
-    var fbLeft = fb && row[fb] ? round(row[fb].has + Math.min(0, change[fb] || 0)) : 0;
+    // (only what it still has once it's given what it keeps for a bills pot, and kept what it needs for its own bills or the
+    // later bills it keeps money for, when it's that pot's keeper too)
+    var fbLeft = fb && row[fb] ? round(row[fb].has + Math.min(0, change[fb] || 0) - Math.max(0, row[fb].need || 0)) : 0;
     if (avail < -5 && fb && row[fb] && fbLeft >= PC_MIN) {
       var tk = round(Math.min(fbLeft, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
