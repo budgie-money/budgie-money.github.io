@@ -1106,7 +1106,16 @@
       // old To do's payday moves, so none of those count as made or still to come. For the next payday, the moves Pots
       // asks for now (not made yet) are counted as made: that's where the money will be once you've made them
       if (db.byBalance) {
-        if (upcoming) { var pcN = potCheck(db, p, db.today); if (pcN && !pcN.waiting) pcN.moves.forEach(function (m) { if (bal[m.from] !== undefined) bal[m.from] = round(bal[m.from] - m.amount); if (bal[m.to] !== undefined) bal[m.to] = round(bal[m.to] + m.amount); }); }
+        if (upcoming) { var pcN = potCheck(db, p, db.today); if (pcN && !pcN.waiting) pcN.moves.forEach(function (m) { if (bal[m.from] !== undefined) bal[m.from] = round(bal[m.from] - m.amount); if (bal[m.to] !== undefined) bal[m.to] = round(bal[m.to] + m.amount); });
+          // (a card's repayment before then, Monzo Flex's say, takes what's owed on the card, which is what Pots has its pot
+          // hold now: not the repayment's estimate, which would leave the pot a few pence over or under on payday)
+          if (pcN && !pcN.waiting) pcN.accounts.forEach(function (c) {
+            if (c.role !== "credit") return;
+            var pb = db.bills.filter(function (b) { return b.person === p && b.creditAccount === c.id; })[0], pa = pb && (pb.account || main); if (!pb || bal[pa] === undefined) return;
+            var o = occurrences(db, pb, addDays(db.today, 1), from).filter(function (x) { return !x.paid && !x.skipped && x.date > db.today && x.date <= dayBefore; })[0]; if (!o) return;
+            var dlt = round((+o.amount || 0) - (c.owed || 0)); bal[pa] = round(bal[pa] + dlt); if (bal[c.id] !== undefined) bal[c.id] = round(bal[c.id] - dlt);
+          });
+        }
       }
       // (a move ticked from payday on, say last month's on payday morning, isn't in the balance the day before, so it
       // still counts as one to do: ticking it doesn't change this month's plan)

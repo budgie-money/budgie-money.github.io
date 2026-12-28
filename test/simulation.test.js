@@ -125,8 +125,8 @@ const screens = (p, day, when) => {
   ok("screens agree: Plan's payday is Home's", pc.waiting ? nx.start <= day : nx.start === T.nextPay || nx.start > day, Object.assign({plan: nx.start, home: T.nextPay}, info));
   // (under £1 is left out, as Pots doesn't move less than that. So is the main account: what you'll owe your partner by
   // then, a shared bill's month that's over say, is kept in it on payday, and that can be more than Pots keeps for it
-  // now. And so is a card's pot: Pots has it hold what's owed on the card now, Plan the repayment's estimate)
-  const skip = {}; skip[B.mainOf(d, p)] = true; pc.accounts.forEach(r => { if (r.payer) skip[r.id] = true; });
+  // now. A card's pot is checked too: Plan's repayment before then takes what's owed, as Pots has the pot hold)
+  const skip = {}; skip[B.mainOf(d, p)] = true;
   if (covered && !pc.moves.length) ok("screens agree: with every pot covered, Plan has no pot to catch up next payday", !pl.lines.some(l => l.catchup && !skip[l.account] && l.amount >= 1), Object.assign({catchup: pl.lines.filter(l => l.catchup || l.already || l.leftover).map(l => [l.name, l.amount])}, info));
   // (and nothing on any of them was worked out from a pot check that was still being worked out)
   ok("screens agree: no figure comes from an unfinished pot check", !d.pcBusy, info);

@@ -433,5 +433,24 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   B.byBalance(was);
 }
 
+// --- FLEXPLAN (combine 3): a card's repayment due before the next payday (Monzo Flex's) takes what's owed on the card,
+// which is what Pots has its pot hold now, so Plan's next payday has no "Catch up Flex pot £2.37" from the repayment's
+// £40 estimate. Made-up household; no bank, so the pay counts on its day.
+{
+  const was = B.byBalance(); B.byBalance(true);
+  const mk = owed => { const t = fixture();
+    t.accounts.push({id: "e-flexpot", owner: "ethan", name: "Flex pot", kind: "pot", order: 7}, {id: "e-flex", owner: "ethan", name: "Flex", kind: "credit", order: 8});
+    t.bills.push({id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 40, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"});
+    t.valuations.push({id: "fx-1", account: "e-flex", date: "2026-12-28", amount: -owed}, {id: "fx-2", account: "e-flexpot", date: "2026-12-28", amount: owed});
+    return B.load(t, "2026-12-28"); };
+  [37.63, 52.1].forEach(owed => {
+    const db = mk(owed), pc = B.potCheck(db, "ethan", "2026-12-28"), nx = B.nextPeriod(db, "ethan", pc.period), pl = B.planFor(db, "ethan", nx);
+    const fp = acc(pc, "e-flexpot");
+    ok("FLEXPLAN: Pots has the Flex pot hold what's owed (" + owed + ")", !pc.short && near(fp.has, owed) && !pc.moves.some(m => m.to === "e-flexpot" || m.from === "e-flexpot"), {fp, moves: pc.moves});
+    ok("FLEXPLAN: Plan's next payday has nothing to catch up in the Flex pot (" + owed + ")", !pl.lines.some(l => l.account === "e-flexpot" && (l.catchup || l.already)), pl.lines.filter(l => l.account === "e-flexpot"));
+  });
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
