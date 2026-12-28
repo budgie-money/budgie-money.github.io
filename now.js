@@ -545,7 +545,8 @@
           '<h3 class="n-h3">' + comeWord + "</h3>" + (planRows ? '<table class="n-ledger">' + planRows + '<tr class="tot"><td>In all</td><td>' + M(l.left) + "</td></tr></table>" : '<p class="n-quiet">No dates are set for paying it back.</p>') +
           (items.length > 1 ? '<h3 class="n-h3">What it\u2019s for</h3><table class="n-ledger">' + items.map(function (x) { return row(x.name, "", +x.share); }).join("") + '<tr class="tot"><td>In all</td><td>' + M(l.amount) + "</td></tr></table>" : "") +
           (dueNow ? '<p class="n-quiet">' + E(M(dueNow.left !== undefined ? dueNow.left : dueNow.amount) + " was due " + (dueNow.date === today() ? "today" : when(dueNow.date).replace(/^on /, "")) + ". " + (banked() ? "Your bank hasn\u2019t shown it yet. It can take up to three days." : "It isn\u2019t marked as paid yet.")) + "</p>" + (paidBtn ? '<div class="two fit" style="margin-top:10px">' + paidBtn + "</div>" : "") : "") +
-          '<div class="two fit" style="margin-top:14px">' + btn("Everything with " + other, "go", "partner", "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+          // (someone outside Budgie, Dad say, has no tab of their own: the IOU itself is what there is to change)
+          '<div class="two fit" style="margin-top:14px">' + (B.outsider(d, lender ? l.borrower : l.lender) ? btn("Change it", "edit", "loans:" + l.id, "ghost") : btn("Everything with " + other, "go", "partner", "ghost")) + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
       ACT.nIouPaid = function (v) {
         var i = v.indexOf("|"), id = v.slice(0, i), key = v.slice(i + 1), d = db(), p = me(), l = (B.loans ? B.loans(d, p, today()) : []).filter(function (x) { return x.id === id; })[0]; if (!l) return;

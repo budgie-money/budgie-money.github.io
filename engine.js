@@ -421,7 +421,10 @@
   }
   var NO_SETTINGS = Object.freeze(Object.create(null));
   function setting(db, person, key, dflt) { var v = (db.set[person] || NO_SETTINGS)[key]; if (v === undefined || v === "") v = (db.set.all || NO_SETTINGS)[key]; return v === undefined || v === "" ? dflt : v; }
-  function person(db, id) { return db.byId[id] || {id: id, name: id}; }
+  // (someone outside Budgie, the person a loan is from say, is kept by their name as "out:<name>": no row can have an id
+  // with ":" in it, so they're never mistaken for one of you, or an account)
+  function person(db, id) { return db.byId[id] || {id: id, name: String(id === undefined || id === null ? "" : id).replace(/^out:/, ""), outside: true}; }
+  function outsider(db, id) { return !!id && !db.people.some(function (x) { return x.id === id; }); }
   function partnerOf(db, p) { var me = person(db, p); if (me.partner) return me.partner; var o = db.people.filter(function (x) { return x.id !== p; })[0]; return o ? o.id : ""; }
   function accountsOf(db, p) { return db.accounts.filter(function (a) { return a.owner === p; }); }
   function mainOf(db, p) { var a = accountsOf(db, p); return (a.filter(function (x) { return x.kind === "main"; })[0] || a[0] || {id: p + "-main"}).id; }
@@ -3576,7 +3579,7 @@
     spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
-    accountsOf: accountsOf, accName: accName, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,
+    accountsOf: accountsOf, accName: accName, outsider: outsider, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,
     poolDate: poolDate, poolSegs: poolSegs, poolChange: poolChange, poolStart: poolStart, poolNext: poolNext, poolLate: poolLate, poolMonth: poolMonth, poolMonths: poolMonths, poolMonthAt: poolMonthAt, pooledOn: pooledOn, poolOn: poolOn, poolCounts: poolCounts, poolOffer: poolOffer, poolRecord: poolRecord, poolToFreeze: poolToFreeze, pools: pools, isPoolTx: isPoolTx, sharesAt: sharesAt, dayRange: dayRange,
     money: money, nice: nice, describe: describe, addDays: addDays, diff: diff, parseDate: parseDate, isIso: isIso, round: round
   };

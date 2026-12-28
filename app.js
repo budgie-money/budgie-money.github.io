@@ -773,7 +773,8 @@
     var bt = B.between(d, p, now), mo = bt.month;
     // money lent between you counts too, so "all square" is only said of what it's about (shared bills) when a loan is
     // still being paid back, and what's left on the loans each way is said with the next repayment
-    var lns = B.loans(d, p, now).filter(function (l) { return l.left > 0.004; }), loanLines = "";
+    var withQ = function (l) { return l.lender === q || l.borrower === q; };
+    var lns = B.loans(d, p, now).filter(function (l) { return l.left > 0.004 && withQ(l); }), loanLines = "";
     [[true, function (a) { return esc(qp.name) + " owes you " + a; }], [false, function (a) { return "You owe " + esc(qp.name) + " " + a; }]].forEach(function (w) {
       var ls = lns.filter(function (l) { return (l.lender === p) === w[0]; }); if (!ls.length) return;
       var left = ls.reduce(function (t, l) { return t + l.left; }, 0), nd = ls.map(function (l) { return l.plan[0] ? l.plan[0].date : ""; }).filter(Boolean).sort()[0], na = 0;
@@ -784,7 +785,7 @@
     html += '<h2 class="h2">Between you two' + infoBtn("between") + "</h2>" + card('<div class="row"><span style="font-weight:800;font-size:18px">' + line + "</span></div>" + loanLines +
       // (this month's shared bills, your share and what's paid, are said with the shared bills themselves, below)
       (bt.owedToMe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="in">' + esc(shortName(qp.name)) + " has paid me</button>" : bt.iOwe > 0.004 ? '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="out">I\'ve paid ' + esc(shortName(qp.name)) + "</button>" : ""));
-    B.loans(d, p, now).forEach(function (l) { if (l.left > 0.004) html += loanCard(l, false); });
+    B.loans(d, p, now).forEach(function (l) { if (l.left > 0.004 && withQ(l)) html += loanCard(l, false); });
     var shared = d.bills.filter(function (b) { return b.split && (b.person === p || b.person === q); });
     if (shared.length) html += card('<h2>Shared bills</h2>' + monthShares(d, p, q, now, mo) + '<div class="list" style="margin-top:6px">' + shared.map(function (b) {
       // (the figure on the right is the money that goes between you: your share of a bill your partner pays, their share
@@ -1574,7 +1575,7 @@
 
   // ----- IOUs: what one is made of
   // who the IOU is owed by, as the form or the engine says it (direction: "in" means your partner owes you)
-  function iouBorrower(direction) { var mine = direction === "out", q = person(partner()); return {mine: mine, name: mine ? "You" : shortName(q.name)}; }
+  function iouBorrower(direction) { var mine = direction === "out" || direction === "else", q = person(partner()); return {mine: mine, name: mine ? "You" : shortName(q.name)}; }
   // one item: its name and share, then the date, the full cost and how it is shared, then how much of it has been paid off
   function itemRow(x, bw, act) {
     var how = x.how === "half" ? "half " + M(x.share) : x.how === "all" ? "all " + (bw.mine ? "yours" : esc(bw.name) + "'s") : x.cost !== null && x.cost !== "" ? M(x.share) + " of it" : "";
@@ -1641,7 +1642,7 @@
     goals: {title: "Goal", fields: function () { return [{k: "name", t: "text", l: "Name"}, {k: "target", t: "money", l: "Target"}, {k: "due", t: "date", l: "Target date (optional)"}, {k: "kind", t: "select", l: "Kind", o: [["savings", "Saving for something"], ["house", "House deposit"], ["emergency", "Emergency fund"], ["car", "Car"], ["holiday", "Holiday"], ["other", "Other"]]}, {k: "accounts", t: "accounts", l: "Which accounts count towards it"}, {k: "extra", t: "money", l: "Plus money kept elsewhere (optional)"}, {k: "owners", t: "owners", l: "Whose goal"}, {k: "price", t: "money", l: "House price you're aiming for (house goals)"}, {k: "directOn", t: "directgoal"}, {k: "notes", t: "text", l: "Notes"}]; }, owner: "owners"},
     splits: {title: "Split", fields: function () { return [{k: "name", t: "text", l: "Name (for example Flat bills)"}, {k: "shares", t: "shares", l: "How it's shared"}]; }, owner: null},
     transfers: {title: "Regular payment", fields: function () { return [{k: "name", t: "text", l: "Name (for example Rent share)"}, {k: "amount", t: "money", l: "Amount"}].concat(SCHED()).concat([{k: "fromAccount", t: "account", l: "From your"}, {k: "toAccount", t: "account", l: "Into their", owner: partner()}, {k: "towards", t: "select", l: "Counts towards", o: [["", "Shared bills that month"]].concat(db().bills.filter(function (b) { return b.person === partner() && b.split; }).map(function (b) { return [b.id, "Next " + b.name]; })).concat([["none", "Not for shared bills"]])}, {k: "notes", t: "text", l: "Notes"}]); }, owner: "from"},
-    loans: {title: "Money owed", fields: function () { return [{k: "name", t: "text", l: "What for"}, {k: "amount", t: "loanitems", l: "Total"}, {k: "direction", t: "select", l: "Who owes who", o: [["in", shortName(person(partner()).name) + " owes me"], ["out", "I owe " + shortName(person(partner()).name)]]}, {k: "date", t: "date", l: "Date"}, {k: "account", t: "account", l: "Paid from (optional)", optional: true}, {k: "repay", t: "money", l: "Paid back each month"}, {k: "repayFrom", t: "date", l: "First repayment"}, {k: "repayDay", t: "number", l: "Day of the month"}, {k: "notes", t: "text", l: "Notes"}]; }, owner: "loan"},
+    loans: {title: "Money owed", fields: function () { return [{k: "name", t: "text", l: "What for"}, {k: "amount", t: "loanitems", l: "Total"}, {k: "direction", t: "select", l: "Who owes who", o: [["in", shortName(person(partner()).name) + " owes me"], ["out", "I owe " + shortName(person(partner()).name)], ["else", "I owe someone else"]]}, {k: "lenderName", t: "lender", l: "Who you owe"}, {k: "date", t: "date", l: "Date"}, {k: "account", t: "account", l: "Paid from (optional)", optional: true}, {k: "repay", t: "money", l: "Paid back each month"}, {k: "repayFrom", t: "date", l: "First repayment"}, {k: "repayDay", t: "number", l: "Day of the month"}, {k: "notes", t: "text", l: "Notes"}]; }, owner: "loan"},
     gifts: {title: "Gift", fields: function () { return [{k: "name", t: "text", l: "Who for"}, {k: "idea", t: "text", l: "Idea"}, {k: "occasion", t: "text", l: "Occasion (for example Christmas)"}, {k: "date", t: "date", l: "When"}, {k: "limit", t: "money", l: "Spend up to"}, {k: "bought", t: "check", l: "Bought"}, {k: "cost", t: "money", l: "What it cost"}, {k: "notes", t: "text", l: "Notes"}]; }, owner: "person"}
   };
   var EDIT = {};
@@ -1655,7 +1656,8 @@
     // (a split shows how it's shared today, which may come from a dated change)
     if (table === "splits" && id) row.shares = B.sharesAt(db(), id, todayIso());
     if (id && !canEditRow(table, row)) { toast("That belongs to " + (person(row.person || row.from || row.owner).name || "your partner") + ", so only they can change it"); return; }
-    if (table === "loans" && row.id) row.direction = row.lender === me() ? "in" : "out";
+    // (a loan from someone outside Budgie, Dad say, is kept by their name: you're the one paying it back)
+    if (table === "loans" && row.id) { row.direction = row.lender === me() ? "in" : B.outsider(db(), row.lender) ? "else" : "out"; if (row.direction === "else") row.lenderName = person(row.lender).name; }
     // what an IOU is made of is edited as a draft and saved with it
     var iou = table === "loans" && id ? B.loans(db(), me(), todayIso()).filter(function (l) { return l.id === id; })[0] : null;
     if (iou) row.amount = iou.amount;
@@ -1739,9 +1741,11 @@
         return '<label class="check"><input type="checkbox" data-f="setAside"' + (sa ? " checked" : "") + '>Put a bit by each month so it\'s there when it comes</label>';
       case "check": return '<label class="check"><input type="checkbox" data-f="' + f.k + '"' + (v === true || /^true$/i.test(String(v)) ? " checked" : "") + ">" + esc(f.l) + "</label>";
       case "select": return '<label class="f">' + esc(f.l) + (f.info ? infoBtn(f.info) : "") + '<select data-f="' + f.k + '">' + f.o.map(function (o) { return '<option value="' + o[0] + '"' + (String(v || f.o[0][0]) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+      // who you owe, when it's someone outside Budgie (their name only: Budgie never has their account)
+      case "lender": return r.direction === "else" ? input("text", ' autocomplete="off" placeholder="For example Dad"') : "";
       case "account":
         // a loan is paid from the lender's account: only theirs to choose, so it's asked only when you lent it
-        if (EDIT.table === "loans" && r.direction === "out") return "";
+        if (EDIT.table === "loans" && (r.direction === "out" || r.direction === "else")) return "";
         var own = f.owner || me(); return '<label class="f">' + esc(f.l) + '<select data-f="' + f.k + '">' + (f.optional ? '<option value="">None</option>' : "") + accOptions(v || (f.optional ? "" : B.mainOf(db(), own)), own, f.all ? null : /main|pot|saving|credit|isa|lisa|pension/) + "</select></label>";
       case "accounts": var sel = String(v).split(/[,\s]+/); return '<div class="f" style="font-size:13px;font-weight:600;color:var(--muted);margin-top:12px">' + esc(f.l) + "</div>" + db().accounts.map(function (a) { return '<label class="check" style="padding:6px 0"><input type="checkbox" data-fm="' + f.k + '" value="' + esc(a.id) + '"' + (sel.indexOf(a.id) >= 0 ? " checked" : "") + ">" + esc((a.owner === me() ? "" : person(a.owner).name + "'s ") + a.name) + "</label>"; }).join("");
       case "owners": var both = String(v || me()).split(/[,\s]+/).filter(Boolean).length > 1; return '<label class="f">' + esc(f.l) + '<select data-f="owners"><option value="' + esc(me()) + '">Just mine</option><option value="' + esc(me() + ", " + partner()) + '"' + (both ? " selected" : "") + ">Ours together</option></select></label>";
@@ -1789,6 +1793,7 @@
     if (EDIT.badNum) { toast("Check the amount: it isn't a number"); return; }
     if (!r.name && t !== "splits") { toast("Give it a name first"); return; }
     // (an amount paid back each month with no first repayment would plan nothing, and the IOU would look on track for ever)
+    if (t === "loans" && r.direction === "else" && !String(r.lenderName || "").trim()) { toast("Say who you owe it to"); var ln0 = document.querySelector('#main [data-f="lenderName"]'); if (ln0) ln0.focus(); return; }
     if (t === "loans" && +r.repay > 0 && !B.isIso(r.repayFrom)) { toast("Say when the first repayment is"); var fr = document.querySelector('#main [data-f="repayFrom"]'); if (fr) fr.focus(); return; }
     if (!EDIT.id) r.id = newId(t.slice(0, 3));
     // a new budget counts from this pay month: with no start it would count in every month before it too, so a budget that
@@ -1835,7 +1840,7 @@
     if (F.owner === "owners") r.owners = r.owners || me();
     if (F.owner === "from" && !EDIT.id) { r.from = me(); r.to = partner(); }
     if (t === "loans" && EDIT.items.length) r.amount = B.round(EDIT.items.reduce(function (a, x) { return a + (+x.share || 0); }, 0));
-    if (t === "loans") { if (r.direction === "out") { r.lender = partner(); r.borrower = me(); } else { r.lender = me(); r.borrower = partner(); } delete r.direction; if (r.account && (db().byId[r.account] || {}).owner !== r.lender) r.account = ""; }
+    if (t === "loans") { if (r.direction === "else") { r.lender = "out:" + String(r.lenderName).trim().replace(/\s+/g, " ").slice(0, 60); r.borrower = me(); } else if (r.direction === "out") { r.lender = partner(); r.borrower = me(); } else { r.lender = me(); r.borrower = partner(); } delete r.direction; delete r.lenderName; if (r.account && (db().byId[r.account] || {}).owner !== r.lender) r.account = ""; }
     if (/bills|income|transfers/.test(t) && !r.start) r.start = now;
     if (/bills|income|transfers/.test(t) && r.unit === "month" && (!r.on || (!EDIT.id && !S.ui.onTouched))) r.on = String(+r.start.slice(8, 10));
     // a day picked for "every month" means nothing once it's yearly, weekly or on set dates (a yearly one follows its start date)
