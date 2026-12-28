@@ -2108,6 +2108,7 @@ function bankDisconnect_(me, why) {
 function bankPeople_() { return readTable_("people").rows.map(function (r) { return r.id; }).filter(function (id) { return id && bankGet_(bankKey_("TOKEN", id)); }); }
 function bankPoll() {
   CACHE_ = {}; bankStart_(); bankMoveSecrets_();
+  try { if (typeof healTriggers_ === "function") healTriggers_(false); } catch (e) {}
   // a first import still coming in (which can take most of a run) goes last, so the other one of you is still read
   var people = bankPeople_(), done = {}; people.forEach(function (p) { done[p] = !!bankStatus_(p).fullDone; });
   people.sort(function (a, b) { return (done[a] ? 0 : 1) - (done[b] ? 0 : 1); });
@@ -2146,5 +2147,6 @@ function bankEnsureMinuteTrigger_() {
 function installBankTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "bankPoll") ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger("bankPoll").timeBased().everyMinutes(15).create();
+  if (typeof wantTriggers_ === "function") wantTriggers_(["bankPoll"]);
   Logger.log("Bank feeds are read every 15 minutes.");
 }

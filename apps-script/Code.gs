@@ -223,6 +223,7 @@ function handle_(b) {
     lock.waitLock(25000); locked = true;
     try {
       ensureSchema_();
+      try { healTriggers_(false); } catch (x) {}
       var layout = sheetLayout_(); if (layout.length) throw sheetStop_(layout);
       if (Array.isArray(b.ops) && b.ops.length) { var res = applyOps_(me, b.ops, app); applied = res.applied; rejected = res.rejected; if (applied.length) SpreadsheetApp.flush(); }
       dateUndated_(Date.now());
@@ -1189,6 +1190,7 @@ function poolFreeze_(db, today) {
 }
 function refreshBudgetTabs() {
   CACHE_ = {};
+  try { healTriggers_(false); } catch (e) { Logger.log("Checking the scheduled runs failed: " + (e && e.message || e)); }
   try { ensureSchema_(); } catch (e) { Logger.log("Updating the tabs failed: " + (e && e.message || e)); }
   var layout = sheetLayout_(); if (layout.length) { Logger.log("The budget tabs weren't updated. " + SHEET_STOP_ + layout.map(function (x) { return x.text; }).join(" ")); return; }
   var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), db = Budgie.load(allTables_(), today), ss = ss_();
@@ -1235,10 +1237,45 @@ function refreshBudgetTabs() {
     sh.getRange(1, 1, out.length, out[0].length).protect().setDescription("Budgie").setWarningOnly(true);
   });
 }
+// ---------- the scheduled runs keep themselves right ----------
+// Each scheduled run Budgie needs is there exactly once: one deleted by hand in the editor's Triggers page (or lost) is
+// made again, and one installed twice (run in the editor as well as by its install function, say) is made one again, so
+// nothing runs twice (two backups a day keep half as many weeks; two bank reads use the daily allowance twice). Checked at
+// most once an hour, from a phone's sync, the hourly budget tabs and the bank read, so any one of them puts the others
+// right. A run is wanted once its install function has been run (or it was there when this came in), and the bank read
+// whenever a bank is connected. The fund prices trigger (Prices.gs) and anything else are never touched.
+var TRIGGER_MAKERS_ = {refreshBudgetTabs: function (b) { return b.everyHours(1); }, bankPoll: function (b) { return b.everyMinutes(15); }};
+var TRIGGER_CHECK_EVERY_ = 3600000;
+function triggerMakers_() {
+  var all = {}; Object.keys(TRIGGER_MAKERS_).forEach(function (k) { all[k] = TRIGGER_MAKERS_[k]; });
+  if (typeof EXTRAS_TRIGGERS_ !== "undefined") EXTRAS_TRIGGERS_.forEach(function (x) { all[x.fn] = function (b) { return x.make(b).inTimezone(tz_()); }; });
+  return all;
+}
+function triggersWanted_() { try { var w = JSON.parse(PropertiesService.getScriptProperties().getProperty("TRIGGERS_WANTED") || "[]"); return Array.isArray(w) ? w : []; } catch (e) { return []; } }
+function wantTriggers_(fns) { var w = triggersWanted_(); fns.forEach(function (f) { if (w.indexOf(f) < 0) w.push(f); }); PropertiesService.getScriptProperties().setProperty("TRIGGERS_WANTED", JSON.stringify(w.sort())); }
+function healTriggers_(force) {
+  var props = PropertiesService.getScriptProperties();
+  if (!force && Date.now() - (+props.getProperty("TRIGGERS_AT") || 0) < TRIGGER_CHECK_EVERY_) return null;
+  props.setProperty("TRIGGERS_AT", String(Date.now()));
+  var makers = triggerMakers_(), by = {}, want = {}, made = [], removed = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) { var f = t.getHandlerFunction(); if (own_(makers, f)) (by[f] = by[f] || []).push(t); });
+  triggersWanted_().forEach(function (f) { if (own_(makers, f)) want[f] = true; });
+  Object.keys(by).forEach(function (f) { want[f] = true; });
+  try { if (typeof bankPeople_ === "function" && bankPeople_().length) want.bankPoll = true; } catch (e) {}
+  Object.keys(want).sort().forEach(function (f) {
+    var have = by[f] || [];
+    have.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); removed++; });
+    if (!have.length) { makers[f](ScriptApp.newTrigger(f).timeBased()).create(); made.push(f); }
+  });
+  props.setProperty("TRIGGERS_WANTED", JSON.stringify(Object.keys(want).sort()));
+  if (made.length || removed) Logger.log("Scheduled runs put right:" + (made.length ? " made again " + made.join(", ") + "." : "") + (removed ? " " + removed + " extra one" + (removed === 1 ? "" : "s") + " taken off." : ""));
+  return {made: made, removed: removed};
+}
 // replaces only its own trigger, so the daily fund prices trigger (Prices.gs) keeps running
 function installTriggers() {
   // (the bank feed's 15-minute trigger, installBankTrigger, and the prices trigger are left as they are)
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "refreshBudgetTabs") ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger("refreshBudgetTabs").timeBased().everyHours(1).create();
+  wantTriggers_(["refreshBudgetTabs"]);
   Logger.log("The budget tabs now refresh every hour, and a minute after any change from the app.");
 }

@@ -50,6 +50,8 @@ function installExtras() {
     x.make(ScriptApp.newTrigger(x.fn).timeBased()).inTimezone(tz_()).create();
     Logger.log("Added: " + x.what + ".");
   });
+  // (so one deleted by hand later is made again, and one there twice is made one: healTriggers_ in Code.gs)
+  if (typeof wantTriggers_ === "function") wantTriggers_(EXTRAS_TRIGGERS_.map(function (x) { return x.fn; }));
   var on = exRecipients_().map(function (r) { return r.name; });
   Logger.log(on.length ? "Sunday email is on for: " + on.join(", ") + "." : "Nobody has the Sunday email on yet. Each of you can turn it on in the app.");
   if (!PropertiesService.getScriptProperties().getProperty("BACKUP_FOLDER_ID")) Logger.log("Backups: add Script Property BACKUP_FOLDER_ID (the folder's id from its Drive link) so the weekly backup has somewhere to go.");
