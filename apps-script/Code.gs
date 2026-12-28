@@ -774,7 +774,11 @@ function applyOne_(me, op, now, by, opts) {
   var wasLoan = t === "loanItems" && existing ? String(existing.loan || "") : "";
   if (existing && HIDE_ROWS_[t]) noteHidden_(t, existing, row);
   if (existing) {
-    sh.getRange(existing._row, 1, 1, line.length).setValues([line]);
+    // (a column with no heading, one of your own typed beside Budgie's, isn't Budgie's to write: only the runs of columns
+    // with a heading are written, so what's in it (a note, a formula) stays as it was, rather than being blanked by every
+    // change from a phone)
+    if (head.every(function (h) { return !!h; })) sh.getRange(existing._row, 1, 1, line.length).setValues([line]);
+    else for (var c0 = 0; c0 < head.length; c0++) { if (!head[c0]) continue; var c1 = c0; while (c1 + 1 < head.length && head[c1 + 1]) c1++; sh.getRange(existing._row, c0 + 1, 1, c1 - c0 + 1).setValues([line.slice(c0, c1 + 1)]); c0 = c1; }
     Object.keys(row).forEach(function (k) { existing[k] = row[k]; });
   } else {
     sh.appendRow(line);
