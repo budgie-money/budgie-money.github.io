@@ -17,7 +17,7 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
     ok("See the moves opens the moves over the check-in", await p.evaluate(() => BudgieApp.S.view.s) === "checkin" && await p.locator("#sheets [data-a=nMovesDone]").count() === 1, await p.locator("#sheets").innerText());
     await p.locator("#sheets [data-a=nMovesDone]").click(); await p.waitForTimeout(250);
     const ci = await p.locator("#main").innerText();
-    ok("making them ticks the step off, still in the check-in", await p.evaluate(() => BudgieApp.S.view.s) === "checkin" && /Moves: none needed/.test(ci), ci);
+    ok("making them ticks the step off, still in the check-in", await p.evaluate(() => BudgieApp.S.view.s) === "checkin" && /No moves needed/.test(ci), ci);
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }

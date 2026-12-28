@@ -26,7 +26,7 @@ const tap = (p, a, v) => p.evaluate(([a, v]) => { const x = document.createEleme
     // (the check-in's week ahead says the same, once the 28th is within the week)
     await s.p.clock.setFixedTime(new Date("2026-12-24T12:00:00Z")); await tap(s.p, "go", "checkin"); await s.p.waitForTimeout(200);
     const ci = await s.p.locator("#main").innerText();
-    ok("Sophie's check-in: the week ahead has the rest, £150.00", /Pay Ethan back: Sofa £150\.00/.test(ci) && !/Pay Ethan back: Sofa £200\.00/.test(ci), ci.slice(0, 600));
+    ok("Sophie's check-in: the week ahead has the rest, £150.00", /Pay Ethan back: Sofa\s+\S+\s+£150\.00/.test(ci) && !/Pay Ethan back: Sofa\s+\S+\s+£200\.00/.test(ci), ci.slice(0, 600));
     await s.ctx.close();
     const e = await open("ethan");
     await tap(e.p, "tab", "plan"); await e.p.waitForTimeout(200);

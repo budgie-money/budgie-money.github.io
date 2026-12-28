@@ -306,12 +306,15 @@
         var end = B.addDays(today(), 7), bills = [];
         B.outgoings(d, p, {start: today(), next: end}, today()).forEach(function (r) { if (r.kind !== "payment" && r.status !== "paid" && r.status !== "skipped" && r.date >= today() && r.date < end && outLeft(r) > 0.004) bills.push({what: outName(r), amount: outLeft(r), date: r.date}); });
         bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
+        // (the moves and the week ahead are short lists, one line each with its amount, not one long sentence)
+        var cap1 = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+        var list = function (rows) { return '<table class="n-ledger">' + rows.map(function (r) { return "<tr><td>" + E(r[0]) + (r[1] ? '<span class="sub">' + E(r[1]) + "</span>" : "") + "</td><td>" + E(r[2]) + "</td></tr>"; }).join("") + "</table>"; };
         var steps = [
-          {ok: true, t: "Payments: filed for you", d: "Anything in the wrong place? Tap it on Home to move it.", b: ""},
-          {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every " + pw() + " has what it needs.", b: moves.length ? btn("See the moves", "nMoves", "", "") : ""},
-          {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + (n.many ? "" : " " + when(n.date)); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
+          {ok: true, t: "Payments are filed for you", d: E("Anything in the wrong place? Tap it on Home to move it."), b: ""},
+          {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "No moves needed", d: moves.length ? list(moves.map(function (m) { return [short(d, m.from) + " to " + short(d, m.to), "", B.money(m.amount)]; })) : E("Every " + pw() + " has what it needs."), b: moves.length ? btn("See the moves", "nMoves", "", "") : ""},
+          {ok: true, t: "The week ahead", d: bills.length ? list(bills.map(function (n) { return [n.what, n.many ? "Every day" : cap1(when(n.date).replace(/^on /, "")), B.money(n.amount)]; })) : E("No bills in the next seven days."), b: ""}
         ];
-        var html = '<ol class="n-steps">' + steps.map(function (s, i) { return '<li class="' + (s.ok ? "done" : "") + '"><span class="ck">' + (s.ok ? "✓" : i + 1) + '</span><div><div class="t">' + E(s.t) + '</div><div class="d">' + E(s.d) + "</div>" + s.b + "</div></li>"; }).join("") + "</ol>";
+        var html = '<ol class="n-steps">' + steps.map(function (s, i) { return '<li class="' + (s.ok ? "done" : "") + '"><span class="ck">' + (s.ok ? "✓" : i + 1) + '</span><div><div class="t">' + E(s.t) + '</div><div class="d">' + s.d + "</div>" + s.b + "</div></li>"; }).join("") + "</ol>";
         return A.card(html) + '<div class="two fit" style="margin:14px 0">' + btn("Done for this week", "nCheckinDone", "", "") + "</div>";
       };
       A.TITLES.checkin = function () { return ["Weekly check-in", "Two minutes, once a week"]; };

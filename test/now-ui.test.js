@@ -225,7 +225,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       const plan = await text(p);
       ok("Plan: each repayment is listed once, saying what it's for", (plan.match(/Pay Ethan back: Sofa/g) || []).length === 2 && /Pay Ethan back: Phone and flat things\n/.test(plan) && !/You pay back/.test(plan), plan.slice(plan.indexOf("The next two weeks"), plan.indexOf("The next two weeks") + 300));
       await p.evaluate(() => BudgieApp.go("checkin")); await p.waitForTimeout(100);
-      ok("the check-in: each repayment says what it's for", /Pay Ethan back: Sofa £200\.00 today\./.test(await text(p)), await text(p));
+      ok("the check-in: each repayment says what it's for", /Pay Ethan back: Sofa\s*Today\s*£200\.00/.test(await text(p)), await text(p));
       ok("Sophie's IOUs: no errors", errors.length === 0, errors);
       await ctx.close();
     }
