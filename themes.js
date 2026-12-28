@@ -22,11 +22,11 @@
         font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Fredoka', 'Plus Jakarta Sans', sans-serif", radius: "20px",
         pattern: svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><g fill='#C9A64D' opacity='.22'><path d='M20 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/><path d='M84 66l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z'/><circle cx='60' cy='30' r='1.6'/><circle cx='100' cy='100' r='1.6'/><circle cx='30' cy='90' r='1.2'/></g></svg>")}},
     hunter: {name: "Monster hunter", note: "Inspired by The Witcher: dark steel, silver and amber",
-      vars: {bg: "#121314", card: "#1C1E21", ink: "#E7E3DA", muted: "#A39E93", line: "#2E3136", line2: "#26292D", track: "#2E3136", accent: "#C9A24A", "accent-ink": "#121314", soft: "#2B2720", hero: "#3A1C18", "hero-ink": "#F0E6D2", good: "#8FC79A", warn: "#E3B067", bad: "#E17E72", "k-in": "#8FC79A", "k-bill": "#B9A0D8", "k-spend": "#8FB4DD", "k-save": "#D9B45E",
+      vars: {bg: "#121314", card: "#1C1E21", ink: "#E7E3DA", muted: "#A39E93", line: "#2E3136", line2: "#26292D", track: "#2E3136", accent: "#C9A24A", "accent-ink": "#121314", soft: "#2B2720", hero: "#3A1C18", "hero-ink": "#F0E6D2", good: "#8FC79A", warn: "#EE8F55", bad: "#F07D8C", "k-in": "#8FC79A", "k-bill": "#B9A0D8", "k-spend": "#8FB4DD", "k-save": "#D9B45E",
         font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Cinzel', Georgia, serif", radius: "10px",
         pattern: svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><path d='M0 45h90M45 0v90' stroke='#FFFFFF' stroke-opacity='.025'/></svg>")}},
     dragon: {name: "Dragon rider", note: "Inspired by Fourth Wing: black, gold and dragon scales",
-      vars: {bg: "#0C0C0E", card: "#19181B", ink: "#F6EEDC", muted: "#BFB39A", line: "#48402E", line2: "#302C25", track: "#353027", accent: "#E2BC61", "accent-ink": "#181205", soft: "#332C1D", hero: "#292215", "hero-ink": "#FFE3A0", good: "#7FE0AE", warn: "#E9C46A", bad: "#FF8F80", "k-in": "#7FE0AE", "k-bill": "#C4A8F0", "k-spend": "#8CC1F0", "k-save": "#E9C46A",
+      vars: {bg: "#0C0C0E", card: "#19181B", ink: "#F6EEDC", muted: "#BFB39A", line: "#48402E", line2: "#302C25", track: "#353027", accent: "#E2BC61", "accent-ink": "#181205", soft: "#332C1D", hero: "#292215", "hero-ink": "#FFE3A0", good: "#7FE0AE", warn: "#F5994D", bad: "#FF8FA0", "k-in": "#7FE0AE", "k-bill": "#C4A8F0", "k-spend": "#8CC1F0", "k-save": "#E9C46A",
         font: "'Plus Jakarta Sans', system-ui, sans-serif", head: "'Cinzel', Georgia, serif", radius: "16px",
         pattern: svg("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><path d='M0 20a10 10 0 0 1 20 0M20 20a10 10 0 0 1 20 0M-10 10a10 10 0 0 1 20 0M10 10a10 10 0 0 1 20 0M30 10a10 10 0 0 1 20 0' fill='none' stroke='#E2BC61' stroke-opacity='.08'/></svg>")}}
   };
@@ -46,7 +46,7 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><path d='M0 0h12v48H0zM24 0h12v48H24z' fill='#E31B23' fill-opacity='.045'/></svg>"));
   SPECIAL.arc = look("Arc reactor", "Inspired by Iron Man: hot-rod red, gold and a cyan glow",
     {bg: "#0E0F14", card: "#1A1B22", ink: "#F5F1E8", muted: "#B9B3A6", line: "#363743", line2: "#25262E", track: "#31323C", accent: "#F2C14E", "accent-ink": "#1A1200", soft: "#3A3018", hero: "#7E1A12", "hero-ink": "#FFE6A3",
-      good: "#63E3F0", warn: "#FFAE5C", bad: "#FF7B7B", "k-in": "#63E3F0", "k-bill": "#D8AAFF", "k-spend": "#93B8FF", "k-save": "#F2C14E"}, J, CP, "12px",
+      good: "#63E3F0", warn: "#FF9447", bad: "#FF7BA8", "k-in": "#63E3F0", "k-bill": "#D8AAFF", "k-spend": "#93B8FF", "k-save": "#F2C14E"}, J, CP, "12px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g fill='none' stroke='#63E3F0' stroke-opacity='.05'><circle cx='80' cy='80' r='30'/><circle cx='80' cy='80' r='46'/></g></svg>"));
   SPECIAL.brick = look("Brick by brick", "Toy-brick blue, red and sunny yellow on white",
     {bg: "#FFF7D9", card: "#FFFFFF", ink: "#1B1B1B", muted: "#5E5745", line: "#EADFB3", line2: "#F4ECCB", track: "#F1E7BE", accent: "#0055BF", "accent-ink": "#FFFFFF", soft: "#E3EDFB", hero: "#C4100F", "hero-ink": "#FFF7D9",
@@ -108,7 +108,7 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g fill='#FFFFFF' opacity='.05'><circle cx='30' cy='30' r='1.2'/><circle cx='120' cy='60' r='1'/><circle cx='70' cy='130' r='.8'/></g></svg>"));
   SPECIAL.contrastdark = look("High contrast night", "Black, white and bright colours: the easiest to read in the dark",
     {bg: "#000000", card: "#000000", ink: "#FFFFFF", muted: "#D6D6D6", line: "#E6E6E6", line2: "#8A8A8A", track: "#3A3A3A", accent: "#FFE14D", "accent-ink": "#000000", soft: "#262200", hero: "#FFFFFF", "hero-ink": "#000000",
-      good: "#5CF07A", warn: "#FFC23D", bad: "#FF7A8A", "k-in": "#5CF07A", "k-bill": "#D9B8FF", "k-spend": "#7CC4FF", "k-save": "#FFC23D"}, AT, AT, "12px");
+      good: "#5CF07A", warn: "#FF9F2E", bad: "#FF7A9E", "k-in": "#5CF07A", "k-bill": "#D9B8FF", "k-spend": "#7CC4FF", "k-save": "#FFC23D"}, AT, AT, "12px");
   SPECIAL.arcade = look("Retro arcade", "Neon pink and cyan on a dark purple screen",
     {bg: "#140A24", card: "#1F1236", ink: "#F7EEFF", muted: "#BDA9D6", line: "#3E2A63", line2: "#2D1E4B", track: "#3A2860", accent: "#FF5FCB", "accent-ink": "#1A0526", soft: "#3E1A4F", hero: "#2A1658", "hero-ink": "#6FF3FF",
       good: "#6FF3FF", warn: "#FFD84D", bad: "#FF8A5C", "k-in": "#6FF3FF", "k-bill": "#D3A8FF", "k-spend": "#8FB0FF", "k-save": "#FFD84D"}, J, CP, "6px",
@@ -119,7 +119,7 @@
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><g fill-opacity='.14'><circle cx='15' cy='18' r='4' fill='#F48FB1'/><circle cx='62' cy='54' r='4' fill='#80CBC4'/><circle cx='40' cy='82' r='3' fill='#FFE082'/></g></svg>"));
   SPECIAL.comic = look("Comic book", "Bold black lines, red and blue on newsprint yellow",
     {bg: "#FFF6CC", card: "#FFFFFF", ink: "#111111", muted: "#4A4636", line: "#111111", line2: "#D9CF9E", track: "#EFE6B8", accent: "#D7141A", "accent-ink": "#FFFFFF", soft: "#FFE3E0", hero: "#1546B8", "hero-ink": "#FFFFFF",
-      good: "#1B6E2A", warn: "#7A4A00", bad: "#C2001F", "k-in": "#1B6E2A", "k-bill": "#6A2FA8", "k-spend": "#1546B8", "k-save": "#7D5100"}, J, BG, "4px",
+      good: "#1B6E2A", warn: "#7A4A00", bad: "#A1006B", "k-in": "#1B6E2A", "k-bill": "#6A2FA8", "k-spend": "#1546B8", "k-save": "#7D5100"}, J, BG, "4px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><circle cx='6' cy='6' r='1.3' fill='#111111' fill-opacity='.06'/></svg>"));
   SPECIAL.sunset = look("Sunset", "Peach sky, coral and deep magenta",
     {bg: "#FFF1E8", card: "#FFFFFF", ink: "#331725", muted: "#77505F", line: "#F5D9CB", line2: "#FAE7DD", track: "#F7DFD2", accent: "#B8265E", "accent-ink": "#FFFFFF", soft: "#FBE1E6", hero: "#B8265E", "hero-ink": "#FFF1E8",
@@ -179,6 +179,8 @@
     var far = function (opts) { var best = opts[0], bd = -1; opts.forEach(function (o) { var oh = rgb2hsl(hex2rgb(o))[0], d = Math.abs(((h - oh) % 360 + 540) % 360 - 180); if (d > bd) { bd = d; best = o; } }); return best; };
     if (hueNear(325, 50) || hueNear(0, 40)) v.bad = far(dark ? ["#F25FA6", "#FF9F5A"] : ["#B5165F", "#B23A00"]);
     if (hueNear(95, 40)) v.good = dark ? "#5FD7E8" : "#00707A";
+    // and "a bit fast" mustn't look like an amber or orange theme colour: it moves round to orange-red or gold
+    if (hueNear(36, 24)) v.warn = far(dark ? ["#F5B54A", "#FF8A4C", "#E8D25A"] : ["#9A5800", "#B23A00", "#7D6A00"]);
     ["muted", "good", "warn", "bad", "k-in", "k-bill", "k-spend", "k-save"].forEach(function (k) { v[k] = readable(v[k], [v.card, v.soft], !dark); });
     return v;
   }

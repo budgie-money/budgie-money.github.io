@@ -9,6 +9,10 @@ const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.replace(/./
 const hex = c => "#" + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
 const mix = (a, b, w) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v * w + y[i] * (1 - w))); };   // color-mix(in srgb, a w, b)
 const lum = h => rgb(h).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+// how different two colours look (CIE76 distance in Lab): about 2 is just noticeable, 20 clearly a different colour
+const lab = h => { const [r, g, b] = rgb(h).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+const apart = (a, b) => { const x = lab(a), y = lab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 let checks = 0, fails = [];
 // [what, foreground, background, minimum] using the look's colours (v) the way the CSS combines them
@@ -34,6 +38,9 @@ const check = (label, prefs) => {
   vars = {}; T.apply(prefs); const v = Object.assign({}, vars);
   for (const k of ["bg", "card", "ink", "muted", "line", "track", "accent", "accent-ink", "soft", "hero", "hero-ink", "good", "warn", "bad", "k-in", "k-bill", "k-spend", "k-save"]) if (!/^#[0-9a-f]{6}$/i.test(v[k] || "")) fails.push(label + ": " + k + " isn't a colour (" + v[k] + ")");
   for (const [what, fg, bg, min] of PAIRS(v)) { checks++; const r = ratio(fg, bg); if (r < min) fails.push(label + ": " + what + " " + r.toFixed(2) + " < " + min + " (" + fg + " on " + bg + ")"); }
+  // "enough", "a bit fast" and "over" look clearly different from each other, and neither warning looks like the theme
+  // colour (an amber theme's "a bit fast", or a red theme's "over", would read as just the theme)
+  for (const [a, b] of [["good", "warn"], ["warn", "bad"], ["good", "bad"], ["accent", "warn"], ["accent", "bad"]]) { checks++; const d = apart(v[a], v[b]); if (d < 20) fails.push(label + ": " + a + " and " + b + " look alike (" + d.toFixed(0) + ", " + v[a] + " and " + v[b] + ")"); }
   // the three states must look different from each other on the track
   checks++; if (ratio(v.good, v.bad) < 1.25 && Math.abs(lum(v.good) - lum(v.bad)) < 0.05 && v.good.toLowerCase() === v.bad.toLowerCase()) fails.push(label + ": enough and over look the same");
 };
