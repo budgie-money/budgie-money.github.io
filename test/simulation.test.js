@@ -15,6 +15,8 @@
 //  - the Lifetime ISA's paid in, bonus and allowance left this tax year, and no more than £4,000 asked for
 //  - with a bank feed, the monthly check finds no difference in an account the bank reads
 //  - on payday, what Plan says payday puts into each pot is the move Pots asks for, and what Plan said for it the day before
+//  - around each payday (the day before, payday before and after the pay lands, early or a day late, the days after) every
+//    screen agrees: Home, the partner tab, the Sunday email, Pots' shortfall and Plan's payday
 //  - each phone, working only on the rows the server sends it, says what the whole sheet says about its owner
 // With "bank", Ethan's accounts are read by a bank feed each day and his pay sometimes lands a day late.
 // Also: a car bought with a 0% loan from Ethan's dad (not his partner) paid back in 12 monthly repayments, the pay rise
@@ -92,6 +94,45 @@ Object.keys(opening).forEach((a, i) => t.valuations.push({id: "v" + i, account: 
 // each phone works on what the server sends it (its own rows, and of the other's only what's shared: the backend's own
 // rule, canSee_ in Code.gs), so what each phone says about its owner is checked against the whole sheet's answer
 const gas = require("./fake-gas.js")().ctx;
+// (and the Sunday email's model, as the backend works it out)
+require("vm").runInContext(require("fs").readFileSync(require("path").join(__dirname, "../apps-script/Extras.gs"), "utf8"), gas, {filename: "Extras.gs"});
+// --- every screen says the same, each day around payday (the day before, payday before and after the pay lands, pay that's
+// early or a day late, and the days after): Home's "Left to spend" and each area, the partner tab (worked out on the
+// backend from the whole sheet), the Sunday email's budgets (the backend's own engine), the pot check's shortfall, and Plan
+const screens = (p, day, when) => {
+  const d = B.load(t, day), T = B.today(d, p, day), pc = B.potCheck(d, p, day), S = B.summary(d, p, day), per = B.periodAt(d, p, day);
+  const covered = !pc.waiting && !(pc.short > 0.004), spendy = x => /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily");
+  // Home (now.js areas): what's left in each area, the whole of it when the moves cover everything
+  const home = T.tiles.filter(spendy).map(x => [x.name, B.round(covered && x.planLeft !== undefined && x.notThere > 0.004 ? x.planLeft : x.left)]);
+  const unp = home.filter(x => /unplanned/i.test(x[0])), lts = B.round(home.filter(x => !/unplanned/i.test(x[0])).reduce((n, x) => n + Math.max(0, x[1]), 0));
+  const info = {day, p, when, waiting: pc.waiting, short: pc.short, home};
+  ok("screens agree: the partner tab's Left to spend is Home's", near(S.leftToSpend, lts) && near(S.unplannedLeft, B.round(unp.reduce((n, x) => n + Math.max(0, x[1]), 0))), Object.assign({tab: [S.leftToSpend, S.unplannedLeft], lts}, info));
+  ok("screens agree: the partner tab's areas are Home's", JSON.stringify((S.tiles || []).filter(spendy).map(x => [x.name, B.round(x.left)])) === JSON.stringify(home), Object.assign({tab: (S.tiles || []).map(x => [x.name, x.left])}, info));
+  // the Sunday email, worked out by the backend's own copy of the engine from the whole sheet
+  const em = gas.exSundayModel_(gas.Budgie.load(JSON.parse(JSON.stringify(t)), day), p, day, false), rows = (em.sections.find(x => x.title === "Your budgets") || {rows: []}).rows;
+  const want = T.tiles.filter(x => x.amount > 0.004 || x.spent > 0.004).map(x => { const lf = B.round(covered && x.planLeft !== undefined ? x.planLeft : x.left); return [x.name.replace(/ \(what's left\)/, ""), lf < -0.004 ? B.money(-lf) + " over" : B.money(lf) + " left"]; });
+  ok("screens agree: the Sunday email's budgets are Home's", JSON.stringify(rows.map(r => [r.label, r.value])) === JSON.stringify(want), Object.assign({email: rows.map(r => [r.label, r.value]), want}, info));
+  // Home and Pots: nothing is "not there" while Pots covers everything; when it's short, what's short is what comes off
+  // what's left to spend (as far as there is any), and Home's shortfall is Pots'
+  const cut = B.round(T.tiles.reduce((n, x) => n + (x.notThere || 0), 0)), whole = B.round(T.tiles.filter(x => (x.day !== null || (x.mode === "oneoff" && x.amount > 0.004))).reduce((n, x) => n + Math.max(0, x.planLeft !== undefined ? x.planLeft : x.left), 0));
+  if (!pc.waiting) {
+    ok("screens agree: Home's shortfall is Pots'", near(T.short, pc.short || 0), Object.assign({today: T.short}, info));
+    ok("screens agree: what isn't there is what Pots says is short", covered ? !(cut > 0.004) : near(cut, Math.min(pc.short, whole), 0.02), Object.assign({cut, whole}, info));
+  }
+  // Plan: the payday it shows is Home's (today's while the pay's due), and with every pot covered there's nothing for it to
+  // catch up on that payday
+  const nx = pc.waiting ? per : B.nextPeriod(d, p, per), pl = B.planFor(d, p, nx);
+  ok("screens agree: Plan's payday is Home's", pc.waiting ? nx.start <= day : nx.start === T.nextPay || nx.start > day, Object.assign({plan: nx.start, home: T.nextPay}, info));
+  // (under £1 is left out, as Pots doesn't move less than that. So is the main account: what you'll owe your partner by
+  // then, a shared bill's month that's over say, is kept in it on payday, and that can be more than Pots keeps for it
+  // now. And so is a card's pot: Pots has it hold what's owed on the card now, Plan the repayment's estimate)
+  const skip = {}; skip[B.mainOf(d, p)] = true; pc.accounts.forEach(r => { if (r.payer) skip[r.id] = true; });
+  if (covered && !pc.moves.length) ok("screens agree: with every pot covered, Plan has no pot to catch up next payday", !pl.lines.some(l => l.catchup && !skip[l.account] && l.amount >= 1), Object.assign({catchup: pl.lines.filter(l => l.catchup || l.already || l.leftover).map(l => [l.name, l.amount])}, info));
+  // (and nothing on any of them was worked out from a pot check that was still being worked out)
+  ok("screens agree: no figure comes from an unfinished pot check", !d.pcBusy, info);
+  report.screens = (report.screens || 0) + 1;
+};
+const nearPayday = (p, day) => { const d = B.load(t, day), per = B.periodAt(d, p, day); return B.diff(day, per.next) <= 2 || B.diff(per.start, day) <= 3; };
 const viewOf = me => { const idx = {}, out = {}; Object.keys(t).forEach(k => (t[k] || []).forEach(r => { if (r && r.id !== undefined) idx[k + "|" + r.id] = r; }));
   gas.byId_ = (k, i) => idx[k + "|" + i] || null;
   gas.findItem_ = i => { for (const k of ["bills", "income", "transfers", "budgets"]) if (idx[k + "|" + i]) return {t: k, row: idx[k + "|" + i]}; return null; };
@@ -210,6 +251,7 @@ for (let k = 0; k < DAYS; k++) {
   // puts into each pot that only pays for budgets (what it needs, less what's already in it) is the move Pots asks for
   // into it; and it's what Plan said for that pot the day before (planEst, below), when the moves had all been made
   ["ethan", "sophie"].forEach(p => { const dbP = B.load(t, day), per = B.periodAt(dbP, p, day); if (!per.pay || per.start !== day || per.opening) return;
+    screens(p, day, "payday morning");
     const pc = B.potCheck(dbP, p, day); if (pc.waiting || pc.short > 0.004) return;
     const pl = B.planFor(dbP, p, per);
     pc.accounts.filter(r => r.role === "spend" && !r.payer && r.group === undefined && r.needs.length && r.needs.every(n => n.kind === "budget" || n.kind === "saved")).forEach(r => {
@@ -363,6 +405,7 @@ for (let k = 0; k < DAYS; k++) {
     const pl = B.planFor(dbE, p, nx), st = B.budgetState(dbE, p, per);
     pc.accounts.forEach(r => { if (Object.keys(st).some(id => { const x = st[id], b = x.budget; return b && (b.account === r.id) && b.mode !== "saving" && x.left > (x.carryOut || 0) + 0.005; })) return; planEst[p + "|" + r.id + "|" + nx.start] = planPut(pl, r.id); });
   });
+  ["ethan", "sophie"].forEach(p => { if (nearPayday(p, day)) screens(p, day, "end of the day"); });
   if (k % 60 === 0) process.stderr.write(day + " ");
 }
 process.stderr.write("\n");
