@@ -1726,6 +1726,8 @@
     var t = EDIT.table, r = readForm(), F = FORMS[t], now = todayIso();
     if (EDIT.badNum) { toast("Check the amount: it isn't a number"); return; }
     if (!r.name && t !== "splits") { toast("Give it a name first"); return; }
+    // (an amount paid back each month with no first repayment would plan nothing, and the IOU would look on track for ever)
+    if (t === "loans" && +r.repay > 0 && !B.isIso(r.repayFrom)) { toast("Say when the first repayment is"); var fr = document.querySelector('#main [data-f="repayFrom"]'); if (fr) fr.focus(); return; }
     if (!EDIT.id) r.id = newId(t.slice(0, 3));
     // a new budget counts from this pay month: with no start it would count in every month before it too, so a budget that
     // builds up (Unplanned, say) would start with money carried from months it didn't exist in, and old months would change
