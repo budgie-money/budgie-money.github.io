@@ -413,8 +413,34 @@ function sheetIssues_(me) {
       out.push({tab: t, row: d.row, kind: "id", text: "Rows " + d.first + " and " + d.row + " of the " + t + " tab have the same id, \u201c" + d.id + "\u201d. Budgie only counts row " + d.first + ". If row " + d.row + " is a different one, give it a new id (any text no other row uses). If it's a copy, delete row " + d.row + "."});
     });
   });
+  // a number or a date typed by hand that Budgie can't read: the engine counts an amount it can't read as £0, and can't
+  // put a payment on a day it can't read, so without this the money quietly went missing from every figure
+  Object.keys(SCHEMA).forEach(function (t) {
+    if (!SHEET_MONEY_TABS_[t] || out.length >= SHEET_ISSUES_MAX_) return;
+    var head = readTable_(t).head || [], nums = SHEET_NUMS_.filter(function (k) { return head.indexOf(k) >= 0; }), dates = SHEET_DATES_.filter(function (k) { return head.indexOf(k) >= 0; });
+    if (!nums.length && !dates.length) return;
+    readTable_(t).rows.forEach(function (r) {
+      if (out.length >= SHEET_ISSUES_MAX_ || toBoolCell_(r.deleted) || !mine(t, r)) return;
+      var at = "Row " + r._row + " of the " + t + " tab has \u201c";
+      nums.forEach(function (k) {
+        var v = r[k]; if (typeof v !== "string" || !v.trim()) return; var n = v.replace(/[\u00a3,\s]/g, "");
+        if (n && isFinite(+n)) return;
+        out.push({tab: t, row: r._row, kind: "number", text: at + v + "\u201d as its " + k + ", which isn't a number. " + (SHEET_MONEY_.indexOf(k) >= 0 ? "Budgie counts it as \u00a30 until it's put right." : "Budgie can't use it until it's put right.")});
+      });
+      dates.forEach(function (k) {
+        var v = r[k]; if (typeof v !== "string" || !v.trim() || Budgie.parseDate(v)) return;
+        out.push({tab: t, row: r._row, kind: "date", text: at + v + "\u201d as its " + k + ", which isn't a date Budgie can read. Type it like 2026-12-28. Budgie can't use it until it's put right."});
+      });
+    });
+  });
   return out.slice(0, SHEET_ISSUES_MAX_);
 }
+// the columns the engine reads as numbers (its money ones are said as \u00a30) and as dates
+var SHEET_NUMS_ = ["amount", "every", "order", "target", "repay", "newAmount", "extra", "price", "limit", "cost", "share", "purchaseTotal", "iouShare", "dailyIncrease"];
+var SHEET_MONEY_ = ["amount", "target", "repay", "newAmount", "extra", "price", "limit", "cost", "share", "purchaseTotal", "iouShare", "dailyIncrease"];
+var SHEET_DATES_ = ["start", "end", "date", "newDate", "due", "repayFrom"];
+// (the tabs that hold money: a gift's date or a parked thing's price typed as words isn't worth a line on Home)
+var SHEET_MONEY_TABS_ = {transactions: 1, income: 1, bills: 1, budgets: 1, transfers: 1, moves: 1, settlements: 1, loans: 1, loanItems: 1, goals: 1, valuations: 1, amounts: 1, exceptions: 1};
 function allTables_() { var t = {}; Object.keys(SCHEMA).forEach(function (k) { t[k] = readTable_(k).rows.map(strip_); }); return t; }
 // rows by id, built once per read of a tab (the first row wins if an id is ever repeated). It has no built-in keys,
 // so an id like "constructor" or "__proto__" is just an id, never mistaken for a row that's already there
