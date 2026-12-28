@@ -205,5 +205,20 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   }
 }
 
+// HALFWAY, a week on: a spending pot whose money waits in the fallback pot, under by a payment; only the first move (the
+// fallback pot to Main) made, the second left a week. Pots then asks for the second only. Before, with what counted as
+// on its way limited to the last few days, it asked the fallback pot again.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-fun", name: "Fun pot", kind: "pot", open: 0}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 2000}], {}, "2027-04-12");
+  t.settings.push({id: "hold", person: "a", key: "hold.a-fun", value: "a-save"});
+  const ledger = {"a-main": 0, "a-fun": -113, "a-save": 2000}; t.transactions.push({id: "bk-x", bankId: "bk-x", date: "2027-05-11", person: "a", amount: 113, account: "a-fun", note: "Tickets"});
+  banked(t, "2027-05-15", ledger);
+  const p0 = B.potCheck(B.load(t, "2027-05-15"), "a", "2027-05-15");
+  ok("HALFWAY (a week): the Fun pot's £113 from the Savings pot, through Main", JSON.stringify(mv(p0)) === JSON.stringify([["a-save", "a-main", 113], ["a-main", "a-fun", 113]]), mv(p0));
+  doMoves(t, "2027-05-15", {moves: [p0.moves[0]]}, ledger, true); banked(t, "2027-05-15", ledger); banked(t, "2027-05-22", ledger);
+  const p1 = B.potCheck(B.load(t, "2027-05-22"), "a", "2027-05-22");
+  ok("HALFWAY (a week): a week later only Main to the Fun pot is asked for", JSON.stringify(mv(p1)) === JSON.stringify([["a-main", "a-fun", 113]]), mv(p1));
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

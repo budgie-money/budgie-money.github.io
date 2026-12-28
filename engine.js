@@ -2856,11 +2856,15 @@
       if (hr) {
         grouped[r.id] = grouped[h] = true;
         // the bills pot needs its near bills now; the pot keeping the money needs the rest
-        // (what the keeping pot moved to Main in the last few days for the bills pot, the first of the two moves made and the
-        // second not yet, is the bills pot's money on its way: it's moved on from Main, not asked for from the keeping pot
-        // again. Before, it was, and the keeping pot gave the same bills money twice)
-        var onway = 0, since = addDays(date, -holdDays(db, r.id));
-        if (r.diff < -PC_MIN) { db.moves.forEach(function (m) { if (m.dup || m.person !== p || m.date > date || m.date < since) return; var a = +m.amount || 0; if (m.from === h && m.to === main) onway += a; else if (m.from === main && (m.to === h || m.to === r.id)) onway -= a; }); onway = round(Math.min(Math.max(0, onway), -r.diff)); }
+        // (what the keeping pot has moved to Main for the bills pot since Main last moved money on to either of them, the
+        // first of the two moves made and the second not yet, is the bills pot's money on its way: it's moved on from Main,
+        // not asked for from the keeping pot again. Before, it was, and the keeping pot gave the same bills money twice)
+        var onway = 0;
+        if (r.diff < -PC_MIN) {
+          var byDay = dict(); db.moves.forEach(function (m) { if (m.dup || m.person !== p || m.date > date || m.date < per.start) return; var a = +m.amount || 0; if (m.from === h && m.to === main) byDay[m.date] = (byDay[m.date] || 0) + a; else if (m.from === main && (m.to === h || m.to === r.id)) byDay[m.date] = (byDay[m.date] || 0) - a; });
+          Object.keys(byDay).sort().reverse().some(function (d) { if (!(byDay[d] > 0.004)) return true; onway += byDay[d]; return false; });
+          onway = round(Math.min(onway, -r.diff));
+        }
         var gd = round(r.group + onway);
         if (r.diff < -PC_MIN) {
           var take = round(Math.min(-r.diff, Math.max(0, hr.has) + onway)), fromKeep = round(Math.max(0, take - onway));
