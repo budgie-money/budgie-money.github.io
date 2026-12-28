@@ -316,6 +316,25 @@ const yearHousehold = (fx) => {
   ok("ROUND-UP: preview this year so far, nothing sent", pv.subject === "Your 2026/27 in money so far" && withYR.env.mail.length === 2 && withYR.env.logs.some(l => /^<!DOCTYPE html>/.test(l)), pv.subject);
 }
 
+// ================= To do email: the same move asked for again next month is sent again =================
+{
+  const {env, c} = setupEnv(fx => { fx.settings.push({id: "ethan:email.to", person: "ethan", key: "email.to", value: "ethan@example.com"}); });
+  let items = [];
+  c.exTodoItems_ = () => items.map(x => Object.assign({}, x));
+  const bills = {type: "move", key: "pc:e-main:e-bills", sendKey: "pc:e-main:e-bills", amount: 620, from: "e-main", to: "e-bills", what: "Move £620.00 from Main account to Bills & Rent pot", why: "Bills before payday"};
+  items = [bills];
+  ok("TODO AGAIN: sent when it's first asked for", JSON.stringify(c.exSendPots_("2026-11-27")) === JSON.stringify(["ethan"]));
+  ok("TODO AGAIN: not again while it's still there", c.exSendPots_("2026-11-28").length === 0);
+  items = [];
+  c.exSendPots_("2026-11-30");
+  items = [bills];
+  ok("TODO AGAIN: once done and asked for again (next month, the same amount), it's sent again", JSON.stringify(c.exSendPots_("2026-12-24")) === JSON.stringify(["ethan"]) && env.mail.length === 2 && /Move £620\.00/.test(env.mail[1].subject), env.mail.map(m => m.subject));
+  env.props.TODO_SENT_sophie_abc_3 = "5"; env.props["POT_SENT_ethan_pc:e-main:e-hold"] = "1200";
+  items = [];
+  c.exSendPots_("2026-12-26");
+  ok("TODO AGAIN: only his own are forgotten, older heads-ups too", env.props.TODO_SENT_sophie_abc_3 === "5" && env.props["POT_SENT_ethan_pc:e-main:e-hold"] === undefined && !Object.keys(env.props).some(k => /^TODO_SENT_ethan_/.test(k)), Object.keys(env.props).filter(k => /SENT/.test(k)));
+}
+
 // ================= Easy read: every email writes dates in full, whichever part of Budgie wrote them =================
 {
   const {env, c} = setupEnv(fx => { yearHousehold(fx); fx.settings.push({id: "sophie:easy", person: "sophie", key: "easy", value: "true"}); });

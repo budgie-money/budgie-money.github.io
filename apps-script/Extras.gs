@@ -335,9 +335,17 @@ function exSendPots_(today) {
   var list = exPotRecipients_(), props = PropertiesService.getScriptProperties(), sent = [];
   if (!list.length) return sent;
   var snap = snapshot_();
+  var all = props.getProperties();
   list.forEach(function (r) {
     try {
       var items = exTodoItems_(exViewOf_(r.id, today, snap), r.id, today);
+      // something no longer in To do (done, or no longer needed) is forgotten, so when it's asked for again, next month's
+      // move to the bills pot for the same amount say, it's new again and sent (each key is a move between two accounts,
+      // with no date in it)
+      var now = {}; items.forEach(function (x) { now["TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey)] = true; if (x.hold) now["POT_SENT_" + r.id + "_" + x.key] = true; });
+      // (only this person's: the rest of the name is a key's hash, or an older heads-up's To do key)
+      var mine = function (k) { var t = "TODO_SENT_" + r.id + "_", o = "POT_SENT_" + r.id + "_"; return (k.indexOf(t) === 0 && /^[0-9a-z]+_\d+$/.test(k.slice(t.length))) || (k.indexOf(o) === 0 && /^[a-z]+:/.test(k.slice(o.length))); };
+      Object.keys(all).forEach(function (k) { if (mine(k) && !now[k]) { props.deleteProperty(k); delete all[k]; } });
       // (a pot heads-up sent before To do emails came in counts as sent)
       var fresh = items.filter(function (x) { return props.getProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey)) !== String(x.amount) && !(x.hold && props.getProperty("POT_SENT_" + r.id + "_" + x.key) === String(x.amount)); });
       if (!fresh.length) return;
