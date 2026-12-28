@@ -1533,7 +1533,7 @@
       (full ? who + " · " + M(l.paid) + " paid so far" : (l.lender === p ? esc(qp.name) + " pays you" : "You pay " + esc(qp.name)) + (next ? " " + M(next.amount) + " on " + esc(B.nice(next.date)) : "")) + "</div>" +
       (parts.length ? '<div class="tiny muted" style="margin-top:4px">' + parts.map(esc).join("<br>") + "</div>" : "") + '<div style="margin:8px 0">' + bar(l.pct) + "</div>" +
       (l.items.length ? '<div class="list">' + l.items.map(function (x) { return itemRow(x, bw); }).join("") + '</div><div class="row small" style="padding-top:8px;border-top:1px solid var(--line2);font-weight:700"><span>Total ' + M(l.amount) + '</span><span class="muted" style="font-weight:600">' + M(l.paid) + " of " + M(l.amount) + " paid back</span></div>" : "") +
-      (full ? l.plan.slice(0, 4).map(function (r) { return '<div class="row small" style="padding:4px 0"><span>' + esc(B.nice(r.date)) + "</span>" + num(M(r.amount)) + "</div>"; }).join("") : "") + "</button>";
+      (full ? l.plan.slice(0, 4).map(function (r) { return '<div class="row small" style="padding:4px 0"><span>' + esc(B.nice(r.date) + (String(r.date).slice(0, 4) !== todayIso().slice(0, 4) ? " " + String(r.date).slice(0, 4) : "")) + "</span>" + num(M(r.amount)) + "</div>"; }).join("") : "") + "</button>";
   }
   // add, change or take off one item of the IOU being edited (kept in the draft until the IOU is saved)
   function itemSheet(id, draft) {
