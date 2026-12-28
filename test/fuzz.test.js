@@ -374,7 +374,7 @@ function run(spec, opt) {
     }
     const cut = round(Td.tiles.reduce((n, x) => n + (x.notThere || 0), 0)), whole = round(Td.tiles.filter(x => x.day !== null || (x.mode === "oneoff" && x.amount > 0.004)).reduce((n, x) => n + Math.max(0, x.planLeft !== undefined ? x.planLeft : x.left), 0));
     ok("screens: Home's shortfall is Pots'", near(Td.short, pc.short || 0), Object.assign({home: Td.short, pots: pc.short}, info));
-    ok("screens: what isn't there is what Pots says is short", covered ? !(cut > 0.004) : near(cut, Math.min(pc.short, whole), 0.02), Object.assign({cut, whole, short: pc.short}, info));
+    ok("screens: what isn't there is what Pots says is short", covered ? !(cut > 0.004) : near(cut, Math.min(pc.short, whole), 0.011), Object.assign({cut, whole, short: pc.short}, info));
     const per = B.periodAt(d, p, day), nx = B.nextPeriod(d, p, per);
     ok("screens: Plan's next payday is Home's", nx.start === Td.nextPay || nx.start > day || !per.pay, Object.assign({plan: nx.start, home: Td.nextPay}, info));
   }
@@ -514,7 +514,7 @@ const STATS = {};
 const caseSeed = i => (SEED * 7919 + i * 104729) >>> 0;
 const t0 = Date.now(); let total = 0, failed = 0; const byName = {}, shapes = {cases: 0, two: 0, classic: 0, lisa: 0, flex: 0, outLoan: 0, iou: 0, weekly: 0, noPay: 0, leap: 0, taxYear: 0, unplanned: 0, events: 0};
 // (FUZZ_REPLAY=<file>: run a case saved with FUZZ_DUMP, showing each pot check)
-if (process.env.FUZZ_REPLAY) { const r = run(JSON.parse(fs.readFileSync(process.env.FUZZ_REPLAY, "utf8")), {debug: true}); r.fails.slice(0, 10).forEach(f => console.log(f.name, JSON.stringify(f.info))); process.exit(r.fails.length ? 1 : 0); }
+if (process.env.FUZZ_REPLAY) { const r = run(JSON.parse(fs.readFileSync(process.env.FUZZ_REPLAY, "utf8")), {debug: !process.env.FUZZ_QUIET}); if (process.env.FUZZ_TABLES) fs.writeFileSync(process.env.FUZZ_TABLES, JSON.stringify(r.T)); r.fails.slice(0, 10).forEach(f => console.log(f.name, JSON.stringify(f.info))); process.exit(r.fails.length ? 1 : 0); }
 const list = ONLY !== null ? [ONLY] : Array.from({length: CASES}, (_, i) => i);
 for (const i of list) {
   const spec = generate(caseSeed(i));
