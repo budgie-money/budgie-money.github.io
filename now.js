@@ -306,6 +306,9 @@
         var fastR = {}; (B.fastAreas ? B.fastAreas(d, p, today()) : []).forEach(function (f, i) { fastR[f.id] = i + 1; });
         tiles.forEach(function (x) { if (fastR[x.id] && x.left > 0.004) { x.fast = true; x.fastRank = fastR[x.id]; } });
         tiles.forEach(function (x) { if (x.covered > 0.004) x.coverName = nameOf[x.coveredBy] || "Unplanned"; });
+        // (the part of "whatever is left" that money still to come pays for, side money say: Pots keeps it for once it has
+        // landed, and the area says so quietly, so spending it all now isn't a surprise; the first day it comes)
+        if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.lands && n.kind === "budget" && n.date > today()) tiles.forEach(function (x) { if (x.id === n.item) { x.landing = B.round((x.landing || 0) + n.amount); if (!x.landsOn || n.date < x.landsOn) x.landsOn = n.date; } }); }); });
         var left = B.round(tiles.reduce(function (s0, x) { return s0 + Math.max(0, x.left); }, 0));
         return {t: t, per: per, tiles: tiles, left: left, arriving: arriving, days: Math.max(1, B.diff(today(), per.next))};
       }
@@ -386,6 +389,7 @@
         var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " used to cover other areas" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? ((x.weekLeft || 0) > 0.004 ? M(x.weekLeft) + " left this week" : x.nextWeek ? M(0) + " left this week. More on " + day(x.nextWeek) : M(0) + " left this week") : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
         // (spending fast is said in words too, not only by the bar's colour)
         if (state === "fast" && !(x.covered > 0.004)) sub = "A bit fast. " + sub;
+        if (x.landing > 0.004 && x.left > 0.004) sub += ". " + M(Math.min(x.landing, x.left)) + " of it comes in " + when(x.landsOn) + ".";
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
           // (Easy read keeps to fewer numbers: what's left and the line under it say it all, so not "£60.35 of £300.00" too)
