@@ -447,7 +447,9 @@
           var where = bill ? "Bill: " + bill.name : li ? "IOU: " + ((ln && ln.name) || li.name || "lent") : x.planId ? "Payment plan" : nParts > 1 ? "Split across " + nParts : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
           // (a split payment counts your share: that's the amount, and the whole is said)
           // (in Easy read, each payment is its amount and where it went: what the area has left is on the area itself)
-          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known && !easy() ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
+          // (what the area has left is this pay month's, so it's only said beside this pay month's payments: on payday,
+          // last week's fill-up isn't "Fuel £80.00 left")
+          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known && !easy() && x.date >= ar.per.start ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
           var guessed = x.review === true || /^true$/i.test(String(x.review));
           return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(sh) + "</span>" +
             '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
