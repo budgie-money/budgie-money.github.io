@@ -25,7 +25,8 @@ var APP_URL = "https://budgie-money.github.io/";
 // 4: credit funding, daily saving transfers and move-confirmation batches. Raised whenever a table or column is added: the sheet gets it by itself (ensureSchema_)
 // 6: cooldown (things parked before buying)
 // 10: challenges (To do breakdowns flagged for a review)
-var SCHEMA_VERSION = 10;
+// 11: bankName (the shop's name as the bank gives it, on a payment linked to one you logged, so shops are learned by it)
+var SCHEMA_VERSION = 11;
 var COMMON = ["deleted", "updated", "by"];
 var SCHEMA = {
   people: ["id", "name", "bank", "potWord", "partner", "colour"],
@@ -35,7 +36,7 @@ var SCHEMA = {
   budgets: ["id", "person", "name", "amount", "mode", "account", "carry", "start", "end", "notes"],
   splits: ["id", "name", "shares", "notes"],
   transfers: ["id", "from", "to", "name", "amount", "fromAccount", "toAccount", "purpose", "unit", "every", "on", "shift", "start", "end", "dates", "notes", "towards"],
-  transactions: ["id", "date", "person", "amount", "budget", "account", "split", "note", "source", "bankId", "review", "splitHint", "refundOf", "loanItem", "purchaseTotal", "iouShare", "planId", "billId", "billDate", "creditAccount", "parts"],
+  transactions: ["id", "date", "person", "amount", "budget", "account", "split", "note", "source", "bankId", "review", "splitHint", "refundOf", "loanItem", "purchaseTotal", "iouShare", "planId", "billId", "billDate", "creditAccount", "parts", "bankName"],
   moves: ["id", "date", "person", "from", "to", "amount", "key", "note", "review", "batch"],
   settlements: ["id", "date", "from", "to", "amount", "fromAccount", "toAccount", "loan", "key", "note", "bankId"],
   loans: ["id", "lender", "borrower", "name", "amount", "date", "account", "repay", "repayFrom", "repayDay", "notes"],
@@ -539,7 +540,7 @@ function applyOne_(me, op, now, by, opts) {
       if (only && only.indexOf(k) < 0) continue;
       // a "__proto__" field (JSON.parse keeps it) would hand the row fields the rules below never look at
       if (!Object.prototype.hasOwnProperty.call(src, k) || k === "__proto__" || k === "constructor" || k === "prototype") continue;
-      if (!sys && k === "bankId") continue;   // only the bank feed links a payment to the bank
+      if (!sys && (k === "bankId" || k === "bankName")) continue;   // only the bank feed links a payment to the bank
       if (!sys && k === "refundCredit") continue; // derived from private purchases on the server
       // a phone may only change these on a bank row: what it's for, the split, the note, and that it's checked
       // (taking one off is always fine; bringing one back only when you took it off yourself, so Undo works, but a
@@ -944,7 +945,8 @@ function sync_(me, since, full, snap) {
     tables[t].forEach(function (r) {
       if (!(full || recent(r) || t === "meta" || t === "loanItems")) return;
       if (canSee_(me, t, r, sharing)) {
-        rows[t].push(t === "loanItems" ? Object.assign({}, r, {refundCredit: loanCredits[r.id] || 0}) : r);
+        // (the bank's own name for your partner's payment is theirs: they see the note you gave it)
+        rows[t].push(t === "loanItems" ? Object.assign({}, r, {refundCredit: loanCredits[r.id] || 0}) : t === "transactions" && r.person !== me && r.bankName ? Object.assign({}, r, {bankName: ""}) : r);
         // your partner's split payment names their budget, so the app can match it to yours ("Food")
         if (t === "transactions" && r.person !== me && r.budget) needStub[r.budget] = true;
       }

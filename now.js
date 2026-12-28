@@ -594,17 +594,18 @@
       ACT.nPick = function (v) {
         var i = v.indexOf("|"), id = v.slice(0, i), bid = v.slice(i + 1), d = db(), b = d.byId[bid], x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!b || !x) return;
         // (what it was, so Undo can put it all back: the payment, the others moved with it, and what Budgie knew of the shop)
-        var key = A.merchantKey ? A.merchantKey(x.note || "") : "", per = B.periodAt(d, me(), today()), also = 0;
-        var ruleKey = "bank.rule." + key, ruleWas = key && x.note ? A.getSetting(ruleKey, "") : null, was = [{id: id, budget: x.budget || "", review: x.review, parts: x.parts || ""}];
+        // (the shop as the bank names it: a payment you logged keeps your note, and the bank's name is learned)
+        var key = A.shopKey ? A.shopKey(x) : "", shop = A.shopName ? A.shopName(x) : x.note || "", per = B.periodAt(d, me(), today()), also = 0;
+        var ruleKey = "bank.rule." + key, ruleWas = key ? A.getSetting(ruleKey, "") : null, was = [{id: id, budget: x.budget || "", review: x.review, parts: x.parts || ""}];
         A.reviewSave(id, {budget: bid, review: false, parts: ""}, true);
         // (Budgie's other guesses at the same shop this pay month go too: you've said where that shop goes)
         if (key) d.transactions.forEach(function (t0) {
           if (t0.id === id || t0.person !== x.person || t0.deleted || t0.partOf || t0.parts || t0.billId || t0.loanItem || t0.planId || t0.split || !(+t0.amount > 0) || t0.date < per.start) return;
-          if (!(t0.review === true || /^true$/i.test(String(t0.review))) || t0.budget === bid || A.merchantKey(t0.note || "") !== key) return;
+          if (!(t0.review === true || /^true$/i.test(String(t0.review))) || t0.budget === bid || A.shopKey(t0) !== key) return;
           was.push({id: t0.id, budget: t0.budget || "", review: t0.review}); A.reviewSave(t0.id, {budget: bid, review: false}, false); also++;
         });
         A.closeSheet();
-        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (also ? ", with " + (also === 1 ? "1 other" : also + " others") + " from " + x.note : "") + (x.note ? ". " + x.note + " will go there from now on" : ""), {fn: function () {
+        A.toast("Counted in " + String(b.name).replace(/ \(what's left\)/, "") + (also ? ", with " + (also === 1 ? "1 other" : also + " others") + " from " + shop : "") + (key ? ". " + shop + " will go there from now on" : ""), {fn: function () {
           was.forEach(function (w) { var patch = {budget: w.budget, review: w.review}; if (w.parts !== undefined) patch.parts = w.parts; A.reviewSave(w.id, patch, false); });
           if (ruleWas !== null) A.setting(ruleKey, ruleWas);
           A.toast("Put back as it was");

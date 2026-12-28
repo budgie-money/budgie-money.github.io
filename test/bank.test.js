@@ -2130,7 +2130,7 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("NOKEY: a payment with no name isn't filed by a rule for no name", blank.budget === "e-food-b" && !blank.rule, blank);
   ok("NOKEY: nor one named only with numbers", digits.budget !== "e-fuel" && !digits.rule, digits);
   const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
-  ok("NOKEY: the app only learns a shop from a note with letters in it", /if \(learn && row\.budget && merchantKey\(x\.note\)\)/.test(app) && /poolSwap && isBankTx\(x\) && merchantKey\(x\.note\)/.test(app));
+  ok("NOKEY: the app only learns a shop from a note with letters in it", /if \(learn && row\.budget && shopKey\(x\)\)/.test(app) && /poolSwap && isBankTx\(x\) && shopKey\(x\)/.test(app));
 }
 
 {
@@ -2821,6 +2821,42 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   fast.put("transactions", {id: "t-skew2", date: "2026-11-11", person: "ethan", amount: 5, budget: "e-fun", account: "e-main", note: "Bus"}, true); fast.edit("t-skew2", {amount: 6}); fast.sync();
   const r2 = rows(G, "transactions").find(x => x.id === "t-skew2");
   ok("SKEW: a new row changed again before it was sent is saved as it ended up", r2 && +r2.amount === 6 && r2.note === "Bus" && r2._base === undefined, r2);
+}
+// ================= round 2 sweep 2: shops learned from payments you logged, or Peckish did =================
+// A payment you logged ("Lunch") that the bank then linked keeps your note, so moving it taught Budgie "lunch", which no
+// bank payment is ever called; a Peckish shop ("Farm Shop (Peckish)") taught "farm shop peckish". Neither ever matched.
+{
+  NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  const card = (id, date, amount, name, category) => ({id, date, amount, name, category: category || "general", acc: "acc_00009main", pending: false, declined: false, card: true, pot: "", load: false});
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns}, "2026-10-01", []);
+  const G = bankEnv(t => {
+    t.transactions.push({id: "app-lunch", date: "2026-11-10", person: "ethan", amount: 6.5, budget: "e-fun", account: "e-main", note: "Lunch", source: "app"});
+    t.transactions.push({id: "t-pk-farm", date: "2026-11-11", person: "ethan", amount: 14, budget: "e-food-b", account: "", note: "Farm Shop (Peckish)", source: "peckish", review: false});
+  });
+  readE(G, [card("tx_pret", "2026-11-10", 6.5, "PRET A MANGER", "eating_out")]);
+  const lunch = rows(G, "transactions").find(r => r.id === "app-lunch");
+  ok("SHOP: a payment you logged keeps your note, with the bank's name beside it once they're linked", lunch.bankId === "tx_pret" && lunch.note === "Lunch" && lunch.bankName === "PRET A MANGER", lunch);
+  const mine = G.call({key: G.kE, full: true}).rows.transactions.find(r => r.id === "app-lunch");
+  ok("SHOP: your phone gets the bank's name", mine && mine.bankName === "PRET A MANGER");
+  // a phone can't set it
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: Object.assign({}, mine, {bankName: "Somewhere else"})}]});
+  ok("SHOP: only the bank feed sets the bank's name", rows(G, "transactions").find(r => r.id === "app-lunch").bankName === "PRET A MANGER");
+  // the app's shop for it is the bank's name, the same key the bank feed uses
+  const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(app.slice(app.indexOf("  function merchantKey(name) {"), app.indexOf("  function reviewSave(")) + "\nthis.shopKey = shopKey; this.merchantKey = merchantKey;", ctx);
+  ok("SHOP: the app learns the bank's name for a payment you logged", ctx.shopKey({note: "Lunch", bankName: "PRET A MANGER"}) === "pret a manger" && ctx.shopKey({note: "Tesco"}) === "tesco");
+  const names = ["TESCO STORES 2345", "Sainsbury's", "Farm Shop (Peckish)", "Uber *Eats", "AMZN Mktp UK", "Co-op Food", "12345678", "Boots UK Ltd", "www.example.com"];
+  ok("SHOP: the app and the bank feed turn a shop's name into the same key (Peckish's mark left out)", names.every(n => ctx.merchantKey(n) === G.c.bankMerchantKey_(n)) && ctx.merchantKey("Farm Shop (Peckish)") === "farm shop", names.map(n => [ctx.merchantKey(n), G.c.bankMerchantKey_(n)]));
+  // the shop's history: the next bank payment at each goes where the one you filed did (not the bank's category)
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: {id: "app-lunch", budget: "e-food-b", review: false}}]});
+  readE(G, [card("tx_pret2", "2026-11-14", 7.25, "PRET A MANGER", "shopping"), card("tx_farm2", "2026-11-15", 18, "FARM SHOP", "shopping")]);
+  const pret2 = rows(G, "transactions").find(r => r.bankId === "tx_pret2"), farm2 = rows(G, "transactions").find(r => r.bankId === "tx_farm2");
+  ok("SHOP: the next payment at a shop you filed by hand goes where you filed it", pret2 && pret2.budget === "e-food-b", pret2);
+  ok("SHOP: and so does one at a shop Peckish logged", farm2 && farm2.budget === "e-food-b", farm2);
+  // your partner sees the note, not the bank's name, on a shared one
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: {id: "app-lunch", split: "half"}}]});
+  const hers = G.call({key: G.kS, full: true}).rows.transactions.find(r => r.id === "app-lunch");
+  ok("SHOP: your partner gets the note you gave a shared payment, not the bank's name for it", hers && hers.note === "Lunch" && !hers.bankName, hers);
 }
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

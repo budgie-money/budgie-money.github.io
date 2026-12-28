@@ -1441,7 +1441,7 @@
     return '<p class="small muted" style="margin:0 4px 10px">Tap what each one was for. Budgie remembers for next time.</p>' + list.slice(0, 30).map(function (x) {
       // a payee Budgie hasn't seen before taking money from a pooled bill's pot (the flat bills): is it one of them?
       var pb = poolsIn(x.account, x.date)[0];
-      if (pb && !isPoolBill(x.budget) && !getSetting("bank.rule." + merchantKey(x.note), "") && !(S.ui.revNoPool || {})[x.id])
+      if (pb && !isPoolBill(x.budget) && !getSetting("bank.rule." + shopKey(x), "") && !(S.ui.revNoPool || {})[x.id])
         return card('<div class="row"><span style="font-weight:700">' + esc(x.note || "Payment") + "</span>" + num(M(x.amount)) + '</div><div class="small muted">' + esc(B.nice(x.date)) + " · " + esc(B.accName(d, x.account)) + "</div>" +
           '<div style="font-weight:700;margin-top:10px">Part of ' + esc(String(pb.name).toLowerCase()) + '?</div><div class="two fit" style="margin-top:8px"><button type="button" class="btn sm" data-a="revpool" data-v="' + esc(x.id + "|" + pb.id) + '">Yes</button><button type="button" class="btn ghost sm" data-a="revpool" data-v="' + esc(x.id + "|") + '">No</button></div>');
       // (what it's down as now is always one of them)
@@ -1455,14 +1455,19 @@
   };
   // the same as the sheet's bankMerchantKey_: store numbers and the like are dropped
   // the split a learned rule suggests for this payment ("budget|split"), applied only when you confirm it
-  function splitHint(x) { if (x.splitHint) return String(x.splitHint); var r = String(getSetting("bank.rule." + merchantKey(x.note), "") || ""), k = r.split("|"); return k[1] || ""; }
+  function splitHint(x) { if (x.splitHint) return String(x.splitHint); var r = String(getSetting("bank.rule." + shopKey(x), "") || ""), k = r.split("|"); return k[1] || ""; }
   function revSplit(x) { var o = (S.ui.revSplit || {})[x.id]; return o !== undefined ? o : (x.split || splitHint(x)); }
-  function merchantKey(name) { return String(name || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\b(stores?|ltd|limited|plc|uk|gb|london|www|com|co)\b/g, " ").replace(/\s+/g, " ").trim(); }
+  // ("(Peckish)" on a shop Peckish logged isn't part of the shop's name; the same words as the sheet's bank feed)
+  function merchantKey(name) { return String(name || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\b(stores?|ltd|limited|plc|uk|gb|london|www|com|co|peckish)\b/g, " ").replace(/\s+/g, " ").trim(); }
+  // the shop a payment was at as the bank names it (one you logged keeps your note, with the bank's name beside it), so
+  // what you say about it is learned for the bank's next payment there
+  function shopKey(x) { return merchantKey(x && (x.bankName || x.note)); }
+  function shopName(x) { return String(x && (x.bankName || x.note) || ""); }
   function reviewSave(id, patch, learn) {
     var x = (tables().transactions || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
     var row = put("transactions", Object.assign({}, x, patch), true);
     // (a note with no letters, "12345678" say, names no shop: a rule for it would take every payment like that)
-    if (learn && row.budget && merchantKey(x.note)) setting("bank.rule." + merchantKey(x.note), row.budget + (row.split ? "|" + row.split : ""));
+    if (learn && row.budget && shopKey(x)) setting("bank.rule." + shopKey(x), row.budget + (row.split ? "|" + row.split : ""));
     return row;
   }
 
@@ -1985,7 +1990,7 @@
       var x = (tables().transactions || []).filter(function (r) { return r.id === S.ui.payEdit; })[0]; if (!x) return;
       // (counted in a pooled bill, or not any more: that's remembered for the payee, as checking a new payment is)
       var nb = $("#peBud").value, poolSwap = isPoolBill(nb) !== isPoolBill(x.budget);
-      if (poolSwap && isBankTx(x) && merchantKey(x.note)) setting("bank.rule." + merchantKey(x.note), nb);
+      if (poolSwap && isBankTx(x) && shopKey(x)) setting("bank.rule." + shopKey(x), nb);
       var sp = $("#peSplit") ? {split: $("#peSplit").value} : {};
       // (split across budgets: each part needs a budget and an amount, and together no more than the payment)
       var parts = $("#peParts") ? readParts() : null, total = isBankTx(x) ? +x.amount : +String(($("#peAmt") || {}).value || "").replace(/[£,\s]/g, "");
@@ -2488,7 +2493,7 @@
     if (jump && me() && (jump === "add" || jump === "payday" || TABS.indexOf(jump) >= 0) && jump !== "today") go(jump);
     sync(false);
   }
-  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, potWord: potWord, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, unplacedRows: unplacedRows, bankName: bankName, merchantKey: merchantKey, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
+  if (window.BudgieExperience) window.BudgieExperience.install({B: B, S: S, ACT: ACT, SCREENS: SCREENS, TITLES: TITLES, FORMS: FORMS, editRow: function () { return EDIT.row || {}; }, db: db, me: me, partner: partner, person: person, potWord: potWord, tables: tables, today: todayIso, M: M, M0: M0, MT: MT, esc: esc, card: card, li: li, num: num, icon: icon, bar: bar, go: go, render: render, put: put, del: del, setting: setting, getSetting: getSetting, newId: newId, openSheet: openSheet, closeSheet: closeSheet, toast: toast, tick: tickItem, reviewSave: reviewSave, reviewRows: reviewRows, unplacedRows: unplacedRows, bankName: bankName, merchantKey: merchantKey, shopKey: shopKey, shopName: shopName, classic: CLASSIC, LS: LS, bankCall: bankCall, sync: sync, recentCard: recentCard, paymentSheet: paymentSheet, outRow: function (r) { last.out[r.id] = r; ACT.outrow(r.id); }, tour: function (cards) { tourCards = cards; }});
   window.BudgieApp = {S: S, db: db, render: render, go: go, sync: sync, setDemo: setDemo, put: put};   // (put: for checking and correcting data by hand, from the browser's console)
   start();
 })();

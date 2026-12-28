@@ -795,7 +795,11 @@ function bankRun_(p) {
 
 // ---------- turning bank data into Budgie rows ----------
 // store numbers and references are dropped, so "TESCO STORES 2345" and "TESCO STORES 6789" learn as one
-function bankMerchantKey_(name) { return String(name || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\b(stores?|ltd|limited|plc|uk|gb|london|www|com|co)\b/g, " ").replace(/\s+/g, " ").trim(); }
+// ("(Peckish)" on a shop Peckish logged isn't part of the shop's name either)
+function bankMerchantKey_(name) { return String(name || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\b(stores?|ltd|limited|plc|uk|gb|london|www|com|co|peckish)\b/g, " ").replace(/\s+/g, " ").trim(); }
+// the shop a payment was at, as the bank names it: a payment you logged and the bank then linked keeps the note you
+// gave it, so the bank's name is kept beside it (bankName), and shops are learned and matched by that
+function bankShopKey_(x) { return bankMerchantKey_(x && (x.bankName || x.note)); }
 // each category's budgets to look for, best first (eating out is food: a takeaway counts in Food, Fun only if there's no Food)
 var BANK_CATS_ = {
   groceries: [/food|grocer/i], eating_out: [/food|grocer/i, /eat|takeaway|restaurant|dining/i, /fun/i], transport: [/fuel|petrol/i, /car|transport|travel/i],
@@ -838,8 +842,8 @@ function bankGuess_(db, p, name, category, date, card, acc) {
   if (!db.__lastAt) {
     db.__lastAt = {};
     db.transactions.forEach(function (x) {
-      if (bankTrue_(x.review) || !x.budget || !(x.amount > 0) || !x.note) return;
-      var k = bankMerchantKey_(x.note), was = db.__lastAt[x.person + "|" + k];
+      if (bankTrue_(x.review) || !x.budget || !(x.amount > 0) || !(x.note || x.bankName)) return;
+      var k = bankShopKey_(x), was = db.__lastAt[x.person + "|" + k];
       if (!was || x.date > was.date) db.__lastAt[x.person + "|" + k] = {date: x.date, budget: x.budget, account: x.account || ""};
     });
   }
@@ -940,6 +944,8 @@ function bankApply_(p, data, windowFrom, payCarry) {
       used[dupe.r.id] = true; byBank[t.id] = dupe.r;
       // the payer's own hand-logged payment is already checked; a Peckish shop still asks them
       var link = {bankId: t.id, review: dupe.r.source === "peckish"};
+      // (the bank's name for it, when the note you gave it names it differently: shops are learned by the bank's name)
+      if (t.name && bankMerchantKey_(t.name) && bankMerchantKey_(t.name) !== bankMerchantKey_(dupe.r.note) && dupe.r.bankName !== t.name) link.bankName = t.name;
       if (was) { link.review = false; link.budget = was.budget || ""; link.split = was.split || ""; }
       if (!same(+dupe.r.amount, t.amount)) link.amount = t.amount;
       // and its date is the bank's, as the bank's own copy's would have been (a shop logged the day after, or a late-night
@@ -1109,7 +1115,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
     var refundFor = function (t) {
       var key = bankMerchantKey_(t.name), amt = -t.amount, best = null; if (!key) return null;
       (db.transactions || []).concat(newRows.transactions).forEach(function (x) {
-        if (x.person !== p || bankTrue_(x.deleted) || refunded[x.id] || x.refundOf || !same(+x.amount, amt) || !sameShop(bankMerchantKey_(x.note), key)) return;
+        if (x.person !== p || bankTrue_(x.deleted) || refunded[x.id] || x.refundOf || !same(+x.amount, amt) || !(sameShop(bankShopKey_(x), key) || sameShop(bankMerchantKey_(x.note), key))) return;
         var dd = D.parseDate(x.date); if (!dd || dd > t.date || dd < D.addDays(t.date, -60)) return;
         if (!best || dd > D.parseDate(best.date)) best = x;
       });
@@ -1869,6 +1875,8 @@ function bankApply_(p, data, windowFrom, payCarry) {
         // the bank shows it again, so it comes back
         if (bankTrue_(mine.deleted)) { if (!(String(mine.by) === "bank" && (mine.bankId || /^bk-/.test(mine.id)))) return; f.deleted = false; }
         if (!same(+mine.amount, t.amount)) f.amount = t.amount;      // a pending payment settled at a different amount
+        // (the bank's name, kept when the note says something else: a payment you logged, or a note you changed)
+        if (t.name && bankMerchantKey_(t.name) && bankMerchantKey_(t.name) !== bankMerchantKey_(mine.note) && mine.bankName !== t.name) f.bankName = t.name;
         if (paidFrom[t.id] && confirmed && mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // paid from a bills pot
         if (!confirmed) { if (mine.account !== acc && /^bk-/.test(mine.id)) f.account = acc;   // the account was mapped since
           // (it turned out to be paid from a pot, a bills pot say: Budgie's guess from when it looked like a card payment
