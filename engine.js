@@ -3598,6 +3598,16 @@
       biggestMonth: big, noSpendDays: noSpend};
   }
 
+  // ---------- money your partner owes you back ----------
+  // what your partner owes you for split payments you paid, and for an IOU you paid back over: it isn't counted as coming
+  // in, so it can be the very reason you're short before payday. Home and the Sunday email both say so, from this.
+  function owedBack(db, p, date) {
+    var q = partnerOf(db, p); if (!q) return 0;
+    var back = +between(db, p, date).owedToMe || 0;
+    loans(db, p, date).forEach(function (l) { if (l.left < -0.004 && l.borrower === p && l.lender === q) back += -l.left; });
+    return round(back);
+  }
+
   // ---------- needs you ----------
   // Everything else that wants a decision, as Home's Needs you lists it and the Sunday email lists it too, from one place so
   // the two always say the same. Each item: {kind, text (one plain sentence), bold (the parts Home shows in bold), short
@@ -3768,7 +3778,7 @@
     budgetState: budgetState, sameBudget: sameBudget, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
     bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
-    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, needsYou: needsYou, checks: checks, netWorth: netWorth, loans: loans,
+    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, needsYou: needsYou, owedBack: owedBack, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
     accountsOf: accountsOf, accName: accName, outsider: outsider, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,

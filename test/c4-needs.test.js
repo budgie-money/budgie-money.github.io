@@ -61,5 +61,26 @@ for (const easy of [false, true]) {
   ok("Sophie's email: Ethan gives her the £50 back", labels.indexOf("Ethan gives you £50.00 back: Sofa was paid back £50.00 over") >= 0, labels);
   ok("Sophie's email: none of Ethan's lines", !labels.some(l => /Phone|Household bills|Lifetime ISA|Google Sheet/.test(l)), labels); }
 
+// Short because your partner owes you: the email says so, as Home's short line does (round 4 sweep 4's line was Home's
+// only), from the same figure (Budgie.owedBack)
+{
+  const fx2 = fixture(), day2 = "2027-01-03";
+  fx2.transactions.push({id: "owe24", date: "2027-01-02", person: "sophie", amount: 24, note: "Shop", budget: "s-food", account: "s-main", split: "half"});
+  const env2 = makeEnv(), c2 = env2.ctx; c2.setup();
+  Object.keys(fx2).forEach(t => { const sh = env2.sheets[t]; if (!sh) return; const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; fx2[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  c2.CACHE_ = {}; c2.setup();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../apps-script/Extras.gs"), "utf8"), c2, {filename: "Extras.gs"}); c2.exTodayIso_ = () => day2;
+  c2.CACHE_ = {}; const v = c2.exViewOf_("sophie", day2), pc = B.potCheck(v, "sophie", day2), back = B.owedBack(v, "sophie", day2);
+  ok("owed back: the made-up day is short, and Ethan owes Sophie £12", pc.short > 0.004 && back === 12, [pc.short, back]);
+  for (const easy of [false, true]) {
+    c2.CACHE_ = {}; const m = c2.exSundayModel_(c2.exViewOf_("sophie", day2), "sophie", day2, easy);
+    ok("owed back" + (easy ? " (Easy read)" : "") + ": the email says Ethan owes her £12.00 and that paying it back covers " + (back >= pc.short - 0.004 ? "it" : "part of it"),
+      m.hero.note.indexOf(B.money(pc.short) + " short before payday. Ethan owes you £12.00. When Ethan pays it back, that covers " + (back >= pc.short - 0.004 ? "it." : "£12.00 of it.")) >= 0, m.hero.note);
+  }
+  // (and not when nothing's owed)
+  c2.CACHE_ = {}; const none = c2.exSundayModel_(c2.exViewOf_("ethan", day2), "ethan", day2, false);
+  ok("owed back: Ethan's email never says Sophie owes him for this", !/owes you/.test(none.hero.note), none.hero.note);
+}
+
 console.log(fails ? "c4-needs: " + fails + " failed, " + passes + " passed" : "c4-needs: All " + passes + " passed");
 process.exit(fails ? 1 : 0);
