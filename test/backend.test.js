@@ -1103,5 +1103,30 @@ const B2 = require("../engine.js");
   ok("CAL: short of money, the calendar's fun money is Home's, not the plan's", pc3.short > 0 && cal.fun && Math.abs(cal.fun.left - home) < 0.005 && cal.fun.names.indexOf("Fun") >= 0, {fun: cal.fun, home, short: pc3.short});
 }
 
+// a refund is shared as its purchase is: shared after its refund came in, the refund comes to the other phone with it;
+// no longer shared, they both go (so both phones count the refund the same as the engine does)
+{
+  const G = makeEnv(), g = G.ctx, cl = (b) => JSON.parse(g.handle_(b).text);
+  g.setup(); const f2 = fixture();
+  Object.keys(f2).forEach(t => { if (!G.sheets[t]) return; const sh = G.sheets[t], head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; f2[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  g.CACHE_ = {}; g.setup();
+  const kE = G.props.KEY_ethan, kS = G.props.KEY_sophie;
+  cl({key: kS, ops: [{op: "put", table: "transactions", row: {id: "rf-buy", date: "2026-11-02", person: "sophie", amount: 40, budget: "s-food", account: "s-main"}},
+    {op: "put", table: "transactions", row: {id: "rf-back", date: "2026-11-04", person: "sophie", amount: -10, budget: "s-food", account: "s-main", refundOf: "rf-buy"}}]});
+  const e0 = cl({key: kE});
+  ok("RF: a private purchase and its refund aren't sent", !e0.rows.transactions.some(x => /^rf-/.test(x.id)), e0.rows.transactions.map(x => x.id));
+  const e1 = cl({key: kE, since: e0.now, ops: []});
+  g.CACHE_ = {}; cl({key: kS, ops: [{op: "put", table: "transactions", row: {id: "rf-buy", date: "2026-11-02", person: "sophie", amount: 40, budget: "s-food", account: "s-main", split: "half"}}]});
+  g.CACHE_ = {}; const e2 = cl({key: kE, since: e1.now});
+  ok("RF: shared afterwards, the purchase comes with its refund", e2.rows.transactions.some(x => x.id === "rf-buy" && !x.deleted) && e2.rows.transactions.some(x => x.id === "rf-back" && !x.deleted), e2.rows.transactions.map(x => x.id));
+  g.CACHE_ = {}; const full = g.sync_("ethan", "", true).rows.transactions.map(x => x.id);
+  ok("RF: and a full copy has both", full.indexOf("rf-buy") >= 0 && full.indexOf("rf-back") >= 0, full);
+  g.CACHE_ = {}; cl({key: kS, ops: [{op: "put", table: "transactions", row: {id: "rf-buy", date: "2026-11-02", person: "sophie", amount: 40, budget: "s-food", account: "s-main", split: ""}}]});
+  g.CACHE_ = {}; const e3 = cl({key: kE, since: e2.now});
+  ok("RF: no longer shared, both go", ["rf-buy", "rf-back"].every(i => e3.rows.transactions.some(x => x.id === i && x.deleted)), e3.rows.transactions);
+  g.CACHE_ = {}; const full2 = g.sync_("ethan", "", true).rows.transactions.map(x => x.id);
+  ok("RF: and a full copy has neither", full2.indexOf("rf-buy") < 0 && full2.indexOf("rf-back") < 0, full2);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

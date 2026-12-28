@@ -408,6 +408,9 @@ function canSee_(me, t, r, sharing) {
   var o = owner_(t, r); if (o === null || o.indexOf(me) >= 0) return true;
   // the partner's own things: names, shared items, and their LISA (it counts towards the house)
   if (t === "accounts" || t === "people") return true;
+  // (a refund is shared as its purchase is, whatever its own row says: the engine counts it as the purchase is split, so
+  // both phones count it the same, even when the purchase was shared, or stopped being shared, after its refund came in)
+  if (t === "transactions" && r.refundOf) { var orig = byId_("transactions", String(r.refundOf)); if (orig && String(orig.person) === String(r.person) && !toBoolCell_(orig.deleted)) return canSee_(me, t, orig, sharing); }
   if (t === "transactions") return !!r.split || !!sharing.payments || poolShared_(r);
   // (and how a pooled bill's months were settled up, when you can see that bill: you both see the same)
   if (t === "settings" && /^pool:/.test(String(r.key))) { var pk = String(r.key).match(/^pool:(.+):\d{4}-\d{2}-\d{2}$/), pb = pk ? byId_("bills", pk[1]) : null; return !!pb && String(pb.person) === String(r.person) && canSee_(me, "bills", pb, sharing); }
@@ -894,6 +897,8 @@ function noteHidden_(t, before, after) {
       add.push({t: t, i: before.id, q: q.id, a: now});
       // the changes to a bill or budget go with it
       if (t === "bills" || t === "budgets" || t === "income") ["amounts", "exceptions"].forEach(function (k) { readTable_(k).rows.forEach(function (r) { if (r.item === before.id) add.push({t: k, i: r.id, q: q.id, a: now}); }); });
+      // (a payment's refunds are shared as it is: they go with it)
+      if (t === "transactions") readTable_("transactions").rows.forEach(function (r) { if (r.id && String(r.refundOf) === String(before.id) && String(r.person) === String(before.person)) add.push({t: "transactions", i: r.id, q: q.id, a: now}); });
       // (and a pooled bill's records of how its months settled)
       if (t === "bills") readTable_("settings").rows.forEach(function (r) { if (r.id && String(r.person) === String(before.person) && String(r.key).indexOf("pool:" + before.id + ":") === 0) add.push({t: "settings", i: r.id, q: q.id, a: now}); });
     }
@@ -962,7 +967,10 @@ function sync_(me, since, full, snap) {
     // and a pooled bill that's just become shared brings its real payments
     var pooled = {}; rows.bills.forEach(function (r) { if (!r.deleted && r.person !== me && poolBillShared_(r)) pooled[r.id] = true; });
     var haveTx = {}; rows.transactions.forEach(function (x) { haveTx[x.id] = true; });
-    tables.transactions.forEach(function (x) { if (pooled[x.budget] && !haveTx[x.id] && canSee_(me, "transactions", x, sharing)) rows.transactions.push(x); });
+    tables.transactions.forEach(function (x) { if (pooled[x.budget] && !haveTx[x.id] && canSee_(me, "transactions", x, sharing)) { rows.transactions.push(x); haveTx[x.id] = true; } });
+    // and a payment that's just become shared (split after its refund came in) brings its refunds
+    var paidSent = {}; rows.transactions.forEach(function (r) { if (!r.deleted && r.id && r.person !== me) paidSent[r.id] = true; });
+    tables.transactions.forEach(function (x) { if (x.refundOf && paidSent[x.refundOf] && !haveTx[x.id] && canSee_(me, "transactions", x, sharing)) { rows.transactions.push(x); haveTx[x.id] = true; } });
   }
   // the partner's budgets you can't see, cut down to what matching needs
   var sent = {}; rows.budgets.forEach(function (r) { if (!r.deleted) sent[r.id] = true; });
