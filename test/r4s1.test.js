@@ -204,5 +204,24 @@ const tiny = (accounts, more) => Object.assign({
   ok("LISATY: the new tax year has £447.60 paid in", B.lisa(db2, "a-lisa", day).paidThisYear === 447.6, B.lisa(db2, "a-lisa", day).paidThisYear);
 }
 
+// KEEPCUT. When Main can't pay for everything, the moves out of it stop at what it has; a pot keeping a bills pot's money
+// still gives the bills pot's money (through Main). Before, cutting the keeper's own top-up to nothing dropped its whole
+// move, so Main was asked to pay the bills pot £94.72 it didn't have (it had £1.42).
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 1.42}, {id: "a-bills", name: "Bills pot", kind: "pot"}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 778.92}], {
+    bills: [{id: "rent", person: "a", name: "Rent", amount: 397.25, account: "a-bills", unit: "month", on: "1", shift: "next working day", start: "2028-08-01"}, {id: "water", person: "a", name: "Water", amount: 290.44, account: "a-bills", unit: "month", on: "14", start: "2028-08-01"}],
+    transactions: [{id: "kc1", date: "2028-10-28", person: "a", amount: 94.72, note: "Hardware shop", account: "a-bills"}],
+    // (paid on the last Friday, but not on 27 October: payday is 24 November, so both bills come before it)
+    income: [{id: "pay", person: "a", name: "Pay", amount: 2150, account: "a-main", isPay: true, unit: "month", on: "last friday", start: "2028-08-01"}],
+    exceptions: [{id: "kc-skip", item: "pay", date: "2028-10-27", action: "skip"}]});
+  t.settings.find(x => x.key === "start").value = "2028-10-06"; t.valuations.forEach(v => { v.date = "2028-10-27"; });
+  t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-save"}, {id: "spare", person: "a", key: "spare.rules", value: JSON.stringify({version: 1, since: "2028-10-06", buffer: 50, savings: "a-save"})});
+  const day = "2028-10-28", pc = B.potCheck(B.load(t, day), "a", day);
+  const mainAfter = B.round(1.42 + pc.moves.reduce((n, m) => n + (m.to === "a-main" ? m.amount : m.from === "a-main" ? -m.amount : 0), 0));
+  ok("KEEPCUT: the moves never take Main below nothing", mainAfter > -0.005, {mainAfter, moves: pc.moves.map(m => [m.from, m.to, m.amount])});
+  ok("KEEPCUT: the bills pot still gets its £94.72, from the pot keeping its money", (pc.moves.find(m => m.to === "a-bills") || {}).amount === 94.72 && (pc.moves.find(m => m.from === "a-save") || {}).amount >= 94.72 - 3.5, pc.moves.map(m => [m.from, m.to, m.amount]));
+  ok("KEEPCUT: and the rest is said as short", pc.short > 0, pc.short);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

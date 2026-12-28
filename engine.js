@@ -2791,7 +2791,8 @@
         outs.sort(function (x, y) { return rank(y) - rank(x) || eff(x) - eff(y); }).forEach(function (a) {
           if (!(cut > 0.004)) return;
           var c = round(Math.min(cut, eff(a))); change[a] = round(change[a] - c); cut = round(cut - c);
-          if (change[a] < PC_MIN) { change[a] = 0; delete why[a]; } else note(a, "All Main has for it for now", -c);
+          // (what's left of it after the cut is what Main pays into it; a pot keeping a bills pot's money still gives that)
+          if (eff(a) < PC_MIN) { change[a] = round(selfIn[a] || 0); if (!selfIn[a]) delete why[a]; } else note(a, "All Main has for it for now", -c);
         });
       }
     }
