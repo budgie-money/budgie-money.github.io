@@ -393,8 +393,16 @@
         return A.card('<h2>What\u2019s left in each area</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it arrives with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>" + (unplannedOf(ar) || S.prefs.demo ? "" : '<button type="button" class="n-more" data-a="nAddUn">Add an Unplanned budget, for surprises</button>'));
       }
       // can I afford it: the areas it could come from, and what each would have left
-      function affordCard() {
-        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E((S.ui.afford || {}).amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div id="nAffordAns">' + ((S.ui.afford || {}).answer || "") + "</div>");
+      function affordCard(ar) {
+        // (once it has answered, which area it's out of can be changed right here, as in More's: a takeaway is Food's
+        // money, say, not your spending money. Before that, Home keeps to the amount and Check)
+        // (Home's own question, apart from the one in More's sheet)
+        var f = S.ui.affordH || {}, list = f.answer && ar ? ar.tiles : [], from = "";
+        if (list.length > 1) {
+          if (!f.budget || !list.some(function (x) { return x.id === f.budget; })) f.budget = defaultArea(list).id;
+          from = '<label class="n-from"><span>Out of</span><select id="nAffordB" aria-label="Out of which budget">' + list.map(function (b) { return '<option value="' + E(b.id) + '"' + (f.budget === b.id ? " selected" : "") + ">" + E(b.name) + "</option>"; }).join("") + "</select></label>";
+        }
+        return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + "</div>" + from + '<div id="nAffordAns">' + (f.answer || "") + "</div>");
       }
       // One answer to "can I afford it?", wherever it's asked (Home, More, Can I buy this?), from the areas' left as Home
       // shows it: the area it's for (the one chosen, or your spending money), then Unplanned (that's what it's for), then
@@ -640,7 +648,7 @@
         // just after payday the moves come first; the rest of the month they're one line further down
         var fresh = B.diff(pc.period.start, today()) <= 3, jobs = jobsCard(pc, d, said);
         if (fresh) parts.push(jobs);
-        parts.push(areasCard(ar), affordCard());
+        parts.push(areasCard(ar), affordCard(ar));
         try { parts.push(latestCard(d, p, ar)); } catch (e) { console.error(e); }
         try { parts.push(iouCards(d, p)); } catch (e) { console.error(e); }
         if (!fresh) parts.push(jobs);
@@ -828,14 +836,17 @@
       // ---------- actions ----------
       ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
       ACT.nBudget = function (id) { ACT.nArea(id); };
-      document.addEventListener("change", function (e) { if (e.target && e.target.id === "nAffordB") ACT.nAffordB(e.target.value); });
-      ACT.nAffordB = function (id) { var f = S.ui.afford = S.ui.afford || {}; f.budget = id; var el = affordEl("nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) { f.answer = affordAny(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); var ans = affordEl("nAffordAns"); if (ans) ans.innerHTML = f.answer; } };
-      // (the sheet's own box when it's open over Home, which has one of its own)
-      var affordEl = function (id) { return document.querySelector("#sheets #" + id) || document.getElementById(id); };
+      document.addEventListener("change", function (e) { if (e.target && e.target.id === "nAffordB") ACT.nAffordB(e.target.value, !e.target.closest("#sheets")); });
+      // (Home's card and More's sheet each have their own question: an area chosen in one isn't chosen in the other)
+      var affordOf = function (home) { return home ? (S.ui.affordH = S.ui.affordH || {}) : (S.ui.afford = S.ui.afford || {}); };
+      var affordIn = function (home, id) { return document.querySelector((home ? "#main #" : "#sheets #") + id); };
+      ACT.nAffordB = function (id, home) { var f = affordOf(home); f.budget = id; var el = affordIn(home, "nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) { f.answer = affordAny(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); var ans = affordIn(home, "nAffordAns"); if (ans) ans.innerHTML = f.answer; } };
       ACT.nAfford = function () {
-        var f = S.ui.afford = S.ui.afford || {}, el = affordEl("nAffordAmt"), sel = document.querySelector("#sheets #nAffordB"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
+        var home = !document.querySelector("#sheets #nAffordAns"), f = affordOf(home), el = affordIn(home, "nAffordAmt"), sel = affordIn(home, "nAffordB"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
         if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
-        f.answer = affordAny(amt, sel ? sel.value : ""); var ans = affordEl("nAffordAns"); if (ans) ans.innerHTML = f.answer; else render();
+        f.budget = sel ? sel.value : ""; f.answer = affordAny(amt, f.budget); var ans = affordIn(home, "nAffordAns");
+        // (on Home, drawn again so the area it's out of can be changed beside the answer)
+        if (ans && !home) ans.innerHTML = f.answer; else render();
       };
       ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; f.budget = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
       ACT.nSpare = function () {
