@@ -210,7 +210,7 @@ for (let k = 0; k < DAYS; k++) {
     // a move from a pot never takes more than it has; Main never pays out more than it has and gets
     let mainAfter = has[main];
     pc.moves.forEach(m => { if (m.from !== main) ok("a move from a pot never takes more than it has", m.amount <= has[m.from] + 0.005, {day, p, m, has: has[m.from]}); mainAfter += m.from === main ? -m.amount : m.amount; });
-    ok("moves never overdraw Main", mainAfter > -0.005, {day, p, mainAfter: B.round(mainAfter), short: pc.short, moves: pc.moves.map(m => [m.from, m.to, m.amount])});
+    ok("moves never overdraw Main", mainAfter > Math.min(0, has[main]) - 0.005, {day, p, mainAfter: B.round(mainAfter), short: pc.short, moves: pc.moves.map(m => [m.from, m.to, m.amount])});
     // do them: always on payday, some days straight away, else later
     const doIt = (per.pay && per.start === day) || chance(0.35);
     if (!doIt || !pc.moves.length) return;

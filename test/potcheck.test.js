@@ -179,5 +179,27 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("repayment paid: the pot check is the same as before it was paid", near(paid.pc.short, on.pc.short) && near(paid.pc.spare, on.pc.spare), [paid.pc.short, on.pc.short, paid.pc.spare, on.pc.spare]);
 }
 
+// --- Main never pays out more than it has: short, the moves out of it stop at what it has, bills first
+{
+  const {pc} = run(t => bank(t, {"e-main": 60, "e-bills": 0, "e-food": 0, "e-car": 0, "e-emergency": 0}));
+  const out = pc.moves.filter(m => m.from === "e-main").reduce((s, m) => s + m.amount, 0), into = pc.moves.filter(m => m.to === "e-main").reduce((s, m) => s + m.amount, 0);
+  ok("short: the shortfall is said", pc.short > 0, pc.short);
+  ok("short: the moves out of Main are no more than it has", out <= 60 + into + 0.005, pc.moves.map(m => [m.from, m.to, m.amount]));
+  ok("short: what Main has goes to the bills first", move(pc, "e-main", "e-bills") && near(move(pc, "e-main", "e-bills").amount, 60) && !move(pc, "e-main", "e-food"), pc.moves.map(m => [m.from, m.to, m.amount]));
+  ok("short: Main is never below nothing after the moves", acc(pc, "e-main").after > -0.005, acc(pc, "e-main").after);
+}
+
+// --- a bills pot's money taken from the pot keeping it only passes through Main: it isn't cut to pay something else
+{
+  const {pc} = run(t => {
+    t.accounts.push({id: "e-billsave", owner: "ethan", name: "Bills saver", kind: "saving", order: 6}, {id: "e-flexpot", owner: "ethan", name: "Flex pot", kind: "pot", order: 7}, {id: "e-flex", owner: "ethan", name: "Flex", kind: "credit", order: 8});
+    t.bills.push({id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 0, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"});
+    t.settings.push({person: "ethan", key: "hold.e-bills", value: "e-billsave"});
+    bank(t, {"e-main": 0, "e-bills": 0, "e-billsave": 1300, "e-food": 0, "e-car": 0, "e-emergency": 0, "e-flexpot": 0, "e-flex": -600});
+  });
+  const fromSaver = move(pc, "e-billsave", "e-main"), toBills = move(pc, "e-main", "e-bills");
+  ok("short: what the bills saver sends through Main all goes on to the bills pot", pc.short > 0 && fromSaver && toBills && near(toBills.amount, fromSaver.amount) && !move(pc, "e-main", "e-flexpot"), pc.moves.map(m => [m.from, m.to, m.amount]));
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

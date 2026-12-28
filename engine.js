@@ -2570,7 +2570,7 @@
     });
     var change = dict(), why = dict(), note = function (acc, what, amount) { (why[acc] = why[acc] || []).push({what: what, amount: round(amount)}); };
     var bump = function (acc, amt) { change[acc] = round((change[acc] || 0) + amt); };
-    var grouped = dict();
+    var grouped = dict(), selfIn = dict();
     list.forEach(function (r) {
       if (grouped[r.id] || r.holds || r.role === "main" || r.role === "credit" || r.role === "elsewhere" || r.role === "saving") return;
       var h = holdOf(db, r.id), hr = h && row[h];
@@ -2580,7 +2580,7 @@
         var gd = r.group;
         if (r.diff < -PC_MIN) {
           var take = round(Math.min(-r.diff, Math.max(0, hr.has)));
-          if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
+          if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); selfIn[h] = -take; selfIn[r.id] = take; note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
         }
         if (gd < -PC_MIN) { var to = r.diff < -PC_MIN && round(r.diff + (change[r.id] || 0)) < -PC_MIN ? r.id : h; bump(to, -gd); note(to, "Bills before payday", -gd); }
         return;
@@ -2600,6 +2600,22 @@
     }
     // (a few pounds short isn't worth raiding the fallback pot for, but it's still said)
     out.short = avail < -PC_MIN ? round(-avail) : 0;
+    // Main can't pay out more than it has: when it's short, the moves out of it stop at what it has once the money coming
+    // into it is in. Bills come first, then a card's pot, then spending pots; the rest is the shortfall that's said.
+    // (money a bills pot takes from the pot keeping its money only passes through Main: it's that pot's, and always goes)
+    if (out.short) {
+      var into = 0, outs = [], want = 0, eff = function (a) { return round((change[a] || 0) - (selfIn[a] || 0)); };
+      Object.keys(change).forEach(function (a) { if (a === main) return; var e = eff(a); if (e < 0) into -= e; else if (e > 0) { outs.push(a); want += e; } });
+      var room = round(Math.max(0, mainHas) + into), cut = round(want - room);
+      if (cut > 0.004) {
+        var rank = function (a) { var r = row[a] || {}; return r.role === "bills" || r.holds || r.holder || payerPot[a] ? 0 : 1; };
+        outs.sort(function (x, y) { return rank(y) - rank(x) || eff(x) - eff(y); }).forEach(function (a) {
+          if (!(cut > 0.004)) return;
+          var c = round(Math.min(cut, eff(a))); change[a] = round(change[a] - c); cut = round(cut - c);
+          if (change[a] < PC_MIN) { change[a] = 0; delete why[a]; } else note(a, "All Main has for it for now", -c);
+        });
+      }
+    }
     // saving that hasn't gone yet, and what's spare after everything (to savings, if you save what's spare as it comes)
     if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); });
     out.spare = round(Math.max(0, avail));
