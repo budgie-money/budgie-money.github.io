@@ -34,5 +34,28 @@ B.byBalance(true);
   ok("big household: the partner summary in under 3 seconds", summary < 3000, summary);
 }
 
+// The sheet's side, with the big household in a stand-in sheet
+const makeEnv = require("./fake-gas.js");
+const bigSheet = () => {
+  const env = makeEnv(), c = env.ctx; c.setup();
+  const fx = bigfix();
+  Object.keys(fx).forEach(t => { const sh = env.sheets[t]; if (!sh) return; const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; fx[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  c.CACHE_ = {}; c.setup();
+  return env;
+};
+const syncAs = (env, who, body) => { env.ctx.CACHE_ = {}; return JSON.parse(env.ctx.handle_(Object.assign({key: env.props["KEY_" + who], ops: []}, body)).text); };
+
+// 3. Each date in the tabs is turned into words once per sync, not once per cell (each was a call to Google's Utilities)
+{
+  const env = bigSheet(), c = env.ctx, uf = c.Utilities.formatDate; let calls = 0;
+  c.Utilities.formatDate = function () { calls++; return uf.apply(this, arguments); };
+  c.DATE_OUT_ = Object.create(null);   // (a new run of the script, as each request to the sheet is)
+  const j = syncAs(env, "ethan", {since: 0, full: true});
+  let cells = 0; Object.keys(env.sheets).forEach(t => env.sheets[t]._s.cells.forEach(r => (r || []).forEach(v => { if (v instanceof Date) cells++; })));
+  ok("dates: a full sync works", j.ok && j.count > 9000, {ok: j.ok, count: j.count, error: j.error});
+  ok("dates: one call per day, not per cell (" + calls + " calls for " + cells + " date cells)", cells > 10000 && calls < 1000, {calls, cells});
+  ok("dates: read the same as before", j.rows.transactions.every(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date)) && j.rows.valuations.some(v => v.date === "2026-12-28"), j.rows.transactions[0]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

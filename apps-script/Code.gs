@@ -346,7 +346,10 @@ function whoIs_(k) {
 var SS_ = null, TZ_ = null, CACHE_ = {};
 function ss_() { if (!SS_) SS_ = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID")); return SS_; }
 function tz_() { if (!TZ_) TZ_ = ss_().getSpreadsheetTimeZone() || "Europe/London"; return TZ_; }
-function out_(v) { return v instanceof Date ? Utilities.formatDate(v, tz_(), "yyyy-MM-dd") : v; }
+// (each date in the tabs as yyyy-MM-dd: worked out once per moment in time, as two years of payments have only a few
+// hundred different days between them, and asking Utilities for every cell was thousands of calls each sync)
+var DATE_OUT_ = Object.create(null);
+function out_(v) { if (!(v instanceof Date)) return v; var t = v.getTime(), k = DATE_OUT_[t]; if (k === undefined) { k = Utilities.formatDate(v, tz_(), "yyyy-MM-dd"); DATE_OUT_[t] = k; } return k; }
 function readTable_(t) {
   if (CACHE_[t]) return CACHE_[t];
   var sh = ss_().getSheetByName(t); if (!sh) return {head: [], rows: [], sheet: null};
