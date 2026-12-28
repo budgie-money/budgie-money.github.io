@@ -351,7 +351,12 @@
           // (whole sentences, the calm one first: what it means, then what helps)
           // (Left to spend beside it is already cut by just this much, so the two figures are one story: say so)
           var spend0 = B.round(ar.left - (un ? Math.max(0, un.left) : 0));
-          sub = (todo ? "This is after the " + (todo === 1 ? "move" : "moves") + ". " : "") + (spend0 > 0.004 ? "Left to spend already takes it off, so keep to that until payday. " : "There\u2019s nothing left to spend until payday. ") + fromSavings(pc, d, p, pc.short);
+          // (money your partner owes you, for a split payment you paid or an IOU you paid back over, isn't counted as
+          // coming in, so it can be the very reason you're short: said, so "short" never reads as wrong beside it)
+          var qn = A.partner() ? A.person(A.partner()).name || "" : "", back = 0;
+          if (qn) { back = B.between(d, p, today()).owedToMe; (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) { if (l.left < -0.004 && l.borrower === p && l.lender === A.partner()) back += -l.left; }); back = B.round(back); }
+          var backLine = back > 0.004 ? qn + " owes you " + M(back) + ". When " + qn + " pays it back, that covers " + (back >= pc.short - 0.004 ? "it." : M(back) + " of it.") : "";
+          sub = (todo ? "This is after the " + (todo === 1 ? "move" : "moves") + ". " : "") + (spend0 > 0.004 ? "Left to spend already takes it off, so keep to that until payday. " : "There\u2019s nothing left to spend until payday. ") + (back >= pc.short - 0.004 ? backLine : (backLine ? backLine + " " : "") + fromSavings(pc, d, p, B.round(pc.short - back)));
         } else if (overs.length) {
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
