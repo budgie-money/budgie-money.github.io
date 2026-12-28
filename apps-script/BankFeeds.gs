@@ -227,7 +227,7 @@ function bankLoose_(p, settingsRows) {
 }
 // (a setting called bank.map.hasOwnProperty, say, can't break the reads)
 function bankHas_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
-function bankTrue_(v) { return v === true || /^(true|yes|1)$/i.test(String(v === undefined || v === null ? "" : v)); }
+function bankTrue_(v) { return v === true || /^(true|yes|y|1)$/i.test(String(v === undefined || v === null ? "" : v).trim()); }
 
 // ---------- Monzo: sign in ----------
 function bankRedirect_() { return webAppUrl_(); }

@@ -887,7 +887,7 @@ var ACCOUNT_SIDES_ = {
 };
 // the accounts money comes out of, on rows either of you can write
 var ACCOUNT_OUT_ = {settlements: {fromAccount: true}, loans: {account: true}};
-function toBoolCell_(v) { return v === true || /^(true|yes|1)$/i.test(String(v === undefined || v === null ? "" : v)); }
+function toBoolCell_(v) { return v === true || /^(true|yes|y|1)$/i.test(String(v === undefined || v === null ? "" : v).trim()); }  // (trimmed, as the engine reads it)
 
 // ---------- what another app's key may do ----------
 // Peckish: sees names, its person's budgets and accounts, the splits, and food shops; adds and changes only its own
