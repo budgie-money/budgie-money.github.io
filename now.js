@@ -378,7 +378,8 @@
         var veryFast = fast && -fast.pace > 0.25 * Math.max(1, fast.amount);
         if (short) {
           head = M(pc.short) + " short before payday"; cls = "n-bad";
-          sub = "Even after the moves. Spend less until payday. " + fromSavings(pc, d, p, pc.short);
+          // (whole sentences, the calm one first: what it means, then what helps)
+          sub = (todo ? "This is after the " + (todo === 1 ? "move" : "moves") + ". " : "") + "Try to spend less until payday. " + fromSavings(pc, d, p, pc.short);
         } else if (overs.length) {
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)
@@ -543,7 +544,8 @@
         var list = pc.moves.filter(function (m) { return !done(m); });
         if (!list.length && !pc.short) return "";
         return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length ? (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" : M(pc.short) + " short before payday") + '</span><span class="s">' +
-          (pc.short ? M(pc.short) + " short before payday, even after the moves" : "So every " + pw() + " has what it needs until payday") + "</span></button>";
+          // (when it's short, the line under says what to do, not the same figure again)
+          (pc.short ? (list.length ? "Make " + (list.length === 1 ? "it" : "them") + " first, then spend less until payday" : "No move can fix it. Spend less until payday") : "So every " + pw() + " has what it needs until payday") + "</span></button>";
       }
       ACT.nMoves = function () { var pc = check(), d = db(); var c = movesCard(pc, d, true); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">Every ' + E(pw()) + ' has what it needs.</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
       // one area: a chart of spending so far against an even pace and the most there is, and its payments
@@ -728,7 +730,7 @@
         var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + ". These moves count anything you've moved already.</p>" +
           (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
         var moves = movesCard(pc, d);
-        var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">Even after the moves. The Pots tab shows where.</p>') : "";
+        var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">This is after the moves. ' + E(potsWord()) + ' shows where.</p>') : "";
         return top + short + (moves || A.card('<h2>No moves to make</h2><p class="n-quiet">Every ' + E(pw()) + " has what it needs until payday.</p>"));
       };
 
