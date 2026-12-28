@@ -118,5 +118,22 @@ const email = (fx, p, day) => { const c = sheet(fx); c.CACHE_ = {}; return c.exS
   ok("car fund: Pots keeps what's been saved in the Car pot", car.needs.some(x => x.kind === "saved" && Math.abs(x.amount - 100) < 0.006) && !(pc.short > 0.004), car.needs);
 }
 
+// 5. Going over in one area with no Unplanned budget: "whatever is left" (Fun) covers it, as Unplanned would. Before, the
+// over wasn't covered by anything, so Pots and Home said "£100.00 short before payday" while Fun had £2,185 left.
+// (Unplanned still comes first, a cover budget chosen in settings is still the one, and "none" still means none.)
+{
+  const base = () => { const fx = fixture(); fx.valuations.push({id: "rv1", account: "s-main", date: "2026-12-27", amount: 2650}, {id: "rv2", account: "s-rent", date: "2026-12-27", amount: 640}, {id: "rv3", account: "s-savings", date: "2026-12-27", amount: 0});
+    fx.transactions.push({id: "bigshop", date: "2026-12-29", person: "sophie", amount: 400, budget: "s-food", account: "s-main", note: "Big shop"}); return fx; };
+  const day = "2026-12-30", look = fx => { const d = B.load(fx, day), T = B.today(d, "sophie", day); return {short: B.potCheck(d, "sophie", day).short, food: T.tiles.find(x => x.id === "s-food"), fun: T.tiles.find(x => x.id === "s-fun")}; };
+  const a = look(base());
+  ok("remainder cover: not short", !(a.short > 0.004), a.short);
+  ok("remainder cover: Fun covers Food's £100 over", Math.abs(a.food.covered - 100) < 0.006 && a.food.coveredBy === "s-fun" && Math.abs(a.food.left) < 0.006 && Math.abs(a.fun.absorbed - 100) < 0.006 && Math.abs(a.fun.left - 2185) < 0.006, [a.food, a.fun]);
+  const fx2 = base(); fx2.budgets.push({id: "s-unpl", person: "sophie", name: "Unplanned", amount: 60, mode: "oneoff", account: "s-main"});
+  const b = look(fx2), un = B.today(B.load(fx2, day), "sophie", day).tiles.find(x => x.id === "s-unpl");
+  ok("remainder cover: Unplanned still comes first", b.food.coveredBy === "s-unpl" && Math.abs(un.absorbed - 60) < 0.006, [b.food, un]);
+  const fx3 = base(); fx3.settings.push({person: "sophie", key: "cover.budget", value: "none"});
+  ok("remainder cover: 'none' still means none", !(look(fx3).food.covered > 0.004), look(fx3).food);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

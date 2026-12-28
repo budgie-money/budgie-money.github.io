@@ -184,9 +184,11 @@ function myBudgets(db, p, per) {
       const avail = B.round(amt + carryIn), nextAmt = amountOn({start: pk.next, next: B.addDays(pk.next, 30)});
       out[b.id] = {amount: amt, carryIn: B.round(carryIn), spent, avail, left: B.round(avail - spent), over: B.round(Math.max(0, spent - avail)), carryOut: carries ? B.round(Math.min(Math.max(0, avail - spent), Math.max(amt, nextAmt) * months)) : 0, budget: b};
     });
-    const cov = Object.keys(out).find(k => out[k].budget.mode === "oneoff" && /^unplanned/i.test(out[k].budget.name));
+    let cov = Object.keys(out).find(k => out[k].budget.mode === "oneoff" && /^unplanned/i.test(out[k].budget.name)), c = cov ? out[cov] : null;
+    // (with no Unplanned, Budgie 2's "whatever is left" budget you spend from covers going over: it isn't modelled here, so
+    // what it has before covering is the engine's)
+    if (!cov && !process.env.CLASSIC) { const es = B.budgetState(db, p, pk), rk = Object.keys(es).find(k => es[k].budget.mode === "remainder" && !/saving|isa|lisa|pension/.test((t.accounts.find(a => a.id === es[k].budget.account) || {}).kind || "")); if (rk) { cov = rk; c = {left: B.round(es[rk].left + (es[rk].absorbed || 0)), carryOut: 0}; } }
     if (cov) {
-      const c = out[cov];
       Object.keys(out).filter(k => k !== cov && out[k].over > 0.004).sort((a, b) => out[b].over - out[a].over).forEach(k => { const take = B.round(Math.min(out[k].over, Math.max(0, c.left))); if (take > 0.004) { out[k].over = B.round(out[k].over - take); out[k].left = B.round(out[k].left + take); out[k].covered = take; c.left = B.round(c.left - take); c.absorbed = B.round((c.absorbed || 0) + take); } });
       if (c.absorbed) c.carryOut = B.round(Math.min(c.carryOut, Math.max(0, c.left)));
     }

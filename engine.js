@@ -704,6 +704,9 @@
     if (id === "none") return "";
     if (id && res[id] && res[id].budget.mode === "oneoff") return id;
     var hit = Object.keys(res).filter(function (k) { var b = res[k].budget; return b.mode === "oneoff" && /^\s*unplanned\b/i.test(String(b.name || "")); })[0];
+    // (with no Unplanned, a "whatever is left" budget you spend from covers it: that's what whatever is left is, so Fun with
+    // £3,000 left covers Gifts going £20 over, and Home says so, rather than "£20 short before payday")
+    if (!hit && !id && db.byBalance) hit = Object.keys(res).filter(function (k) { var b = res[k].budget; return b.mode === "remainder" && isSpend(db, b); })[0];
     return hit || "";
   }
   // what was in each account at the start of the day tracking started (a balance checked that day, less what

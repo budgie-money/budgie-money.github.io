@@ -274,7 +274,8 @@ function run(spec, opt) {
         const avail = round(amt + carryIn), nextAmt = amountOn(b, add(pk.next, 15));
         out[b.id] = {amount: amt, carryIn: round(carryIn), spent, avail, left: round(avail - spent), over: round(Math.max(0, spent - avail)), carryOut: carries ? round(Math.min(Math.max(0, avail - spent), Math.max(amt, nextAmt) * months)) : 0, budget: b, covered: 0};
       });
-      const cov = Object.keys(out).find(k => out[k].budget.mode === "oneoff" && /^\s*unplanned\b/i.test(out[k].budget.name));
+      // (with no Unplanned, Budgie 2's "whatever is left" budget you spend from covers going over)
+      const cov = Object.keys(out).find(k => out[k].budget.mode === "oneoff" && /^\s*unplanned\b/i.test(out[k].budget.name)) || (spec.byBalance ? Object.keys(out).find(k => out[k].budget.mode === "remainder") : undefined);
       if (cov) {
         const c = out[cov];
         Object.keys(out).filter(k => k !== cov && out[k].over > 0.004).sort((a, b) => out[b].over - out[a].over).forEach(k => { const take = round(Math.min(out[k].over, Math.max(0, c.left))); if (take > 0.004) { out[k].over = round(out[k].over - take); out[k].left = round(out[k].left + take); out[k].covered = take; c.left = round(c.left - take); c.absorbed = round((c.absorbed || 0) + take); } });
