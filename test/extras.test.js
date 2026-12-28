@@ -455,5 +455,14 @@ const yearHousehold = (fx) => {
   let items; try { items = c.exTodoItems_(c.exViewOf_("ethan", "2026-12-04"), "ethan", "2026-12-04"); } finally { c.Budgie.potCheck = real; }
   ok("TIDY: the email lists the needed move, not the tidy one", items.filter(x => x.type === "move").length === 1 && items.some(x => x.type === "move" && x.to === "e-car") && !items.some(x => x.from === "e-food"), items); }
 
+// COVER (combine 3): an area gone over that Unplanned covered says so in the Sunday email, as Home does ("£4.00 over,
+// Unplanned covered it"), not only "£0.00 left"; in Easy read in whole sentences. Made-up household.
+{ const {c} = setupEnv(fx => { fx.budgets.push({id: "e-unpl", person: "ethan", name: "Unplanned", amount: 100, mode: "oneoff", account: "e-main"});
+    fx.transactions.push({id: "cv-1", date: "2026-12-26", person: "ethan", amount: 304, note: "Night out", budget: "e-fun", account: "e-main"}); });
+  [false, true].forEach(easy => { c.CACHE_ = {};
+    const m = c.exSundayModel_(c.exViewOf_("ethan", "2026-12-27"), "ethan", "2026-12-27", easy), rows = (m.sections.find(x => x.title === "Your budgets") || {rows: []}).rows, fun = rows.find(r => r.label === "Fun");
+    ok("COVER: " + (easy ? "Easy read" : "normal") + ": Fun's row says it went over and Unplanned covered it", fun && fun.value === "£0.00 left" && (easy ? /It went £4\.00 over, and Unplanned covered it\./ : /£4\.00 over, Unplanned covered it/).test(fun.sub), fun);
+  }); }
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

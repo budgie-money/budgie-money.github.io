@@ -201,6 +201,8 @@ function exSundayModel_(db, p, today, easy) {
     // (Easy read: two short sentences, and fewer numbers: what's left is the figure beside it)
     var sub = easy ? (week > 0.004 ? exMoney_(week) + " spent this week." : "Nothing spent this week.") + " " + exMoney_(x.spent) + " spent since payday."
       : (week > 0.004 ? exMoney_(week) + " spent this week" : "Nothing spent this week") + " · " + exMoney_(x.spent) + " of " + exMoney_(x.amount) + " since payday";
+    // (gone over and covered, by Unplanned say: said as Home says it, so "£0.00 left" isn't all there is to it)
+    if (x.covered > 0.004) { var cvn = exName_((db.byId[x.coveredBy] || {}).name || "Unplanned"); sub += easy ? " It went " + exMoney_(x.covered) + " over, and " + cvn + " covered it." : " · " + exMoney_(x.covered) + " over, " + cvn + " covered it"; }
     return {label: exName_(x.name), sub: sub, value: lf < -0.004 ? exMoney_(-lf) + " over" : exMoney_(lf) + " left", bad: lf < -0.004};
   });
   sections.push({title: "Your budgets", rows: rows, note: rows.length ? "What's left is until payday on " + nd(t.nextPay) + "." : "No budgets set up yet."});
