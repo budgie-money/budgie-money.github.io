@@ -228,6 +228,12 @@
         // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out
         // of it are counted nowhere, so the moves and the Monthly check are out by that much until it's matched)
         ((S.bank && S.bank.connected && S.bank.accounts) || []).forEach(function (x) { if ((x.mappedTo === null || x.mappedTo === undefined) && Math.abs(+x.balance || 0) >= 1) items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
+        // (an IOU paid back a few pennies over, the last standing order at the usual amount say: what's to give back, once,
+        // with a tap for when it's done, as Money owed says)
+        (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) {
+          if (!(l.left < -0.004)) return; var other = A.person(l.lender === p ? l.borrower : l.lender).name || "your partner";
+          items.push([(l.lender === p ? "Give <b>" + M(-l.left) + "</b> back to " + E(other) : "<b>" + E(other) + "</b> gives you " + M(-l.left) + " back") + ": " + E(l.name) + " was paid back " + M(-l.left) + " over", "nIouBack", l.id, "Done"]);
+        });
         if (!items.length) return "";
         return A.card("<h2>Needs you</h2>" + '<div class="list">' + items.map(function (x) { return '<div class="li"><span class="grow"><span class="what" style="font-weight:500">' + x[0] + '</span></span><button type="button" class="btn sm ghost" data-a="' + x[1] + '" data-v="' + E(x[2]) + '">' + E(x[3]) + "</button></div>"; }).join("") + "</div>");
       }
@@ -552,6 +558,11 @@
         A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + M(x.amount) + " " + E(when(x.date)) + (x.account ? ", from " + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
           // (one you added by hand can go in one tap, with Undo; one from the bank really happened, so it's in More options)
           '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + (x.bankId || /^bk-/.test(String(x.id)) ? "" : btn("Delete", "nPayDel", id, "danger")) + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
+      ACT.nIouBack = function (id) {
+        var d = db(), p = me(), l = (B.loans ? B.loans(d, p, today()) : []).filter(function (x) { return x.id === id; })[0]; if (!l || !(l.left < -0.004)) return;
+        var s0 = A.put("settlements", {id: A.newId("set"), date: today(), from: l.lender, to: l.borrower, amount: B.round(-l.left), loan: l.id, key: "loanreturn:" + l.id}, true);
+        A.toast("Given back", {t: "settlements", ids: [s0.id]}); render();
       };
       ACT.nPayDel = function (id) { A.del("transactions", id, true); A.closeSheet(); A.toast("Payment deleted", {t: "transactions", ids: [id], restore: true}); render(); };
       ACT.nPick = function (v) {
