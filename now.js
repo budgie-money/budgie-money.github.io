@@ -337,7 +337,9 @@
         if (short) {
           head = M(pc.short) + " short before payday"; cls = "n-bad";
           // (whole sentences, the calm one first: what it means, then what helps)
-          sub = (todo ? "This is after the " + (todo === 1 ? "move" : "moves") + ". " : "") + "Try to spend less until payday. " + fromSavings(pc, d, p, pc.short);
+          // (Left to spend beside it is already cut by just this much, so the two figures are one story: say so)
+          var spend0 = B.round(ar.left - (un ? Math.max(0, un.left) : 0));
+          sub = (todo ? "This is after the " + (todo === 1 ? "move" : "moves") + ". " : "") + (spend0 > 0.004 ? "Left to spend already takes it off, so keep to that until payday. " : "There\u2019s nothing left to spend until payday. ") + fromSavings(pc, d, p, pc.short);
         } else if (overs.length) {
           var o = overs[0], by = -o.left;
           // (what's still over is what Unplanned couldn't cover: the engine has already taken what it could)

@@ -14,7 +14,7 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("today"); }); await p.waitForTimeout(200);
     const st = await p.evaluate(() => { const pc = Budgie.potCheck(BudgieApp.db(), "sophie", "2026-12-28"); return {short: pc.short, moves: pc.moves.length, hero: document.querySelector(".n-status").innerText, jobs: (document.querySelector(".n-jobs") || {}).innerText || ""}; });
     ok("the made-up day is short, with one move", st.short > 0 && st.moves === 1, st);
-    ok("Home's top line: whole sentences, what it means then what helps", /short before payday/.test(st.hero) && /This is after the move\. Try to spend less until payday\./.test(st.hero) && !/Even after the moves\./.test(st.hero), st.hero);
+    ok("Home's top line: whole sentences, what it means then what helps", /short before payday/.test(st.hero) && /This is after the move\. Left to spend already takes it off, so keep to that until payday\./.test(st.hero) && !/Even after the moves\./.test(st.hero), st.hero);
     ok("the moves line says what to do, not the shortfall again", /1 move to make in your bank/.test(st.jobs) && /Make it first, then spend less until payday/.test(st.jobs) && !/short/.test(st.jobs), st.jobs);
     ok("no errors", errors.length === 0, errors);
     await ctx.close();

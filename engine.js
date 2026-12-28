@@ -2256,6 +2256,9 @@
     var covT = !!pcT && !pcT.waiting && !(pcT.short > 0.004), comingT = covT && pcT.moves.some(function (m) { return !spendAccs[m.from] && spendAccs[m.to]; });
     var cashRaw = cashFree;
     if (covT) { short = 0; if (leftSum > cashFree) cashFree = round(leftSum); }
+    // (and when the pot check says it's short, what's left is cut by what it says is short, no more and no less: Home's
+    // "£X short before payday" and the "Left to spend" beside it are then one story, on both phones)
+    if (pcT && !pcT.waiting && pcT.short > 0.004 && leftSum > 0.004) cashRaw = round(Math.max(0, leftSum - pcT.short));
     if (leftSum > cashRaw + 0.004) {
       var cut = leftSum - cashRaw, remCut = Math.min(cut, remSum), restCut = cut - remCut, rest = leftSum - remSum;
       // (of the others, a budget whose own pot already has its money for it gives way last: what isn't there is first
