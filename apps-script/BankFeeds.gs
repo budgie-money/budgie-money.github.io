@@ -1449,8 +1449,8 @@ function bankApply_(p, data, windowFrom, payCarry) {
     var setTags = function (s) { return String(s.bankId || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); };
     var setAll = function () { if (setRows === null) setRows = readTable_("settlements").rows; return setRows; };
     // a repayment due on a loan between you (the same amount, 3 days either way): the settlement is that repayment
-    // the last repayment of an IOU whose total isn't a whole number of repayments (12 of £122.66 is 4p more than
-    // £1,471.88) is a few pennies less than the others, but a standing order pays the usual amount: that's still the last
+    // the last repayment of an IOU whose total isn't a whole number of repayments (12 of £100.01 is 12p more than
+    // £1,200.00) is a few pennies less than the others, but a standing order pays the usual amount: that's still the last
     // repayment, and the pennies over are shown to give back
     var lastOfIou = function (l, r, amt) { var row = db.byId[l.id] || {}, plan = l.plan || [], rp = +row.repay || 0; return !!rp && plan[plan.length - 1] === r && near(rp, amt) && amt > r.left + 0.0105 && amt - r.left < 1; };
     // the last repayment of an IOU ticked on a phone ("I've paid") for what was left, a few pennies less than the usual amount
