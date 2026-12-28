@@ -747,11 +747,12 @@
       B.occurrences(d, b, m0, m1).forEach(function (o) { var at = o.sched || o.date; if (at >= m0 && at < m1 && !o.skipped) share[who] += B.shareOf(d, b.split, who, o.amount, b.person, o.date); });
     });
     // (the next payment still to come this month from the one who pays a share)
-    var nextFrom = function (from, to) { var n = null; d.transfers.forEach(function (t) { if (t.from !== from || t.to !== to || t.towards === "none") return; B.occurrences(d, t, now, m1).forEach(function (o) { if (!o.paid && !o.skipped && o.date >= now && (!n || o.date < n)) n = o.date; }); }); return n; };
+    // (one due today that's already counted as paid, as Between you two counts it, isn't the next one)
+    var nextFrom = function (from, to) { var n = null; d.transfers.forEach(function (t) { if (t.from !== from || t.to !== to || t.towards === "none") return; B.occurrences(d, t, now, m1).forEach(function (o) { if (!o.paid && !o.skipped && o.date >= now && !(o.date <= now && B.shareMade(d, t, o)) && (!n || o.date < n)) n = o.date; }); }); return n; };
     var qn = esc(person(q).name), out = [];
     [[p, mo ? mo.paidOut : 0, "Your share", "You\u2019ve paid", "you\u2019ve paid", nextFrom(p, q), "to pay"], [q, mo ? mo.paidIn : 0, qn + "\u2019s share", qn + " has paid", "they\u2019ve paid", nextFrom(q, p), "to come"]].forEach(function (w) {
       var sh = B.round(share[w[0]]); if (!(sh > 0.004)) return; var paid = B.round(w[1] || 0), left = B.round(sh - paid);
-      out.push(w[2] + " of the shared bills in " + month + " is " + M(sh) + ". " + (left <= 0.004 ? (paid > 0.004 ? w[3] + " it all." : "") : (paid > 0.004 ? w[3] + " " + M(paid) + ". " : "") + M(left) + " is still " + w[6] + (w[5] ? ", next on " + B.nice(w[5]) : "") + "."));
+      out.push(w[2] + " of the shared bills in " + month + " is " + M(sh) + ". " + (left <= 0.004 ? (paid > 0.004 ? w[3] + " it all." : "") : (paid > 0.004 ? w[3] + " " + M(paid) + ". " : "") + M(left) + " is still " + w[6] + (w[5] ? ", next on " + B.nice(w[5]) : ", when you next settle up") + "."));
     });
     return out.length ? '<p class="small" style="margin:4px 0 8px">' + out.join(" ") + "</p>" : "";
   }
