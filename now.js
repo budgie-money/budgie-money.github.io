@@ -766,9 +766,10 @@
           A.bankCall("bank.syncNow", {}).then(function () { return A.sync(false); }, function () {}).then(function () { S.ui.nowWaiting = false; S.ui.nowDone = null; render(); });
         } else {
           // (no bank reads these accounts: the moves are saved, so the balances follow)
-          var batch = A.newId("chk");
-          pc.moves.forEach(function (m, i) { A.put("moves", {id: batch + "-" + i, date: today(), person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + today() + ":" + m.from + ":" + m.to, batch: batch}, true); });
-          S.ui.nowDone = null; render(); A.toast("Saved");
+          // (with Undo, in case it was tapped before the moves were made)
+          var batch = A.newId("chk"), ids = [];
+          pc.moves.forEach(function (m, i) { ids.push(batch + "-" + i); A.put("moves", {id: batch + "-" + i, date: today(), person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + today() + ":" + m.from + ":" + m.to, batch: batch}, true); });
+          S.ui.nowDone = null; render(); A.toast(ids.length === 1 ? "Move saved" : ids.length + " moves saved", {t: "moves", ids: ids});
         }
       };
       ACT.nCheckinDone = function () {
