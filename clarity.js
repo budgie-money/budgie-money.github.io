@@ -533,6 +533,12 @@
               incoming: true,
             });
           });
+        // (bank payments filed as money moved between your own accounts: listed as that, so they can be changed back)
+        (d.movedTx || []).forEach(function (x) {
+          if (x.person !== p || x.date < per.start || x.date >= per.next) return;
+          rows.push({id: x.id, kind: "payment", name: x.note || "Payment", date: x.date, amount: Math.abs(x.amount), account: x.account,
+            status: "paid", incoming: x.amount < 0, moved: (x.amount < 0 ? "Moved from my " : "Moved to my ") + B.accName(d, x.moveAcc)});
+        });
         d.income
           .filter(function (x) {
             return x.person === p;
@@ -688,7 +694,7 @@
                     '"><span class="grow"><span class="what">' +
                     E(r.name) +
                     '</span><span class="why">' +
-                    E(B.accName(db(), r.account)) +
+                    E(r.moved || B.accName(db(), r.account)) +
                     (due && r.date < now() ? " · Check payment" : "") +
                     '</span></span><span class="rt">' +
                     A.num((r.incoming ? "+" : "") + M(r.amount)) +
