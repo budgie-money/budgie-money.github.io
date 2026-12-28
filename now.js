@@ -258,14 +258,6 @@
       // ---------- the weekly check-in ----------
       var isoWeek = function (iso) { var d = new Date(iso + "T12:00:00Z"), t = new Date(d); t.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); var y = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return t.getUTCFullYear() + "-" + String(1 + Math.round(((t - y) / 864e5 - 3 + (y.getUTCDay() + 6) % 7) / 7)).padStart(2, "0"); };
       function checkins() { try { return JSON.parse(A.getSetting("checkin.weeks", "[]")) || []; } catch (e) { return []; } }
-      function streak() { var w = checkins(), n = 0, cur = today(); if (w.indexOf(isoWeek(cur)) < 0) cur = B.addDays(cur, -7); while (w.indexOf(isoWeek(cur)) >= 0) { n++; cur = B.addDays(cur, -7); } return n; }
-      function checkinCard() {
-        if (S.prefs.demo && !S.ui.demoCheckin) return "";
-        var w = checkins(), thisWeek = w.indexOf(isoWeek(today())) >= 0, dow = new Date(today() + "T12:00:00Z").getUTCDay(), n = streak();
-        if (thisWeek) return n > 1 ? '<p class="n-quiet" style="margin:14px 4px 0">Checked in ' + n + " weeks running.</p>" : "";
-        if (dow !== 0 && dow !== 6 && dow !== 1 && w.length) return "";
-        return A.card('<h2>Weekly check-in</h2><p class="n-quiet">New payments, the moves and the week ahead. About two minutes.' + (n ? " You've checked in " + n + (n === 1 ? " week" : " weeks") + " running." : "") + '</p><div class="two fit" style="margin-top:12px">' + btn("Start", "go", "checkin", "") + "</div>");
-      }
       V.checkin = function () {
         var d = db(), p = me(), pc = check(), rv = A.reviewRows ? A.reviewRows() : [], moves = openMoves(pc, true);
         var end = B.addDays(today(), 7), bills = [];
