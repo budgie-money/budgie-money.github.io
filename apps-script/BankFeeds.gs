@@ -172,7 +172,8 @@ function bankAction_(me, b) {
       default: return {ok: false, error: "Unknown bank action"};
     }
   } catch (e) {
-    return {ok: false, error: bankScrub_(me, e && e.message || e)};
+    var msg = String(e && e.message || e);
+    return {ok: false, error: /^(Exception: )?Lock timeout/i.test(msg) && typeof BUSY_ === "string" ? BUSY_ : bankScrub_(me, msg)};
   }
 }
 // An on-demand, read-only receipt lookup. It exposes only the caller's own bank and

@@ -1077,5 +1077,17 @@ const B2 = require("../engine.js");
   ok("retag: a link to another app can't do it", cl({key: "app_peckish_" + "0".repeat(64), action: "settle.retag", id: "set-x47", as: "other"}).ok === false);
 }
 
+// the sheet held by the bank read (or the other phone) for longer than a sync can wait: plain words, and nothing saved
+{
+  const G = makeEnv(), g = G.ctx, cl = (b) => JSON.parse(g.handle_(b).text);
+  g.setup(); const f2 = fixture();
+  Object.keys(f2).forEach(t => { if (!G.sheets[t]) return; const sh = G.sheets[t], head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; f2[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  g.CACHE_ = {}; g.setup(); const kE3 = G.props.KEY_ethan;
+  g.LockService = {getScriptLock: () => ({waitLock: () => { throw new Error("Lock timeout: another process was holding the lock for too long."); }, tryLock: () => false, releaseLock: () => {}})};
+  const r = cl({key: kE3, ops: [{op: "put", table: "transactions", row: {id: "busy-1", date: "2026-11-10", person: "ethan", amount: 5, budget: "e-fun", account: "e-main"}}]});
+  g.CACHE_ = {};
+  ok("BUSY: a sheet held too long says so in plain words, and nothing was saved", r.ok === false && /^Your sheet is busy for a moment/.test(r.error) && !/Lock timeout/.test(r.error) && !g.readTable_("transactions").rows.some(x => x.id === "busy-1"), r);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

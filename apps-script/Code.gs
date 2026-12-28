@@ -227,9 +227,14 @@ function handle_(b) {
     return json_(out);
   } catch (err) {
     if (locked) { try { lock.releaseLock(); } catch (x) {} }
-    return json_({ok: false, error: String(err && err.message || err)});
+    var msg = String(err && err.message || err);
+    // (the other phone, or the bank being read, held the sheet for longer than this could wait: nothing was saved, and the
+    // phone keeps its changes and sends them again, so it says so in plain words, not Google's)
+    if (/^(Exception: )?Lock timeout/i.test(msg)) msg = BUSY_;
+    return json_({ok: false, error: msg});
   }
 }
+var BUSY_ = "Your sheet is busy for a moment (Budgie may be reading your bank). Your changes are kept on this phone and sent again shortly.";
 var NOT_ALLOWED_ = "That's not allowed with this link";
 // What a payment between you two was for, put right in the app. The bank feed works it out from the amount and the day, and
 // can guess wrong: both regular payments paid at once (the rent and bills shares) taken as an IOU paid ahead, or someone
