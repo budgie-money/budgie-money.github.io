@@ -207,7 +207,7 @@
     };
     var tint = function (c, w) { return mix(c, v.card, w); }, dk = away(v.card);
     nudge("ink", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.22), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.14), 4.6], [tint(v.warn, 0.18), 4.6], [v.track, 3]]; }, dk);
-    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
+    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.warn, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
     ["good", "bad"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [v.soft, 4.6], [tint(c, 0.16), 4.6], [tint(c, 0.12), 4.6], [v.track, 3]]; }, dk); });
     nudge("warn", function () { return [[v.card, 4.6], [v.soft, 4.6], [v.track, 3]]; }, dk);
     ["k-in", "k-bill", "k-spend", "k-save"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [tint(c, 0.16), 3]]; }, dk); });
@@ -215,8 +215,8 @@
     nudge("accent-ink", function () { return [[v.accent, 4.6], [v.good, 3]]; }, away(v.accent));
     nudge("hero-ink", function () { return [[v.hero, 4.6]]; }, away(v.hero));
     // (after the nudges, the status card's words are checked again: the states they're tinted with may have moved)
-    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
-    if (easy) nudge("muted", function () { return [[v.card, 7], [v.bg, 7], [v.soft, 6], [tint(v.accent, 0.13), 6], [tint(v.good, 0.13), 6], [tint(v.bad, 0.13), 6]]; }, dk);
+    nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.warn, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
+    if (easy) nudge("muted", function () { return [[v.card, 7], [v.bg, 7], [v.soft, 6], [tint(v.accent, 0.13), 6], [tint(v.good, 0.13), 6], [tint(v.warn, 0.13), 6], [tint(v.bad, 0.13), 6]]; }, dk);
   }
   function apply(t) {
     t = t || {};

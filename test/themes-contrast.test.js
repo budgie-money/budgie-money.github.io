@@ -19,9 +19,9 @@ const PAIRS = v => [
   ["enough", v.good, v.card, 4.5], ["getting tight", v.warn, v.card, 4.5], ["short or over", v.bad, v.card, 4.5],
   ["money in", v["k-in"], v.card, 4.5], ["bills", v["k-bill"], v.card, 4.5], ["spending", v["k-spend"], v.card, 4.5], ["saving", v["k-save"], v.card, 4.5],
   ["text on a tint", v.ink, v.soft, 4.5], ["quiet text on a tint", v.muted, v.soft, 4.5], ["a toast", v.bg, v.ink, 4.5],
-  // Home's status card: tinted with the theme colour, green when OK, red when over
-  ["status words (theme)", v.ink, mix(v.accent, v.card, 0.13), 4.5], ["status words (OK)", v.ink, mix(v.good, v.card, 0.13), 4.5], ["status words (over)", v.ink, mix(v.bad, v.card, 0.13), 4.5],
-  ["status quiet words (theme)", v.muted, mix(v.accent, v.card, 0.13), 4.5], ["status quiet words (OK)", v.muted, mix(v.good, v.card, 0.13), 4.5], ["status quiet words (over)", v.muted, mix(v.bad, v.card, 0.13), 4.5],
+  // Home's status card: tinted with the theme colour, green when OK, amber when a bit fast (the bars' colour for it), red when over
+  ["status words (theme)", v.ink, mix(v.accent, v.card, 0.13), 4.5], ["status words (OK)", v.ink, mix(v.good, v.card, 0.13), 4.5], ["status words (a bit fast)", v.ink, mix(v.warn, v.card, 0.13), 4.5], ["status words (over)", v.ink, mix(v.bad, v.card, 0.13), 4.5],
+  ["status quiet words (theme)", v.muted, mix(v.accent, v.card, 0.13), 4.5], ["status quiet words (OK)", v.muted, mix(v.good, v.card, 0.13), 4.5], ["status quiet words (a bit fast)", v.muted, mix(v.warn, v.card, 0.13), 4.5], ["status quiet words (over)", v.muted, mix(v.bad, v.card, 0.13), 4.5],
   // little tags and answers
   ["on track tag", v.good, mix(v.good, v.card, 0.16), 4.5], ["behind tag", v.bad, mix(v.bad, v.card, 0.16), 4.5], ["paid tag", v.good, mix(v.good, v.card, 0.14), 4.5], ["late tag", v.bad, mix(v.bad, v.card, 0.12), 4.5],
   ["not counted yet tag", v.ink, mix(v.warn, v.card, 0.18), 4.5], ["a no answer", v.ink, mix(v.bad, v.card, 0.14), 4.5], ["a picked detail", v.ink, mix(v.accent, v.card, 0.22), 4.5],

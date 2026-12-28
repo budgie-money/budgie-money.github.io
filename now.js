@@ -75,7 +75,7 @@
       css.textContent = [
         // the status line: one plain sentence that says where you stand
         ".n-hero{--st:var(--accent);margin:6px 0 14px;padding:20px 18px 16px;border-radius:var(--radius);background:color-mix(in srgb,var(--st) 13%,var(--card));border:1px solid color-mix(in srgb,var(--st) 32%,var(--card))}",
-        ".n-hero.n-ok{--st:var(--good)}.n-hero.n-bad{--st:var(--bad)}",
+        ".n-hero.n-ok{--st:var(--good)}.n-hero.n-bad{--st:var(--bad)}.n-hero.n-act{--st:var(--warn)}",
         ".n-hero h2{font-family:var(--display);font-size:30px;line-height:1.08;letter-spacing:-.6px;font-weight:800;margin:0;color:var(--ink)}",
         ".n-hero p{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.45}",
         ".n-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));gap:8px;margin-top:16px}",
