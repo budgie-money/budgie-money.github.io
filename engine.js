@@ -2857,7 +2857,19 @@
           var take = round(Math.min(-r.diff, Math.max(0, hr.has)));
           if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); selfIn[h] = -take; selfIn[r.id] = take; note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
         }
-        if (gd < -PC_MIN) { var to = r.diff < -PC_MIN && round(r.diff + (change[r.id] || 0)) < -PC_MIN ? r.id : h; bump(to, -gd); note(to, "Bills before payday", -gd); }
+        // (together they're short: Main fills the bills pot to its next few days' bills, and the rest goes to the pot keeping
+        // the money, where it waits until a few days before each bill. Before, all of it went to the bills pot whenever that
+        // was short after what the keeping pot gave, so on payday the keeping pot was emptied and kept nothing)
+        if (gd < -PC_MIN) {
+          var nearGap = round(Math.max(0, -(r.diff + (change[r.id] || 0)))), toNear = round(Math.min(nearGap, -gd)), toKeep = round(-gd - toNear);
+          if (toKeep < PC_MIN) { toNear = round(toNear + toKeep); toKeep = 0; } else if (toNear > 0.004 && toNear < PC_MIN) { toKeep = round(toKeep + toNear); toNear = 0; }
+          if (toNear > 0.004) { bump(r.id, toNear); note(r.id, "Bills due in the next few days", toNear); }
+          if (toKeep > 0.004) { bump(h, toKeep); note(h, "Bills before payday", toKeep); }
+          // (what's left to move into or out of the keeping pot that's under £1 isn't a move: the bills pot's move takes it)
+          if (change[h] && Math.abs(change[h]) < PC_MIN) { var res = change[h]; bump(r.id, res); change[h] = 0; if (selfIn[h]) { selfIn[r.id] = round(selfIn[r.id] + res); selfIn[h] = 0; } }
+          // (money into the keeping pot, net of what it passes on: that's all it says)
+          if (change[h] > 0.004) why[h] = [{what: "Bills before payday", amount: change[h]}];
+        }
         return;
       }
       if (r.diff < -PC_MIN) { bump(r.id, -r.diff); note(r.id, r.needs.length ? r.needs[0].what + (r.needs.length > 1 ? " and more" : "") : "Short", -r.diff); }
@@ -2911,7 +2923,8 @@
       Object.keys(change).forEach(function (a) { if (a === main) return; var e = eff(a); if (e < 0) into -= e; else if (e > 0) { outs.push(a); want += e; } });
       var room = round(Math.max(0, mainHas) + into), cut = round(want - room);
       if (cut > 0.004) {
-        var rank = function (a) { var r = row[a] || {}; return r.role === "bills" || r.holds || r.holder || payerPot[a] ? 0 : 1; };
+        // (the pot keeping a bills pot's money gives up its share for later bills before the bills pot its next few days')
+        var rank = function (a) { var r = row[a] || {}; return r.holds ? 0.5 : r.role === "bills" || r.holder || payerPot[a] ? 0 : 1; };
         outs.sort(function (x, y) { return rank(y) - rank(x) || eff(x) - eff(y); }).forEach(function (a) {
           if (!(cut > 0.004)) return;
           var c = round(Math.min(cut, eff(a))); change[a] = round(change[a] - c); cut = round(cut - c);

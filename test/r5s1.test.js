@@ -127,5 +127,30 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("FBSAVE: £30 short with a £50 saving: £20 of the saving goes in now, nothing out of the fallback", JSON.stringify(mv(q)) === JSON.stringify([["a-main", "a-save", 20]]), mv(q));
 }
 
+// HOLDPAY. A bills pot whose money waits in another pot until a few days before each bill: on payday the bills pot gets
+// its next few days' bills, and the rest of the month's bills money goes to the pot keeping it. Before, whenever the bills
+// pot was short after what the keeping pot gave it, Main put the whole month's bills money into the bills pot, and the
+// keeping pot was left at nothing, earning nothing.
+{
+  const mk = (main) => { const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot", open: 0}, {id: "a-rent", name: "Rent pot", kind: "saving", open: 0}], {
+    income: [Object.assign(pay(28), {amount: main})], bills: [{id: "rent", person: "a", name: "Rent", amount: 900, account: "a-bills", unit: "month", on: "1", start: "2027-01-01"},
+      {id: "phone", person: "a", name: "Phone", amount: 20, account: "a-bills", unit: "month", on: "12", start: "2027-01-01"}, {id: "energy", person: "a", name: "Energy", amount: 90, account: "a-bills", unit: "month", on: "20", start: "2027-01-01"}]}, "2027-04-28");
+    t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-rent"}); return t; };
+  const t = mk(2000), ledger = {"a-main": 2000, "a-bills": 0, "a-rent": 0}; let day = "2027-04-28";
+  t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: day, action: "paid"}); banked(t, day, ledger);
+  const p0 = B.potCheck(B.load(t, day), "a", day);
+  ok("HOLDPAY: payday: the rent (due Saturday 1 May) into the bills pot, and the later bills' £110 into the rent pot", JSON.stringify(mv(p0)) === JSON.stringify([["a-main", "a-bills", 900], ["a-main", "a-rent", 110]]), mv(p0));
+  doMoves(t, day, p0, ledger, true); banked(t, day, ledger);
+  ok("HOLDPAY: after the moves, nothing more", !B.potCheck(B.load(t, day), "a", day).moves.length);
+  // (the rent goes; a few days before the phone bill, its money moves across)
+  day = "2027-05-09"; t.exceptions.push({id: "x-rent-2027-05-01-bankpaid-a", item: "rent", date: "2027-05-01", action: "paid"}); ledger["a-bills"] -= 900; banked(t, day, ledger);
+  const p1 = B.potCheck(B.load(t, day), "a", day);
+  ok("HOLDPAY: on 9 May the phone's £20 moves from the rent pot to the bills pot, through Main", JSON.stringify(mv(p1)) === JSON.stringify([["a-rent", "a-main", 20], ["a-main", "a-bills", 20]]), mv(p1));
+  // (Main with less than all of it: the rent pot's share for later bills is what waits, not the rent)
+  const s = mk(950); s.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: "2027-04-28", action: "paid"}); banked(s, "2027-04-28", {"a-main": 950, "a-bills": 0, "a-rent": 0});
+  const q = B.potCheck(B.load(s, "2027-04-28"), "a", "2027-04-28");
+  ok("HOLDPAY: £950 for £1,010: the rent's £900 goes in, the rent pot gets the £50 left, £60 short", JSON.stringify(mv(q)) === JSON.stringify([["a-main", "a-bills", 900], ["a-main", "a-rent", 50]]) && q.short === 60, [mv(q), q.short]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);
