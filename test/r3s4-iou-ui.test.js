@@ -1,6 +1,6 @@
 // "Did my last repayment go through?": a repayment due a day or two ago that isn't in yet says so on the IOU card, in
-// plain words. Without a bank to show it, the IOU's sheet has one tap to say it's been paid (with Undo), and Needs you
-// opens that sheet, not the payments list. With a bank, it says the bank hasn't shown it yet and offers no tap (the bank
+// plain words. Without a bank to show it, the IOU's sheet has one tap to say it's been paid (with Undo); Needs you
+// doesn't say it a second time. With a bank, it says the bank hasn't shown it yet and offers no tap (the bank
 // does it). Sophie and Ethan, Easy read, 320 and 360px. Made-up household only.
 const {chromium} = require("playwright"), links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -26,11 +26,11 @@ const open = async (browser, who, width, bank) => {
       let {ctx, p, errors} = await open(browser, "sophie", width, false);
       let cardText = await p.locator(".n-iou").first().innerText();
       ok(tag + "the card says the repayment due yesterday isn't in yet", /Due yesterday/.test(cardText) && /The £200\.00 isn’t marked as paid yet\./.test(cardText) && !/Next: £200\.00\./.test(cardText), cardText);
-      const need = p.locator("#main .li", {hasText: "Pay Ethan back"});
-      ok(tag + "Needs you says it plainly", /was due Monday 28 December and it isn't marked as paid\. Still to pay\?/.test(await need.innerText()), await need.innerText());
-      await need.locator("button").click(); await p.waitForTimeout(250);
+      // (round 5: the card says it, so Needs you doesn't say it a second time; the card opens the IOU)
+      ok(tag + "Needs you doesn't say it again", !(await p.locator("#main .li", {hasText: "Pay Ethan back"}).count()));
+      await p.locator(".n-iou").first().click(); await p.waitForTimeout(250);
       let sh = await p.locator("#sheets").innerText();
-      ok(tag + "Needs you opens the IOU itself", /Paying Ethan back/.test(sh) && /Still to pay/.test(sh), sh.slice(0, 200));
+      ok(tag + "the card opens the IOU itself", /Paying Ethan back/.test(sh) && /Still to pay/.test(sh), sh.slice(0, 200));
       ok(tag + "the sheet says it's due and not marked, with one tap to say it's paid", /£200\.00 was due yesterday\. It isn’t marked as paid yet\./.test(sh) && await p.locator("#sheets [data-a=nIouPaid]").innerText() === "I’ve paid it", sh);
       ok(tag + "buttons fit", (await fit(p)).length === 0, await fit(p));
       await p.click("#sheets [data-a=nIouPaid]"); await p.waitForTimeout(250);

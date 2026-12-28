@@ -3691,7 +3691,9 @@
     var pc = ctx.pc !== undefined ? ctx.pc : null; if (ctx.pc === undefined) { try { pc = potCheck(db, p, date); } catch (e) { pc = null; } }
     var loanIds = dict(); db.loans.forEach(function (l) { loanIds[l.id] = true; });
     if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (x) {
-      if (!x.late) return;
+      // (a repayment of an IOU isn't listed here: Home's card for that IOU, and the email's Things to do, already say it's
+      // due and not in, so it was said twice)
+      if (!x.late || loanIds[x.item]) return;
       var tail = " was due " + dy(x.date) + " and " + (ctx.banked ? "your bank hasn't shown it" : "it isn't marked as paid") + ". Still to pay?";
       add("late", x.what + " (" + mo(x.amount) + ")" + tail, [x.what], {short: x.what + tail, amount: x.amount, item: x.item, loan: !!loanIds[x.item]});
     }); });
