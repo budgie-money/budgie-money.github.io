@@ -1418,7 +1418,10 @@
     var fits = function (x) { return accs.filter(function (a) { return (a.kind === "credit") === (x.kind === "credit"); }); };
     // (never one already matched, or suggested for another: one Budgie account is one account at the bank)
     var taken = {}; (b.accounts || []).forEach(function (x) { if (x.mappedTo) taken[x.mappedTo] = true; });
-    var guess = function (x) { var pool = fits(x).filter(function (a) { return !taken[a.id]; }), hit = null; if (x.kind === "main") hit = pool.filter(function (a) { return a.id === B.mainOf(d, me()); })[0]; else if (x.kind === "credit" && pool.length === 1) hit = pool[0]; else { var w = words(x.name); hit = pool.filter(function (a) { return w && words(a.name) === w; })[0] || pool.filter(function (a) { var aw = words(a.name); return w && aw && (aw.indexOf(w) >= 0 || w.indexOf(aw) >= 0); })[0]; } if (hit) taken[hit.id] = true; return hit ? hit.id : ""; };
+    // (nor a Lifetime ISA, ISA or pension kept with its own provider, whose value you type in from its app: a pot called
+    // "LISA" at the bank is money on its way there, and matched, the bank's pot balance would replace the account's value)
+    var ownValue = function (a) { return /^(lisa|isa|pension)$/.test(a.kind) && (d.valuations || []).some(function (v) { return v.account === a.id && !/^bk-/.test(String(v.id)); }); };
+    var guess = function (x) { var pool = fits(x).filter(function (a) { return !taken[a.id] && !ownValue(a); }), hit = null; if (x.kind === "main") hit = pool.filter(function (a) { return a.id === B.mainOf(d, me()); })[0]; else if (x.kind === "credit" && pool.length === 1) hit = pool[0]; else { var w = words(x.name); hit = pool.filter(function (a) { return w && words(a.name) === w; })[0] || pool.filter(function (a) { var aw = words(a.name); return w && aw && (aw.indexOf(w) >= 0 || w.indexOf(aw) >= 0); })[0]; } if (hit) taken[hit.id] = true; return hit ? hit.id : ""; };
     S.ui.bankGuess = {};
     var rows = (b.accounts || []).map(function (x) {
       var unset = x.mappedTo === null || x.mappedTo === undefined, sug = unset ? guess(x) : "", cur = unset ? null : x.mappedTo, suggested = !!sug;
