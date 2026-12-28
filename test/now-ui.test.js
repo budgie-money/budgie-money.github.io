@@ -394,6 +394,19 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // an IOU a month behind says so, even after earlier payments were made on time
+    {
+      const ctx = await browser.newContext({viewport: {width: 390, height: 854}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage();
+      await p.clock.setFixedTime(new Date("2027-02-05T12:00:00Z"));
+      await p.goto(links.ethan); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      const iou = () => p.evaluate(() => { const c = [...document.querySelectorAll(".n-iou")].find(x => /pays you back/.test(x.innerText)); return c ? c.innerText : ""; });
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      ok("IOU: with nothing paid by 5 February, two payments are behind", /£400(\.00)? behind/.test(await iou()), await iou());
+      const r = await p.evaluate(async () => { const S = BudgieApp.S, x = await fetch(S.cfg.u, {method: "POST", body: JSON.stringify({key: S.cfg.k, ops: [{op: "put", table: "settlements", row: {id: "st-iou-dec", date: "2026-12-28", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2026-12-28", deleted: false}}]})}); return x.json(); });
+      await p.evaluate(() => BudgieApp.sync(true)); await p.waitForFunction(() => !BudgieApp.S.syncing); await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(100);
+      ok("IOU: December paid, January missed: one payment behind, not on track", r.ok && /£200(\.00)? behind/.test(await iou()) && !/On track/.test(await iou()), [r.ok, await iou()]);
+      await ctx.close();
+    }
   } finally { await browser.close(); }
   console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " Budgie 2 UI checks passed");
   process.exit(fails ? 1 : 0);

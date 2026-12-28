@@ -447,19 +447,20 @@
         var restName = furn && furn === rest.length && rest.length > 1 ? "the furniture" : furn ? "the furniture and other things" : rest.length === 1 ? rest[0].name : rest.length + " other things";
         return "It's for " + whose + " phone (" + M(sum(phone)) + ")" + (rest.length ? " and " + restName + " (" + M(sum(rest)) + ")" : "") + ".";
       }
-      // how far along an IOU should be by now, from the engine's own repayment plan (so the last, smaller payment and
-      // month ends are its): a payment due in the last three days isn't counted yet, as the bank can take that long to show it
+      // how far behind an IOU is, from the engine's own repayment plan (so the last, smaller payment and month ends are
+      // its): the plan lists only what's still to pay of each payment, so what's behind is what's left of the ones due
+      // more than three days ago (the bank can take that long to show a payment)
       function iouDue(l, date) {
         var grace = B.addDays(date, -3), due = 0, soon = null;
-        (l.plan || []).forEach(function (r) { if (r.date <= grace) due += +r.amount || 0; else if (r.date <= date && !r.paid && !soon) soon = r; });
-        return {due: B.round(Math.min(+l.amount || 0, due)), soon: soon};
+        (l.plan || []).forEach(function (r) { if (r.paid) return; if (r.date <= grace) due += +(r.left !== undefined ? r.left : r.amount) || 0; else if (r.date <= date && !soon) soon = r; });
+        return {behind: B.round(Math.min(Math.max(0, l.left), due)), soon: soon};
       }
       function iouCards(d, p) {
         var ls = B.loans ? B.loans(d, p, today()).filter(function (l) { return l.left > 0.004; }) : [];
         return ls.map(function (l) {
           var lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "";
           var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
-          var dd = iouDue(l, today()), behind = B.round(dd.due - l.paid);
+          var dd = iouDue(l, today()), behind = dd.behind;
           var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date) : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
           // the last repayment made, so it's plain the money arrived (a payment out to the borrower isn't one)
           var lastPaid = (d.settlements || []).filter(function (s) { return s.loan === l.id && !s.deleted && s.from === l.borrower && s.to === l.lender && !/^loan:.+:out$/.test(String(s.key || "")) && +s.amount > 0 && s.date <= today(); })
