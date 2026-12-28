@@ -93,5 +93,30 @@ const email = (fx, p, day) => { const c = sheet(fx); c.CACHE_ = {}; return c.exS
   ok("shared bill: Ethan's Main keeps nothing for it", !pe.accounts.find(r => r.role === "main").needs.some(n => n.kind === "owe"), pe.accounts.find(r => r.role === "main").needs);
 }
 
+// 4. A saving budget building up in a pot that also pays a monthly bill (Car upkeep, £25 a month, in the Car pot, which
+// pays the car insurance every month). The plan spent what had been saved on the insurance each payday ("Already in Car
+// pot £25.00"), so payday moved £25 less and the fund never grew past one month's £25, while Plan said "Car upkeep £25.00"
+// under Saving every month. Now a bill that comes every month is payday's to pay, and the fund builds up: £25 more each
+// pay month. A bill that comes less often (a yearly one with its own set-aside, an MOT) is as before.
+{
+  const fx = fixture();
+  fx.budgets.push({id: "e-carup", person: "ethan", name: "Car upkeep", amount: 25, mode: "saving", account: "e-car"});
+  fx.bills.push({id: "e-ins", person: "ethan", name: "Car insurance", amount: 41, account: "e-car", unit: "month", on: "5", start: "2026-11-01"});
+  fx.exceptions = [];
+  fx.valuations = ["e-main:3000", "e-bills:0", "e-food:0", "e-car:0", "e-emergency:500"].map((x, i) => ({id: "cv" + i, account: x.split(":")[0], date: "2026-11-25", amount: +x.split(":")[1]}));
+  fx.settings.forEach(s => { if (s.key === "start") s.value = "2026-11-26"; });
+  let n = 0; const kept = [];
+  for (let day = "2026-11-26"; day <= "2027-03-25"; day = B.addDays(day, 1)) {
+    if (new Date(day + "T12:00:00Z").getUTCDay() === 1) fx.transactions.push({id: "cf" + day, date: day, person: "ethan", amount: 18, budget: "e-fuel", account: "e-car", note: "Fuel"});
+    const d = B.load(fx, day), pc = B.potCheck(d, "ethan", day), per = B.periodAt(d, "ethan", day);
+    if (per.start === day) { const pl = B.planFor(d, "ethan", per); kept.push([day, (pl.reserveOut || {})["e-car"] || 0, pl.lines.filter(l => l.already && l.account === "e-car").reduce((t, l) => t + l.amount, 0)]); }
+    pc.moves.filter(m => !m.tidy).forEach(m => fx.moves.push({id: "cm" + (++n), date: day, person: "ethan", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to}));
+  }
+  ok("car fund: £25 more is kept each pay month", JSON.stringify(kept.map(k => k[1])) === JSON.stringify([25, 50, 75, 100, 125]), kept);
+  ok("car fund: the insurance isn't paid from it ('Already in Car pot' isn't the fund)", kept.slice(1).every(k => !(k[2] > 0.004)), kept);
+  const day = "2027-03-25", pc = B.potCheck(B.load(fx, day), "ethan", day), car = pc.accounts.find(r => r.id === "e-car");
+  ok("car fund: Pots keeps what's been saved in the Car pot", car.needs.some(x => x.kind === "saved" && Math.abs(x.amount - 100) < 0.006) && !(pc.short > 0.004), car.needs);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

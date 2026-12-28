@@ -1023,6 +1023,13 @@
     var result={from:"",on:false}; history.filter(function(x){return x&&isIso(x.from)&&x.from<=date;}).sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:0;}).forEach(function(x){result={from:x.from,on:x.on===true};});
     return result;
   }
+  // a plan line for a bill or regular payment that comes at least once a month (every 4 weeks or more often counts)
+  function monthly(db, l) {
+    if (l.transfer) return true;
+    var b = l.id && db.byId[l.id]; if (!b || l.loan || l.catchup) return false;
+    var u = String(b.unit || "month").toLowerCase(), n = Math.max(1, Math.round(+b.every || 1));
+    return u === "day" || (u === "week" && n <= 4) || (u === "month" && n <= 1);
+  }
   function planFor(db, p, per, noTopup) { return memo(db, "plan|" + p + "|" + per.start + "|" + per.next + "|" + (noTopup ? 1 : 0), function () { return plan0(db, p, per, noTopup); }, function () { return planFor(db, p, per, true); }); }
   function plan0(db, p, per, noTopup) {
     var lines = [], partner = partnerOf(db, p), main = mainOf(db, p), st = startOf(db, p), from = per.start, to = per.next;
@@ -1218,7 +1225,9 @@
       var pvL = prevPeriod(db, p, per), poolLeft = poolLeftIn(db, p, pvL && pvL.start < from ? pvL.start : addDays(from, -31), from);
       accountsOf(db, p).forEach(function (a) {
         if (a.kind !== "pot" || a.fallback) return;
-        var needs = 0, billNeeds = 0; lines.forEach(function (l) { if (l.kind !== "in" && l.account === a.id) { needs += l.amount; if (l.kind === "bill") billNeeds += l.amount; } });
+        // (a bill that comes every month is payday's to pay, as the plan has it: a saving budget building up in the pot, a car
+        // fund say, isn't spent on it, or the fund would never grow. Only a bill that comes less often, an MOT, is paid from it)
+        var needs = 0, billNeeds = 0; lines.forEach(function (l) { if (l.kind !== "in" && l.account === a.id) { needs += l.amount; if (l.kind === "bill" && !monthly(db, l)) billNeeds += l.amount; } });
         // money set aside for yearly costs is spoken for: it has paid its own bill above, and is kept for the rest.
         // The rest of a yearly cost (its last instalment) isn't paid from a saving budget's reserve either.
         needs -= usedE[a.id] || 0; billNeeds -= saDue[a.id] || 0;
