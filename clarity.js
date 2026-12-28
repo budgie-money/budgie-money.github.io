@@ -281,7 +281,7 @@
           working: JSON.stringify({ rows: cw.w.rows, notes: cw.w.notes, total: cw.w.total }), note: note, status: "open", reply: "" }, true);
         A.closeSheet(); A.toast("Flagged for your next review"); render();
       };
-      A.TITLES.challenges = function () { return ["Flagged breakdowns", "Settings"]; };
+      A.TITLES.challenges = function () { return ["Questions about moves", "Settings"]; };
       V.challenges = function () {
         var list = challenges().slice().sort(function (a, b) { return (a.status === "done") - (b.status === "done") || (String(b.date) < String(a.date) ? -1 : 1); });
         if (!list.length) return card('<p>Nothing flagged.</p><p class="small muted">Open a move in To do, tap How it’s worked out, then This doesn’t look right.</p>');

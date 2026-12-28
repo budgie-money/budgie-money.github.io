@@ -54,7 +54,7 @@
     ACT.trustFind=async function(){if(S.ui.trustFinding)return;var q=document.querySelector('#trustQuery').value.trim();if(q.length<2){A.toast('Type at least two letters');return;}S.ui.trustQuery=q;S.ui.trustReceipts=null;S.ui.trustFinding=true;A.render();try{S.ui.trustReceipts=await A.bankCall('bank.receipts',{query:q});}catch(e){A.toast(e.message);}finally{S.ui.trustFinding=false;A.render();}};
     var bankView=V.bank;V.bank=function(){return bankView()+card('<div class="list">'+A.li('Find a bank receipt','Investigate a missing or matched payment','','go','receipts')+'</div>');};
     A.TITLES.health=function(){return ['Budget health','Checks and recovery'];};
-    var settings=V.settings;V.settings=function(){return card('<div class="list">'+A.li('Budget health','Matching, missing balances and income changes','','go','health')+'</div>')+settings();};
+    var settings=V.settings;V.settings=function(){return card('<div class="list">'+A.li('Budget health','Checks that payments and balances add up','','go','health')+'</div>')+settings();};
     var partner=V.partner;V.partner=function(){return partner()+card('<div class="list">'+A.li('Your sharing choices','Choose what your partner can see','','go','sharing')+'</div>');};
     // Payday is a reviewable allocation, with the arithmetic beside each transfer.
     // Bank moves complete it automatically; manual confirmation is for an unconnected provider.

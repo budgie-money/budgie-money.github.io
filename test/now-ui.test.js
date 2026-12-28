@@ -287,6 +287,25 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Easy read (" + name + "): no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Sophie's More and Settings: every line in plain words, no shorthand, and nothing that leads to a way she can't take
+    {
+      const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      const jargon = /\bLISA\b|\bIOUs?\b|Buffer|Flagged|workings|Matching|Trends and nudges/;
+      for (const v of ["more", "settings"]) {
+        await p.evaluate(v => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go(v); }, v); await p.waitForTimeout(120);
+        const t = await text(p);
+        ok("Sophie's " + v + ": plain words", !jargon.test(t), (t.match(new RegExp(".{0,30}(" + jargon.source + ").{0,30}")) || [""])[0]);
+      }
+      await p.evaluate(() => BudgieApp.go("more")); await p.waitForTimeout(100);
+      ok("Sophie's More: the Lifetime ISA and money owed, by their names", /Lifetime ISA/.test(await text(p)) && /Money owed/.test(await text(p)));
+      await p.evaluate(() => BudgieApp.go("settings")); await p.waitForTimeout(100);
+      ok("Sophie's Settings: no questions about moves to look at, so it isn't listed", !/Questions about moves/.test(await text(p)));
+      ok("Sophie's More and Settings: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
