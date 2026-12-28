@@ -831,7 +831,9 @@ function bankGuess_(db, p, name, category, date, card, acc) {
     if (b && b.person === p && db.bills.indexOf(b) >= 0 && Budgie.poolOffer(db, b, date)) return {budget: b.id, split: "", splitHint: "", pool: true};
     if (b && db.bills.indexOf(b) >= 0) return {budget: "", split: "", splitHint: ""};
   }
-  var buds = inPer.filter(function (b) { return b.mode !== "saving" && b.mode !== "remainder" && hasMoney(b); });
+  // (the budgets you spend from: a "whatever is left" one counts when it's spending money, Sophie's fun say, as on Home,
+  // but never one that's saved, a Cash ISA's)
+  var buds = inPer.filter(function (b) { return b.mode !== "saving" && !(b.mode === "remainder" && /isa|lisa|saving|pension/.test(String((db.byId[b.account] || {}).kind || ""))) && hasMoney(b); });
   // the last time you filed a payment at this shop yourself
   if (!db.__lastAt) {
     db.__lastAt = {};

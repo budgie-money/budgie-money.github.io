@@ -2177,6 +2177,19 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("STARCAT: a coffee out is food too, as Monzo's eating out is", cafe.budget === "s-food" && !cafe.fallback, cafe);
 }
 
+{
+  // REMAINDER: Sophie's fun is "whatever is left", and it's what she spends from (Home shows it). A cinema trip, or a
+  // card payment nothing knows, is filed there as a guess, as Ethan's go to his fun, rather than left unplaced; a "whatever
+  // is left" that's saved (a Cash ISA) never is
+  const G = bankEnv();
+  const db = B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "goals", "valuations", "amounts", "exceptions", "settings", "meta"].map(t => [t, grow(G, t)])), "2026-11-17");
+  const film = G.c.bankGuess_(db, "sophie", "Odeon", "entertainment", "2026-11-16", true, "s-main"), any = G.c.bankGuess_(db, "sophie", "Somewhere New", "general", "2026-11-16", true, "s-main");
+  ok("REMAINDER: Sophie's cinema goes to her fun", film.budget === "s-fun", film);
+  ok("REMAINDER: and a card payment nothing knows does too, as her everyday spending", any.budget === "s-fun" && any.fallback === true, any);
+  db.budgets.filter(b => b.person === "ethan" && b.mode !== "remainder").forEach(b => { b.amount = 0; }); db._c = {};
+  ok("REMAINDER: Ethan's Cash ISA (whatever is left, saved) is never where a payment goes", G.c.bankGuess_(db, "ethan", "Somewhere New", "general", "2026-11-16", true, "e-main").budget !== "e-isa-b");
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));
