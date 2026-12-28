@@ -77,7 +77,7 @@
         ".n-hero.n-ok{--st:var(--good)}.n-hero.n-bad{--st:var(--bad)}",
         ".n-hero h2{font-family:var(--display);font-size:30px;line-height:1.08;letter-spacing:-.6px;font-weight:800;margin:0;color:var(--ink)}",
         ".n-hero p{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.45}",
-        ".n-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}",
+        ".n-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr));gap:8px;margin-top:16px}",
         ".n-fact{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;padding:10px 12px;border-radius:12px;border:0;background:color-mix(in srgb,var(--card) 78%,transparent);color:var(--ink);font:inherit}",
         ".n-fact span{font-size:12.5px;color:var(--muted);font-weight:600}.n-fact b{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:-.2px;line-height:1.2;overflow-wrap:anywhere}",
                 "@media (max-width:360px){.n-hero h2{font-size:26px}.n-fact b{font-size:17px}}",
@@ -94,6 +94,8 @@
         // a plain ledger: how a figure is worked out, line by line, like a bank statement
         ".n-ledger{width:100%;border-collapse:collapse;margin-top:8px;font-size:14.5px}.n-ledger td{padding:7px 0;border-top:1px solid var(--line2);vertical-align:top}",
         ".n-ledger td:last-child{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}.n-ledger tr.tot td{font-weight:700;border-top:2px solid var(--line)}",
+        // (with big text on a narrow phone, an amount goes under its line rather than past the edge of the screen)
+        ".card:has(.n-ledger),.sheet:has(.n-ledger),.n-steps .d:has(> .n-ledger),.card:has(> .n-pays),.sheet:has(.n-pays),.card:has(> .n-ars),.card:has(> .n-afford){container-type:inline-size}@container (max-width:15em){.n-ars .n-ar{grid-template-columns:minmax(0,1fr)}body .n-ars .n-ar>*{grid-column:1 / -1}.n-ars .n-ar .v{text-align:left}.n-afford{flex-wrap:wrap}.n-afford input{flex-basis:100%}.n-pays .n-pay .k{white-space:normal;overflow-wrap:anywhere}.n-ledger tr{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:12px;border-top:1px solid var(--line2)}.n-ledger tr:first-child{border-top:0}.n-ledger td{border-top:0!important}.n-ledger td:last-child{padding-left:0;margin-left:auto}}",
         ".n-ledger .sub{display:block;font-size:12.5px;color:var(--muted)}.n-ledger tr:first-child td{border-top:0}.card>.n-ledger:first-child{margin-top:-4px}",
         // spending money
         ".n-spend{margin-top:4px}",
@@ -101,7 +103,7 @@
         ".n-sp:first-child{border-top:0}.n-sp .k{font-weight:700;font-size:15.5px}.n-sp .v{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:-.3px;grid-row:span 2;text-align:right}",
         ".n-sp .s{font-size:13px;color:var(--muted)}.n-sp.over .v{color:var(--bad)}",
         // pots screen
-        ".n-pot{padding:14px 0;border-top:1px solid var(--line2)}.n-pot:first-child{border-top:0}.n-pot .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}",
+        ".n-pot{padding:14px 0;border-top:1px solid var(--line2)}.n-pot:first-child{border-top:0}.n-pot .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;align-items:baseline}",
         ".n-pot .nm{font-weight:700;font-size:16px}.n-pot .has{font-family:var(--display);font-size:20px;font-weight:700}",
         ".n-bar{position:relative;height:10px;border-radius:6px;background:var(--track);margin:10px 0 8px;overflow:visible}.n-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
         ".n-bar.short i{background:var(--bad)}.n-bar.extra i,.n-bar.due i{background:var(--accent)}.n-bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}",
@@ -146,9 +148,9 @@
         ".n-fact small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--muted)}",
         ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
         ".n-h3{font-size:16px;font-weight:700;margin:16px 0 0}",
-        ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 12%,var(--card));color:color-mix(in srgb,var(--good) 78%,var(--ink));white-space:nowrap}",
+        ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;max-width:100%;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 12%,var(--card));color:color-mix(in srgb,var(--good) 78%,var(--ink))}",
         ".n-st.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:color-mix(in srgb,var(--bad) 78%,var(--ink))}",
-        ".row2{display:flex;align-items:baseline;gap:8px;margin-top:6px}.row2 b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.4px}.row2 span{color:var(--muted);font-size:14px}",
+        ".row2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:6px}.row2 b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.4px}.row2 span{color:var(--muted);font-size:14px}",
         // payday jobs, one line
         ".n-jobs{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;border-left:4px solid var(--accent)}.n-jobs .k{font-weight:700;font-size:15.5px}.n-jobs .s{font-size:13.5px;color:var(--muted)}",
         ".n-jobs.bad{border-left-color:var(--bad)}",
@@ -156,7 +158,7 @@
         ".n-chart{width:100%;height:auto;margin-top:8px;overflow:visible}.n-chart .cap{stroke:var(--muted);stroke-opacity:.55;stroke-width:2;stroke-dasharray:5 4}.n-chart .pace{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 4}",
         ".n-chart .act{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.n-chart.over .act{stroke:var(--bad)}.n-chart .dot{fill:var(--accent)}.n-chart.over .dot{fill:var(--bad)}",
         ".n-chart text{font-size:13px;fill:var(--muted);font-family:inherit}",
-        ".n-axis{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:2px 0 0}.n-axis span:last-child{text-align:right}",
+        ".n-axis{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:2px 0 0}.n-axis span:last-child{text-align:right}",
         ".n-fact .nw{white-space:nowrap}body.easy .n-fact b{font-size:clamp(14px,4.6vw,19px)}",
         ".n-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--muted)}.n-legend span{white-space:nowrap}",
         ".n-key{display:inline-block;width:14px;height:0;border-top:3px solid var(--accent);vertical-align:middle;margin:0 6px 0 0}.n-key.pace{border-top:2px dotted var(--muted)}.n-key.cap{border-top:2px dashed color-mix(in srgb,var(--muted) 55%,transparent)}",
