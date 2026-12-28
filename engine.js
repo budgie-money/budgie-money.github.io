@@ -3380,7 +3380,7 @@
       var id = "lisa-month-" + date.slice(0, 7) + "-" + a.id, since = addDays(date, -30);
       if (s["check:" + id] !== undefined && s["check:" + id] !== "") return;   // dismissed (or stored) for this month
       if (db.valuations.some(function (v) { return v.account === a.id && v.date >= since && v.date <= date; })) return;
-      out.push({id: id, key: "check:" + id, text: "Check your Lifetime ISA in Moneybox and update its value", action: "potcheck", value: a.id, order: 40});
+      out.push({id: id, key: "check:" + id, text: "Check your Lifetime ISA in its app and update its value", action: "potcheck", value: a.id, order: 40});
     });
     // and a Cash ISA the same way (it earns interest Budgie can't see). One that's never been checked is first asked
     // about a month after you started, not on your first day.

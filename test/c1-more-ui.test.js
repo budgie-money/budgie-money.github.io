@@ -15,6 +15,12 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     const t = await p.locator("#main").innerText();
     ok("More: no old home screen", !/The old home screen/.test(t) && (await p.locator('#main [data-v="oldtoday"]').count()) === 0, t.slice(-300));
     ok("More: the old layout is still a tap away", /Use the old layout/.test(t));
+    // no one provider's name in what anyone reads (Saving rules and the Lifetime ISA are shared screens)
+    for (const v of ["spare", "lisa", "checks"]) {
+      await p.evaluate((v) => BudgieApp.go(v), v); await p.waitForTimeout(150);
+      const s = await p.locator("#main").innerText();
+      ok(v + ": no provider named", !/Moneybox/.test(s), s.slice(0, 300));
+    }
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }

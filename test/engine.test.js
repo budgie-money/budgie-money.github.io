@@ -497,7 +497,7 @@ const savedUp = (pl, id) => lineAmt(pl, l => l.setAside && l.bill === id && l.ki
 (() => {
   const id = "lisa-month-2026-11-e-lisa", L = (d, p, x) => B.checks(d, p, x).filter(c => /^lisa-/.test(c.id));
   eq("1.4 check: valued 25 days ago, nothing to do", L(dbt(null, "2026-11-20"), "ethan").length, 0);
-  eq("1.4 check: 31 days, check it", L(dbt(null, "2026-11-26"), "ethan"), [{id, key: "check:" + id, text: "Check your Lifetime ISA in Moneybox and update its value", action: "potcheck", value: "e-lisa", order: 40}]);
+  eq("1.4 check: 31 days, check it", L(dbt(null, "2026-11-26"), "ethan"), [{id, key: "check:" + id, text: "Check your Lifetime ISA in its app and update its value", action: "potcheck", value: "e-lisa", order: 40}]);
   eq("1.4 check: a new value clears it", L(dbt(t => t.valuations.push({id: "vl", account: "e-lisa", date: "2026-11-26", amount: 11500}), "2026-11-26"), "ethan").length, 0);
   eq("1.4 check: \"It's right\" hides it for the month", L(dbt(t => t.settings.push({person: "ethan", key: "check:" + id, value: "done"}), "2026-11-26"), "ethan").length, 0);
   eq("1.4 check: and it's back next month", L(dbt(t => t.settings.push({person: "ethan", key: "check:" + id, value: "done"}), "2026-12-27"), "ethan").map(c => c.id), ["lisa-month-2026-12-e-lisa"]);
