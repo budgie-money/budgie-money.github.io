@@ -1892,6 +1892,11 @@
       var rem2 = db().budgets.filter(function (b) { return b.person === (r.person || me()) && b.mode === "remainder" && b.id !== EDIT.id && !(B.isIso(b.end) && b.end < now); })[0];
       if (rem2) return bad(budName(rem2) + " already gets whatever is left. Choose another way for this one.", "mode");
     }
+    // only one main account each: the engine only ever uses the first, so a second would quietly count as a pot
+    if (t === "accounts" && r.kind === "main") {
+      var main2 = db().accounts.filter(function (a) { return a.owner === (r.owner || (EDIT.id && (db().byId[EDIT.id] || {}).owner) || me()) && a.kind === "main" && a.id !== EDIT.id; })[0];
+      if (main2) return bad(main2.name + " is already your main account. Choose another kind for this one.", "kind");
+    }
     // (an amount paid back each month with no first repayment would plan nothing, and the IOU would look on track for ever)
     if (t === "loans" && r.direction === "else" && !String(r.lenderName || "").trim()) { toast("Say who you owe it to"); var ln0 = document.querySelector('#main [data-f="lenderName"]'); if (ln0) ln0.focus(); return; }
     if (t === "loans" && +r.repay > 0 && !B.isIso(r.repayFrom)) { toast("Say when the first repayment is"); var fr = document.querySelector('#main [data-f="repayFrom"]'); if (fr) fr.focus(); return; }

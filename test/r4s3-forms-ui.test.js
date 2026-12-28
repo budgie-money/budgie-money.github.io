@@ -42,6 +42,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     refused("a bill every 0 weeks", await save("bills", {name: "Zero weeks bill", amount: "12", how: "week", every: "0"}), /whole number/, "every");
     refused("a bill on dates that aren't dates", await save("bills", {name: "Odd dates bill", amount: "12", how: "dates", dates: "next tuesday\n30/02/2027"}), /Check the dates/, "dates");
     refused("a second whatever-is-left budget", await save("budgets", {name: "Second remainder", mode: "remainder"}), /Cash ISA already gets whatever is left/, "mode");
+    // (round 4 combining: a second main account; the engine only ever uses the first)
+    refused("a second main account", await save("accounts", {name: "Second main", kind: "main"}), /Main account is already your main account\. Choose another kind/, "kind");
     // still saved: what's right
     let r = await save("bills", {name: "  Streaming  ", amount: "£1,200.50"});
     ok("a name is saved without its spaces, and £1,200.50 as 1200.5", r.view !== "edit" && (await p.evaluate(() => BudgieApp.S.data.tables.bills.some(b => b.name === "Streaming" && b.amount === 1200.5))), r);
