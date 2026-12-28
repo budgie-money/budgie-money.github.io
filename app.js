@@ -136,6 +136,8 @@
   function rowKey(t, r) { if (t === "meta") return "m:" + r.key; var id = r.id; return id === undefined || id === null || id === "" ? (t === "settings" ? "s:" + r.person + ":" + r.key : "") : "i:" + id; }
   function sheetIssues(j) { if (Array.isArray(j.sheetIssues) && j.sheetIssues.length) S.data.sheetIssues = j.sheetIssues.slice(0, 12); else delete S.data.sheetIssues; }
   function newer(a, b) { var x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
+  // what a sync can change in the phone's copy, besides the tables and the queue (and the sheet's time)
+  function kept() { var d = S.data; return JSON.stringify([d.me, d.summary, d.bankLoose, d.sheetIssues, d.serverEngine, d.queue.length]); }
   // one request to the sheet. A phone signal that drops, or Google answering with a page of its own instead of Budgie's
   // answer (busy, or signed out), says so in plain words rather than the browser's own
   async function askSheet(body, signal) {
@@ -152,7 +154,7 @@
     // (changes made meanwhile go up straight after a sync anyway)
     if (S.syncing) { if (full) S.syncAgain = true; return; }
     S.syncing = true; var syncStarted = Date.now(); renderTop();
-    var cfgAt = S.cfg, dataAt = S.data;
+    var cfgAt = S.cfg, dataAt = S.data, keptWas = kept();
     // a request that never answers (a phone signal that drops mid-way) mustn't leave Budgie "Syncing…" for good;
     // anything it carried is sent again next time, and the sheet only ever saves a change once
     var ctl = typeof AbortController === "function" ? new AbortController() : null, slow = ctl ? setTimeout(function () { ctl.abort(); }, 90000) : null;
@@ -169,6 +171,7 @@
       var again = [], rej = (j.rejected || []).filter(function (r) { var op = ops[r.i]; if (r.retry && op) { if (!r.notTried) { op.tries = (op.tries || 0) + 1; op.failedAt = op.failedAt || tNow; op.error = r.error || "Your sheet is busy"; } again.push(op); return false; } return true; });
       S.data.queue = again.concat(S.data.queue.slice(ops.length));
       // changes made on this phone before it was given a new link for the same person and sheet go up now
+      var carried = !!S.data.carry;
       if (S.data.carry) { var cr = S.data.carry; delete S.data.carry; if (cr.me === j.person) S.data.queue = S.data.queue.concat(cr.queue); else { S.ui.carryNote = cr.queue.length + " change" + (cr.queue.length === 1 ? "" : "s") + " made as " + (cr.name || cr.me) + " weren't sent, because this link is for someone else."; toast(S.ui.carryNote); } }
       if (rej.length) { S.lastRejected = rej.map(function (r) { return r.error || "A change was turned down"; }); toast(rej.length === 1 ? "The sheet turned down a change: " + S.lastRejected[0] : rej.length + " changes were turned down by the sheet"); }
       // (a sync that brought nothing new leaves the tables as they were, so the engine's figures are kept: working them
@@ -182,7 +185,11 @@
       S.newVersion = j.engine && newer(j.engine, B.VERSION) ? j.engine : null; // only when the sheet is ahead of this phone
       // when the sheet's code is updated, fetch everything once: it may now send things it didn't before (new tabs, say)
       var upgraded = !!(j.engine && S.data.serverEngine !== j.engine && !j.full); if (j.engine) S.data.serverEngine = j.engine;
-      persist(); if (brought) dirty(); S.lastSync = Date.now(); S.lastSyncMs = S.lastSync - syncStarted; S.lastError = again.length ? "Your sheet couldn't save " + again.length + " change" + (again.length === 1 ? "" : "s") + " yet. They are kept on this phone and will be tried again." : "";
+      // (the phone's copy is written again only when this sync changed something in it: writing a few megabytes every
+      // minute for nothing took a slow phone a tenth of a second each time, and wore its storage. The sheet's time is
+      // still written at least every ten minutes, so after a restart it asks for little)
+      if (brought || ops.length || again.length || rej.length || carried || kept() !== keptWas || Date.now() - (+S.data.savedAt || 0) >= 600000) persist();
+      if (brought) dirty(); S.lastSync = Date.now(); S.lastSyncMs = S.lastSync - syncStarted; S.lastError = again.length ? "Your sheet couldn't save " + again.length + " change" + (again.length === 1 ? "" : "s") + " yet. They are kept on this phone and will be tried again." : "";
       applyPersonPrefs();
       if (!S.bankAsked || (S.bank && Date.now() - (+S.bank.at || 0) >= 300000)) { S.bankAsked = true; setTimeout(bankRefresh, 300); }
       // (what's waiting to be tried again waits for the next sync, a minute or the next change, rather than straight away)

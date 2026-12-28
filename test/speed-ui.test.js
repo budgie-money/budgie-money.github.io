@@ -1,5 +1,6 @@
 // Run with the test server: PORT=8790 node test/server.js, then PORT=8790 node test/speed-ui.test.js
-// The phone's side of a sync with a lot of data: a full refresh of many rows takes moments, not seconds. Made-up household only.
+// The phone's side of a sync with a lot of data: a full refresh of many rows takes moments, not seconds, and the phone's
+// copy is only written again when a sync changed something in it. Made-up household only.
 let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
 const links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -44,6 +45,32 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     await p.evaluate(() => { BudgieApp.S.data.queue = []; });
     await p.evaluate(() => BudgieApp.sync(true));
 
+    // the phone's copy is written again only when a sync changed something in it
+    const saved = () => p.evaluate(() => BudgieApp.S.data.savedAt);
+    await p.evaluate(() => BudgieApp.sync(false));
+    let a = await saved(); await p.waitForTimeout(30);
+    await p.evaluate(() => BudgieApp.sync(false));
+    ok("saving: a sync that brought nothing doesn't write the copy again", await saved() === a, {a, b: await saved()});
+    // (Sophie logs a payment Ethan can see: his next sync brings it, and saves it)
+    const sophie = await browser.newContext({serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), sp = await sophie.newPage();
+    await sp.goto(links.sophie); await sp.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing, null, {timeout: 60000});
+    await sp.evaluate(async () => { BudgieApp.put("transactions", {id: "sp-shared-1", date: "2026-12-27", person: "sophie", amount: 12, budget: "s-food", account: "s-main", split: "half", note: "Made-up shop"}, true); await new Promise(r => setTimeout(r, 600)); while (BudgieApp.S.syncing || BudgieApp.S.data.queue.length) await new Promise(r => setTimeout(r, 100)); });
+    await sophie.close();
+    a = await saved(); await p.waitForTimeout(30);
+    await p.evaluate(() => BudgieApp.sync(false));
+    ok("saving: a sync that brought something writes it", await saved() !== a && await p.evaluate(() => BudgieApp.S.data.tables.transactions.some(x => x.id === "sp-shared-1")));
+    // (and the sheet's time is written at least every ten minutes)
+    await p.evaluate(() => { BudgieApp.S.data.savedAt = Date.now() - 11 * 60000; });
+    a = await saved(); await p.evaluate(() => BudgieApp.sync(false));
+    ok("saving: after ten minutes the copy is written anyway", await saved() !== a);
+    // (a change made on the phone is written straight away, as always)
+    a = await saved(); await p.waitForTimeout(30);
+    await p.evaluate(() => BudgieApp.put("transactions", {id: "sp-e-2", date: "2026-12-27", person: "ethan", amount: 3, budget: "e-fun", account: "e-main", note: "Made up"}, true));
+    ok("saving: a change on the phone is written at once", await saved() !== a);
+    // and what was written is what's on the phone after it's opened again
+    await p.waitForFunction(() => !BudgieApp.S.syncing && !BudgieApp.S.data.queue.length, null, {timeout: 30000});
+    await p.reload(); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing, null, {timeout: 60000});
+    ok("saving: opened again, everything is there", await p.evaluate(() => ["sp-shared-1", "sp-e-2"].every(id => BudgieApp.S.data.tables.transactions.some(x => x.id === id))));
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }
