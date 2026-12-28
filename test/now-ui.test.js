@@ -169,7 +169,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
         ok(width + ": buttons fit on Look and colours (" + g + ")", (await fit(p)).length === 0, await fit(p));
         if (out && width === 384) await p.screenshot({path: path.join(out, "now-themes-" + g + ".png"), fullPage: true});
       }
-      ok(width + ": 30 themes in all", themeCount === 30, themeCount);
+      ok(width + ": 38 themes in all", themeCount === 38, themeCount);
       await p.evaluate(() => { const i = document.querySelector("input[type=color]"); i.value = "#d84315"; i.dispatchEvent(new Event("change", {bubbles: true})); }); await p.waitForTimeout(100);
       ok(width + ": a colour picked by hand is kept and used", await p.evaluate(() => BudgieApp.S.prefs.colour) === "#D84315" && await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()) !== "#2F4FD8");
       await tap(p, "tgroup", "dark"); await p.waitForTimeout(80);

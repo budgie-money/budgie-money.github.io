@@ -229,6 +229,7 @@ label.check input,input.tick{width:24px;height:24px;accent-color:var(--accent);f
 .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 4px}
 .tcard{display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;padding:8px 8px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;min-width:0}
 .tcard[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.tgrid>.tcard:last-child:nth-child(odd){grid-column:1/-1}
 .tprev{display:flex;flex-direction:column;justify-content:space-between;gap:6px;height:84px;padding:8px;margin-bottom:6px;overflow:hidden}
 .tbar{align-self:flex-start;border-radius:8px;padding:3px 9px;font-weight:700;font-size:15px;line-height:1.2}
 .tmini{display:flex;align-items:center;gap:5px;border-radius:8px;padding:7px 8px}

@@ -55,5 +55,7 @@ const names = Object.keys(T.SPECIAL).map(k => T.SPECIAL[k].name).concat(T.PALETT
 checks++; if (new Set(names).size !== names.length) fails.push("names repeat: " + names.filter((n, i) => names.indexOf(n) !== i).join(", "));
 for (const n of names) { checks++; if (!n || /\b[A-Z]{2,}\b|\.|&|\d/.test(n)) fails.push("name not plain: " + JSON.stringify(n)); }
 for (const k of Object.keys(T.SPECIAL)) { checks++; if (!T.SPECIAL[k].group) fails.push("theme " + k + " has no group"); }
+// each group fills the picker's grid of two, with no card left on its own at the end
+for (const [g] of T.GROUPS) { checks++; const n = Object.keys(T.SPECIAL).filter(k => T.SPECIAL[k].group === g).length; if (n % 2) fails.push("the " + g + " group has " + n + " themes, so its last card is on its own"); }
 if (fails.length) { console.log(fails.slice(0, 80).join("\n")); console.log(fails.length + " contrast problems in " + checks + " checks"); process.exit(1); }
 console.log("All " + checks + " contrast checks passed: " + Object.keys(T.SPECIAL).length + " themes, " + T.PALETTE.length + " colours light and dark, and 288 picked colours.");

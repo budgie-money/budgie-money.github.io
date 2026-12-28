@@ -133,12 +133,46 @@
     {bg: "#EEF0F2", card: "#FFFFFF", ink: "#141A22", muted: "#4F5966", line: "#D5DAE0", line2: "#E4E8EC", track: "#DDE2E7", accent: "#C24A00", "accent-ink": "#FFFFFF", soft: "#FBE6D9", hero: "#0B3D91", "hero-ink": "#FFFFFF",
       good: "#1F6B3A", warn: "#7F5200", bad: "#B0172E", "k-in": "#1F6B3A", "k-bill": "#6440A6", "k-spend": "#0B3D91", "k-save": "#7F5500"}, AT, CP, "8px",
     svg("<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60'><path d='M0 0h60v60' fill='none' stroke='#141A22' stroke-opacity='.035'/></svg>"));
+  // eight more looks, each its own idea: three calm light ones, two dark and three bold, so every group fills its grid of two
+  SPECIAL.bramble = look("Bramble", "Blackberry purple and bramble leaf green",
+    {bg: "#EEF3EA", card: "#FFFFFF", ink: "#23182B", muted: "#584F60", line: "#D8E3D2", line2: "#E7EEE3", track: "#DEE7D8", accent: "#6A2C70", "accent-ink": "#FFFFFF", soft: "#F1E5F2", hero: "#3F5F2E", "hero-ink": "#F4F8EC",
+      good: "#2B6A3E", warn: "#8A5400", bad: "#B0243A", "k-in": "#2B6A3E", "k-bill": "#5B47A8", "k-spend": "#2D5E9E", "k-save": "#875A00"}, J, FD, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><path d='M22 30q9-12 18 0q-9 8-18 0zM86 92q8-11 16 0q-8 7-16 0z' fill='#3F5F2E' fill-opacity='.07'/><g fill='#6A2C70' fill-opacity='.09'><circle cx='76' cy='26' r='2.4'/><circle cx='80' cy='30' r='2.4'/><circle cx='75' cy='31' r='2.4'/><circle cx='30' cy='86' r='2'/><circle cx='34' cy='89' r='2'/></g></svg>"));
+  SPECIAL.rosegold = look("Rose gold", "Blush pink, rose gold and charcoal",
+    {bg: "#F9ECE8", card: "#FFFCFB", ink: "#2A2224", muted: "#6A585C", line: "#EBDAD5", line2: "#F2E6E2", track: "#EEDFDA", accent: "#8F4553", "accent-ink": "#FFFCFB", soft: "#F6E4DF", hero: "#2E2729", "hero-ink": "#F2C2AE",
+      good: "#2E6B4A", warn: "#7F5A00", bad: "#A8234F", "k-in": "#2E6B4A", "k-bill": "#6A4A9A", "k-spend": "#2E5A99", "k-save": "#7F5A00"}, J, CZ, "14px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><path d='M0 90L90 0' stroke='#C98B79' stroke-opacity='.08'/></svg>"));
+  SPECIAL.racing = look("Racing green", "Cream, British racing green and polished brass",
+    {bg: "#F4EEDA", card: "#FFFDF4", ink: "#16231B", muted: "#525C52", line: "#E2DABF", line2: "#ECE5CF", track: "#E7DFC6", accent: "#0F4430", "accent-ink": "#FFFDF6", soft: "#E2EDE4", hero: "#12382A", "hero-ink": "#E8CB84",
+      good: "#00697A", warn: "#8A5200", bad: "#A3262E", "k-in": "#00697A", "k-bill": "#5E4596", "k-spend": "#2C5590", "k-save": "#7F5A00"}, J, CP, "10px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><path d='M26 0v64M34 0v64' stroke='#1B4D36' stroke-opacity='.035' stroke-width='3'/></svg>"));
+  SPECIAL.blueprint = look("Blueprint", "Blueprint blue, white grid lines and a yellow highlighter",
+    {bg: "#0B2A4A", card: "#10355C", ink: "#F2F7FF", muted: "#A9C3E0", line: "#3A5F88", line2: "#234A73", track: "#2A5480", accent: "#FFE066", "accent-ink": "#0B2A4A", soft: "#1D4670", hero: "#0E3D6B", "hero-ink": "#FFFFFF",
+      good: "#8CF0B5", warn: "#FFA557", bad: "#FF9AB4", "k-in": "#8CF0B5", "k-bill": "#D2B8FF", "k-spend": "#8FD0FF", "k-save": "#FFD166"}, J, CP, "4px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><path d='M0 .5h96M.5 0v96' stroke='#FFFFFF' stroke-opacity='.09'/><path d='M0 24.5h96M0 48.5h96M0 72.5h96M24.5 0v96M48.5 0v96M72.5 0v96' stroke='#FFFFFF' stroke-opacity='.035'/></svg>"));
+  SPECIAL.graphite = look("Graphite", "Soft greys and white, colour only for your money",
+    {bg: "#141517", card: "#1E2023", ink: "#F1F2F4", muted: "#A8ACB3", line: "#34373C", line2: "#282A2E", track: "#303338", accent: "#F1F2F4", "accent-ink": "#141517", soft: "#2A2C30", hero: "#2A2C30", "hero-ink": "#FFFFFF",
+      good: "#7EDC9B", warn: "#F0B45A", bad: "#FF8A8A", "k-in": "#7EDC9B", "k-bill": "#BFA8F5", "k-spend": "#8EB8F5", "k-save": "#E8C46A"}, AT, BG, "12px");
+  SPECIAL.citrus = look("Citrus", "Lemon, lime and tangerine, fresh and bright",
+    {bg: "#FFFBE6", card: "#FFFFFF", ink: "#2B2A12", muted: "#625C36", line: "#F1E8B8", line2: "#F8F2D2", track: "#F3EBC2", accent: "#B93E0A", "accent-ink": "#FFFFFF", soft: "#FFEBDA", hero: "#FFE14D", "hero-ink": "#3A3000",
+      good: "#376F00", warn: "#6F6400", bad: "#B0124F", "k-in": "#376F00", "k-bill": "#7442B0", "k-spend": "#1F5FBF", "k-save": "#875800"}, J, FD, "24px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><g fill='none' stroke-opacity='.16'><circle cx='30' cy='32' r='11' stroke='#F2B705'/><path d='M30 21v22M19 32h22M22 24l16 16M38 24L22 40' stroke='#F2B705'/><circle cx='104' cy='100' r='9' stroke='#8BC34A'/><path d='M104 91v18M95 100h18' stroke='#8BC34A'/></g></svg>"));
+  SPECIAL.peacock = look("Peacock", "Deep emerald, sapphire blue and a flash of gold",
+    {bg: "#062421", card: "#0B302C", ink: "#ECF7F3", muted: "#A3C4BC", line: "#1F4A44", line2: "#153B36", track: "#1C4741", accent: "#5CB8FF", "accent-ink": "#04201D", soft: "#123E4A", hero: "#0B5C52", "hero-ink": "#FFD873",
+      good: "#9BE38F", warn: "#FFB866", bad: "#FF8FA3", "k-in": "#9BE38F", "k-bill": "#D0B3FF", "k-spend": "#8FC8FF", "k-save": "#FFD873"}, J, FR, "18px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='140'><g fill='none' stroke='#FFD873' stroke-opacity='.07'><ellipse cx='30' cy='36' rx='9' ry='13'/><ellipse cx='30' cy='38' rx='4' ry='6'/><ellipse cx='90' cy='106' rx='9' ry='13'/><ellipse cx='90' cy='108' rx='4' ry='6'/></g></svg>"));
+  SPECIAL.riso = look("Risograph", "Fluorescent pink and blue ink on rough paper",
+    {bg: "#F6F2EA", card: "#FFFDF8", ink: "#1E2340", muted: "#585A6E", line: "#E6DFD2", line2: "#EFE9DE", track: "#E9E2D4", accent: "#0068B5", "accent-ink": "#FFFFFF", soft: "#FFE0F0", hero: "#FF48B0", "hero-ink": "#1E2340",
+      good: "#24703F", warn: "#8A5200", bad: "#B8241C", "k-in": "#24703F", "k-bill": "#7140A8", "k-spend": "#0068B5", "k-save": "#875800"}, J, BG, "6px",
+    svg("<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><circle cx='5' cy='5' r='1.6' fill='#FF48B0' fill-opacity='.16'/><circle cx='16.5' cy='16' r='1.4' fill='#0068B5' fill-opacity='.10'/></svg>"));
   // the looks in three groups on the Look and colours screen
   var GROUPS = [["light", "Light and calm"], ["dark", "Dark"], ["bold", "Bold and playful"]];
-  var GROUPED = {light: ["winter", "blossom", "seaside", "paper", "oat", "mint", "lavender", "autumn", "contrast"],
-    dark: ["hunter", "nebula", "pine", "studio", "hyperspace", "midnight", "ocean", "ember", "moon", "contrastdark"],
-    bold: ["dreamland", "dragon", "cherries", "arc", "brick", "arcade", "sweets", "comic", "sunset", "jungle", "station"]};
+  var GROUPED = {light: ["winter", "blossom", "seaside", "paper", "oat", "mint", "lavender", "autumn", "bramble", "rosegold", "racing", "contrast"],
+    dark: ["hunter", "nebula", "pine", "studio", "hyperspace", "midnight", "ocean", "ember", "moon", "blueprint", "graphite", "contrastdark"],
+    bold: ["dreamland", "dragon", "cherries", "arc", "brick", "arcade", "sweets", "comic", "sunset", "jungle", "station", "citrus", "peacock", "riso"]};
   Object.keys(GROUPED).forEach(function (g) { GROUPED[g].forEach(function (k) { if (SPECIAL[k]) SPECIAL[k].group = g; }); });
+  // (and the picker shows each group in this order: the two high-contrast looks last in theirs)
+  SPECIAL = (function () { var o = {}; GROUPS.forEach(function (g) { GROUPED[g[0]].forEach(function (k) { if (SPECIAL[k]) o[k] = SPECIAL[k]; }); }); Object.keys(SPECIAL).forEach(function (k) { if (!o[k]) o[k] = SPECIAL[k]; }); return o; })();
   // ---------- colour maths: any colour you pick becomes a whole look ----------
   var hex2rgb = function (h) { h = String(h).replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); return [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16) || 0; }); };
   var rgb2hex = function (c) { return "#" + c.map(function (x) { return Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0"); }).join("").toUpperCase(); };
