@@ -335,13 +335,14 @@
       function okStatus(pc, d, p, ar) {
         var per = pc.period, days = B.diff(today(), per.next), tiles = ar.tiles, un = unplannedOf(ar);
         var overs = tiles.filter(function (x) { return x.left < -0.004; }).sort(function (a, b) { return a.left - b.left; });
-        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") && x.pace < -1 && x.left >= 0; }).sort(function (a, b) { return a.pace - b.pace; })[0];
+        var fast = tiles.filter(function (x) { return (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") && x.pace < -1 && x.left > 0.004; }).sort(function (a, b) { return a.pace - b.pace; })[0];
         var covers = tiles.filter(function (x) { return x.covered > 0.004; });
         var head, sub, cls, short = !pc.waiting && pc.short > 0.004;
         var todo = pc.waiting ? 0 : pc.moves.filter(function (m) { return !done(m); }).length;
         var bills = todo ? "Every bill until payday is covered once you make the " + (todo === 1 ? "move." : todo + " moves.") : "Every bill until payday is covered.";
         var coverLine = covers.length ? (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it." : "";
         var fastLine = fast ? "About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day on " + fast.name + " from now keeps it on track." : "";
+        // (an area with nothing left isn't "a bit fast": it's used up, or Unplanned covered it, and "£0.00 a day" helps no one)
         // well ahead of an even pace (more than a quarter of the month's money): that's worth the headline
         var veryFast = fast && -fast.pace > 0.25 * Math.max(1, fast.amount);
         if (short) {
