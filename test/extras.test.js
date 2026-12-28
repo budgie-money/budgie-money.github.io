@@ -448,5 +448,12 @@ const yearHousehold = (fx) => {
 { const src = require("fs").readFileSync(require("path").join(__dirname, "../apps-script/Extras.gs"), "utf8"), whats = (src.match(/var EXTRAS_TRIGGERS_ = \[[\s\S]*?\n\];/) || [""])[0].match(/what: "[^"]*"/g) || [];
   ok("TRIG: no trigger talks about To do", whats.length === 4 && whats.every(w => !/To do/.test(w)), whats); }
 
+// a tidy move (money spent from Main, given back from its pot when Main has everything without it) isn't emailed as a
+// thing to do, as Home doesn't ask for it either
+{ const {c} = setupEnv(), real = c.Budgie.potCheck;
+  c.Budgie.potCheck = () => ({waiting: false, short: 0, accounts: [], moves: [{from: "e-main", to: "e-car", amount: 30, kind: "out", why: []}, {from: "e-food", to: "e-main", amount: 20, kind: "in", tidy: true, why: []}]});
+  let items; try { items = c.exTodoItems_(c.exViewOf_("ethan", "2026-12-04"), "ethan", "2026-12-04"); } finally { c.Budgie.potCheck = real; }
+  ok("TIDY: the email lists the needed move, not the tidy one", items.filter(x => x.type === "move").length === 1 && items.some(x => x.type === "move" && x.to === "e-car") && !items.some(x => x.from === "e-food"), items); }
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

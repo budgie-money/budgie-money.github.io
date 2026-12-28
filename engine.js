@@ -2638,8 +2638,12 @@
     var avail = round(mainHas - mainNeed - outOfMain());
     // a spending pot (or a card's pot) holding more than it needs gives the rest back: something it was for was paid from
     // somewhere else. Then, if the main account still can't cover everything, the fallback pot
+    // (when Main has everything it needs without it, a spending pot's give-back is only tidying up: nothing is short
+    // without it, and the next payday's top-up takes it into account anyway, so it's marked tidy and can wait for the
+    // weekly check-in. A card's pot always gives back what's more than owed: it should hold what's owed)
+    var availBefore = avail, giveBack = dict();
     list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.group === undefined && r.diff >= PC_MIN; })
-      .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); });
+      .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); if (!payerPot[r.id]) giveBack[r.id] = true; });
     if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
       var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
@@ -2680,8 +2684,10 @@
       var amt = round(Math.abs(change[a]));
       if (change[a] > 0) mv.push({from: main, to: a, amount: amt, kind: "out", why: why[a] || []});
       else mv.push({from: a, to: main, amount: amt, kind: "in", why: why[a] || []});
+      // (tidy: Main covers everything without it, and no spare money is being saved out of Main that it would pay for)
+      if (change[a] < 0 && giveBack[a] && availBefore >= -0.004 && !out.saved) mv[mv.length - 1].tidy = true;
     });
-    mv.sort(function (a, b) { return (a.kind === "in" ? 0 : 1) - (b.kind === "in" ? 0 : 1) || b.amount - a.amount; });
+    mv.sort(function (a, b) { return (a.tidy ? 1 : 0) - (b.tidy ? 1 : 0) || (a.kind === "in" ? 0 : 1) - (b.kind === "in" ? 0 : 1) || b.amount - a.amount; });
     out.moves = mv;
     list.forEach(function (r) {
       var c = change[r.id] || 0;

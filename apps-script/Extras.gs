@@ -320,7 +320,9 @@ function exTodoItems_(db, p, today) {
   if (Budgie.potCheck) {
     var pc = Budgie.potCheck(db, p, today);
     if (!pc.waiting) {
+      // (not a tidy one: Home doesn't ask for it either, nothing is short without it)
       pc.moves.forEach(function (m) {
+        if (m.tidy) return;
         var k = "pc:" + m.from + ":" + m.to, to = pc.accounts.filter(function (r) { return r.id === m.to; })[0];
         // (money for bills due in the next few days: by the first of them)
         var due = to && to.holder ? to.needs.filter(function (n) { return n.kind === "bill" && n.date; }).map(function (n) { return n.date; }).sort()[0] || "" : "";

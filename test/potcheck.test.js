@@ -21,8 +21,28 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("extra in a spending pot goes back to Main", move(pc, "e-food", "e-main") && near(move(pc, "e-food", "e-main").amount, 20), pc.moves);
   ok("a short spending pot is filled from Main", move(pc, "e-main", "e-car") && near(move(pc, "e-main", "e-car").amount, 30), pc.moves);
   ok("the food pot says it has extra, the car pot that it's short", acc(pc, "e-food").status === "extra" && acc(pc, "e-car").status === "short", [acc(pc, "e-food").status, acc(pc, "e-car").status]);
-  ok("money into Main comes first", pc.moves[0].to === "e-main", pc.moves.map(m => m.from + ">" + m.to));
+  // (Main has plenty here, so the food pot's extra is only tidying up: it's marked tidy and comes after the moves that matter)
+  ok("money into Main comes first, unless it's only tidying up (then last)", pc.moves[pc.moves.length - 1].to === "e-main" && pc.moves[pc.moves.length - 1].tidy === true && pc.moves.filter(m => !m.tidy).every(m => m.kind === "out"), pc.moves.map(m => m.from + ">" + m.to + (m.tidy ? " tidy" : "")));
   ok("every move goes through Main", pc.moves.every(m => m.from === "e-main" || m.to === "e-main"), pc.moves);
+}
+// --- a spending pot's give-back is tidy only when Main has everything it needs without it
+{
+  const base = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 400}));
+  const food = left(base.db, "e-food-b"), fuel = left(base.db, "e-fuel");
+  const plenty = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": food + 20, "e-car": fuel, "e-emergency": 400})).pc;
+  const g = move(plenty, "e-food", "e-main");
+  ok("TIDY: Main has plenty, so giving the food pot's extra back is tidy", g && g.tidy === true && near(g.amount, 20) && !plenty.short, plenty.moves);
+  ok("TIDY: the other moves aren't", plenty.moves.filter(m => m !== g).every(m => !m.tidy), plenty.moves);
+  // Main short without the give-back: it's needed (and it isn't tidy), nothing else changes
+  const mainNeed = acc(plenty, "e-main").need;
+  const tight = run(t => bank(t, {"e-main": mainNeed - 10, "e-bills": 2000, "e-food": food + 20, "e-car": fuel, "e-emergency": 400})).pc;
+  const g2 = move(tight, "e-food", "e-main");
+  ok("TIDY: Main needs it, so the give-back is a move to make", g2 && !g2.tidy && near(g2.amount, 20) && !tight.short, tight.moves);
+  // spare saved as it comes: the saving move is paid for with the give-back, so it's needed too
+  const rules = t => t.settings.push({person: "ethan", key: "spare.rules", value: JSON.stringify({version: 1, since: "2026-10-26", buffer: 25, savings: "e-isa", when: "soon"})});
+  const saving = run(t => { rules(t); bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": food + 20, "e-car": fuel, "e-emergency": 400}); }).pc;
+  const g3 = move(saving, "e-food", "e-main");
+  ok("TIDY: with spare saved as it comes, the give-back pays for it, so it isn't tidy", g3 && !g3.tidy && saving.saved > 0, saving.moves);
 }
 // --- nothing to do when everything has what it needs (and differences under £1 are left)
 {
