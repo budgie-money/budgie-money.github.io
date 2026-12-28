@@ -27,6 +27,10 @@ eq("a day that isn't in its month isn't a date", [B.parseDate("31/02/2027"), B.p
 const e = db();
 eq("Ethan's period on 5 Nov", B.periodAt(e, "ethan", "2026-11-05"), {start: "2026-10-29", next: "2026-11-26", name: "Nov 2026", pay: true, opening: false});
 eq("Sophie before her first pay", B.periodAt(e, "sophie", "2026-11-05").next, "2026-11-27");
+// a pay month stretched by an early Christmas pay is named for the month most of it is in, never the one before's name
+{ const early = db(t => { t.exceptions[0].newDate = "2026-12-17"; });
+  eq("period names: an early pay doesn't give two months the same name", B.periods(early, "ethan", "2026-11-01", "2027-03-01").map(p => [p.start, p.name]), [["2026-10-29", "Nov 2026"], ["2026-11-26", "Dec 2026"], ["2026-12-17", "Jan 2027"], ["2027-01-28", "Feb 2027"], ["2027-02-25", "Mar 2027"]]);
+  eq("period names: an ordinary month keeps its name", B.periods(db(), "ethan", "2026-11-01", "2027-03-01").map(p => p.name), ["Nov 2026", "Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027"]); }
 
 // --- splits
 near("2 parts to 1: Sophie's third of £200", B.shareOf(e, "bills", "sophie", 200, "ethan"), 66.67);

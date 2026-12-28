@@ -520,7 +520,17 @@
   }
   function uniqSorted(a) { var s = a.slice().sort(), out = []; for (var i = 0; i < s.length; i++) if (!i || s[i] !== s[i - 1]) out.push(s[i]); return out; }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function periodName(start, next) { var mid = addDays(start, Math.min(14, Math.floor(diff(start, next) / 2))); return MONTHS[+mid.slice(5, 7) - 1] + " " + mid.slice(0, 4); }
+  // a pay month is named for the month two weeks in. One stretched by an early pay (Christmas pay a fortnight early makes
+  // a six-week one) is named for the month most of its days are in, so it never takes the name of the one before it
+  function periodName(start, next) {
+    var len = diff(start, next), mid = addDays(start, Math.min(14, Math.floor(len / 2)));
+    if (len > 35) {
+      var best = "", most = 0, run = 0, cur = "";
+      for (var d = start; d < next; d = addDays(d, 1)) { var m = d.slice(0, 7); if (m !== cur) { cur = m; run = 0; } run++; if (run >= most) { most = run; best = m; } }
+      if (best) mid = best + "-01";
+    }
+    return MONTHS[+mid.slice(5, 7) - 1] + " " + mid.slice(0, 4);
+  }
   // pay periods covering [from, to): [{start, next, name, pay}]
   function periods(db, p, from, to) { return memo(db, "per|" + p + "|" + from + "|" + to, function () { return per0(db, p, from, to); }); }
   function per0(db, p, from, to) {
