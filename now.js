@@ -618,6 +618,23 @@
       };
       A.TITLES.plan = function () { return ["Plan", "Payday, goals and what's coming"]; };
 
+      // ---------- Payday, once the pay is in ----------
+      // With the bank reading your accounts, the moves are Home's: worked out from what each pot really has, so moves
+      // already made at the bank count however they were made (combined, split, or a different amount). The step list
+      // only knew a move it could match to the penny, so after you'd moved money your own way it still asked for it.
+      // Before the pay is in, and without a bank, Payday is the step list as before.
+      var flowPayday = V.payday;
+      if (flowPayday) V.payday = function () {
+        var d = db(), p = me(), pc = check();
+        if (!pc || pc.waiting || !pc.period || !pc.period.pay || pc.period.opening || !pc.accounts.some(function (r) { return r.role === "main" && r.bank; })) return flowPayday();
+        var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay;
+        var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + ". These moves count anything you've moved already.</p>" +
+          (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
+        var moves = movesCard(pc, d);
+        var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">Even after the moves. The Pots tab shows where.</p>') : "";
+        return top + short + (moves || A.card('<h2>No moves to make</h2><p class="n-quiet">Every ' + E(potsWord().toLowerCase().replace(/s$/, "")) + " has what it needs until payday.</p>"));
+      };
+
       // ---------- More: everything else, in five plain groups ----------
       var PALETTE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>';
       var MORE = [

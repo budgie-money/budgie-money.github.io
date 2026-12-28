@@ -31,6 +31,30 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("moves sheet and pots: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Payday, with the bank reading the accounts: the same moves as Home, worked out from what the pots have now
+    {
+      const ctx = await browser.newContext({viewport: {width: 320, height: 854}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
+      await p.goto(links.ethan); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      const load = (bank) => p.evaluate((bank) => {
+        const a = BudgieApp, day = "2026-12-10", t = JSON.parse(JSON.stringify(a.S.data.tables)), now = Budgie.balances(Budgie.load(t, day), day);
+        t.settings = (t.settings || []).concat([{person: "ethan", key: "payday.netFrom", value: "2026-10-29"}]);
+        // the bank read every account today (a made-up move of the pay into a pot, by hand, at a different amount, already in it)
+        if (bank) t.valuations = (t.valuations || []).concat(t.accounts.filter(x => x.owner === "ethan").map(x => ({id: "bk-ex-" + x.id, account: x.id, date: day, amount: now[x.id] || 0, updated: 1})));
+        Object.assign(a.db(), Budgie.load(t, day)); a.go("payday");
+        const pc = Budgie.potCheck(a.db(), "ethan", day);
+        return {moves: pc.moves.length, waiting: pc.waiting, text: document.querySelector("#main").innerText, rows: document.querySelectorAll("#main .n-moves li").length};
+      }, bank);
+      const withBank = await load(true);
+      ok("Payday with a bank: the pay and Home's moves, nothing to tick", !withBank.waiting && /Your pay/.test(withBank.text) && withBank.rows === withBank.moves && !/POTS AND CONTRIBUTIONS|Record transfer|needs .* more to fund/i.test(withBank.text), withBank);
+      ok("Payday with a bank: buttons fit", (await fit(p)).length === 0, await fit(p));
+      const noBank = await load(false);
+      ok("Payday without a bank: the step list as before", /POTS AND CONTRIBUTIONS/.test(noBank.text), noBank.text.slice(0, 300));
+      ok("Payday: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     for (const width of [320, 384, 412]) {
       const ctx = await browser.newContext({viewport: {width, height: 854}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
       p.on("pageerror", e => errors.push(e.message));
