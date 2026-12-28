@@ -2656,6 +2656,8 @@
       if (ca && ca.kind === "credit") { var pay0 = db.bills.filter(function (b) { return b.person === p && b.creditAccount === acc; })[0]; acc = pay0 ? pay0.account || main : main; }
       add(acc, (x.note || "A payment") + " on " + nice(x.date), +x.amount, {kind: "future", date: x.date, item: x.id});
     });
+    // (a pay month's first days, for a pot whose money is kept in another: see the window below)
+    var payWin = function (acc) { var hd0 = holdDays(db, acc); return !!per.pay && !per.opening && diff(per.start, date) < hd0; };
     // bills, regular payments and repayments still to go before payday (a bill's money kept in another pot until a few
     // days before it goes is needed in that pot until then)
     outgoings(db, p, per, date).forEach(function (r) {
@@ -2665,7 +2667,10 @@
       var cr = r.kind === "bill" && db.byId[(db.byId[r.item] || {}).creditAccount]; if (cr && cr.kind === "credit" && cr.owner === p) return;
       var amt = r.pool ? (r.pool.closed ? 0 : Math.max(0, (+r.pool.estimate || 0) - (+r.pool.actual || 0))) : (r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount);
       if (!(amt > 0.004)) return;
-      var acc = r.account || main, h = holdOf(db, acc), at = h && diff(date, r.date) > holdDays(db, acc) ? h : acc;
+      // (in a pay month's first days the window counts from that many days after payday: a bill due a day or two after
+      // it would otherwise go into the keeping pot on payday and straight back out again, two moves for nothing)
+      var acc = r.account || main, h = holdOf(db, acc), hd = h ? holdDays(db, acc) : 0, from0 = h && payWin(acc) ? addDays(per.start, hd) : date;
+      var at = h && diff(from0, r.date) > hd ? h : acc;
       // (one due by today is in the balance already, unless the bank read the account since and didn't see it go; a
       // repayment to your partner never is: balances only have it once it's recorded as paid, and then it's "paid" above)
       if (r.date <= date && r.kind !== "loan" && !(read[acc] && r.date <= read[acc])) return;
@@ -2759,7 +2764,14 @@
           var take = round(Math.min(-r.diff, Math.max(0, hr.has)));
           if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); selfIn[h] = -take; selfIn[r.id] = take; note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
         }
-        if (gd < -PC_MIN) { var to = r.diff < -PC_MIN && round(r.diff + (change[r.id] || 0)) < -PC_MIN ? r.id : h; bump(to, -gd); note(to, "Bills before payday", -gd); }
+        if (gd < -PC_MIN) {
+          var to = r.diff < -PC_MIN && round(r.diff + (change[r.id] || 0)) < -PC_MIN ? r.id : h, part = 0;
+          // (in a pay month's first days, payday's money for the bills due soon goes straight to the bills pot and the
+          // rest to the pot keeping it, so nothing goes into the keeping pot only to come straight back out)
+          if (to === r.id && payWin(r.id)) part = round(Math.min(-gd, -(r.diff + (change[r.id] || 0))));
+          if (part >= PC_MIN && round(-gd - part) >= PC_MIN) { bump(r.id, part); note(r.id, "Bills due in the next few days", part); bump(h, round(-gd - part)); note(h, "Bills before payday", round(-gd - part)); }
+          else { bump(to, -gd); note(to, "Bills before payday", -gd); }
+        }
         return;
       }
       if (r.diff < -PC_MIN) { bump(r.id, -r.diff); note(r.id, r.needs.length ? r.needs[0].what + (r.needs.length > 1 ? " and more" : "") : "Short", -r.diff); }
