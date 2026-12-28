@@ -383,7 +383,7 @@
   // ---------- header and nav ----------
   var TITLES = {
     today: function () { return ["Hi " + (person().name || ""), B.nice(todayIso()).replace(/^(\w+)/, function (d) { return {Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday"}[d] || d; })]; },
-    money: function () { return ["Money", S.ui.money === "year" ? "Your plan for the year" : "Your plan, payday to payday"]; }, add: function () { return ["Add", "Log a payment or a bill"]; }, partner: function () { return [person(partner()).name || "Partner", "How you're both doing"]; },
+    money: function () { return ["Money", S.ui.money === "year" ? "Your plan for the year" : "Your plan, payday to payday"]; }, add: function () { return ["Add", "Log a payment or a bill"]; }, partner: function () { return [person(partner()).name || "Partner", partner() ? "How you're both doing" : "Sharing with a partner"]; },
     more: function () { return ["More", "All your money tools"]; }, payday: function () { return ["Payday", "Sort your pay"]; }, pots: function () { return [cap(potWord(true)), "What should be where"]; },
     bills: function () { return ["Bills", "Calendar and subscriptions"]; }, goals: function () { return ["Goals", "Saving for things"]; }, lisa: function () { return ["Lifetime ISA", "What's in it and the bonus"]; },
     house: function () { return ["House", "Deposit and mortgage"]; }, networth: function () { return ["Net worth", "Own minus owe"]; }, debts: function () { return ["Money owed", "Who owes what"]; },

@@ -19,6 +19,7 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     const top = await p.innerText("#top"), main = await p.innerText("main");
     ok("its heading says Partner", /Partner/.test(top) && !/^Ethan/m.test(top.replace(/Hi Ethan/, "")), top);
     ok("and says no partner is linked", /No partner is linked yet/.test(main), main.slice(0, 200));
+    ok("its subtitle isn't \"How you're both doing\"", !/both doing/.test(top) && /Sharing with a partner/.test(top), top);
     await p.evaluate(() => BudgieApp.go("account"));
     const acc = await p.innerText("main");
     ok("Your account lists the partner as None", /Partner\s+None/.test(acc), acc.slice(0, 300));
