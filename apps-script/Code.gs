@@ -411,6 +411,15 @@ function sheetLayout_() {
   return out;
 }
 var SHEET_ROWS_LOST_ = 10;
+/** Run from the editor to see, in the log, anything in the sheet Budgie would ask you to put right (each person's too).
+    Changes nothing. Worth running once after pasting a new Budgie.gs, before Deploy > Manage deployments > New version. */
+function checkSheet() {
+  CACHE_ = {};
+  var lines = sheetLayout_().map(function (x) { return "Stops syncing: " + x.text; });
+  readTable_("people").rows.forEach(function (p) { sheetIssues_(String(p.id)).forEach(function (x) { lines.push("For " + (p.name || p.id) + ": " + x.text); }); });
+  Logger.log(lines.length ? lines.join("\n") : "Nothing to put right: the sheet is laid out as Budgie needs it.");
+  return lines;
+}
 /** Run this after deleting lots of rows from the sheet on purpose: Budgie stops syncing when that happens, in case it was
     a mistake (see sheetLayout_), and carries on once you've said it wasn't. */
 function acceptSheetRows() {

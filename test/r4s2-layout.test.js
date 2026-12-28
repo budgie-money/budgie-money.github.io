@@ -89,8 +89,11 @@ const newPay = {op: "put", table: "transactions", row: {id: "tx-new", date: "202
 }
 // 7. a sheet that's fine says nothing
 {
-  const {call, kE} = setup(), r = call({key: kE});
+  const {env, c, call, kE} = setup(), r = call({key: kE});
   ok("FINE: a sheet laid out as Budgie made it syncs as before", r.ok && !(r.sheetIssues || []).length);
+  ok("CHECK: checkSheet says so in the log", c.checkSheet().length === 0 && /Nothing to put right/.test(env.logs[env.logs.length - 1]));
+  heads(env, "transactions")[heads(env, "transactions").indexOf("amount")] = "Amount";
+  ok("CHECK: and lists what would stop the sync, changing nothing", c.checkSheet().some(l => /^Stops syncing: The transactions tab has no \u201camount\u201d heading/.test(l)) && heads(env, "transactions").indexOf("Amount") >= 0);
 }
 console.log((fails ? "FAILED " : "ok ") + passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
