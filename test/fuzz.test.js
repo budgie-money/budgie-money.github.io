@@ -484,7 +484,7 @@ function run(spec, opt) {
         T.transactions.push(bx({id: e.id, date: day, person: e.person, amount: -amt, budget: o.budget, account: o.account, refundOf: o.id, split: o.split || "", updated: ++tick}, e.person)); book(o.account, day, amt);
       }
       // (money to a bank pot Budgie doesn't know: the bank's balance of Main shows it, and nothing else does)
-      else if (e.kind === "ghost") { if (day < stOf(e.person)) continue; book(mainOf(e.person), day, -e.amount); }
+      else if (e.kind === "ghost") { if (day < stOf(e.person) || gap(e.person, day)) continue; /* (while the bank isn't read, nothing could know of it) */ book(mainOf(e.person), day, -e.amount); }
       else if (e.kind === "poolpay") { if (day < stOf(e.person)) continue; const x = bx({id: "pp" + ix, date: day, person: e.person, amount: e.amount, budget: e.bill, account: e.account, note: "Energy", updated: ++tick}, e.person); T.transactions.push(x); book(x.account, day, -x.amount); }
       else if (e.kind === "iouBuy") { if (day < stOf("a")) continue; const x = bx({id: e.id, date: day, person: "a", amount: e.amount, budget: e.budget, account: "a-main", note: "For Bo", loanItem: e.item, iouShare: e.share, purchaseTotal: e.amount, updated: ++tick}, "a"); T.transactions.push(x); book("a-main", day, -e.amount); }
       else if (e.kind === "iouRefund") { const o = T.transactions.find(x => x.loanItem && (x.id === e.of || x.id === "bk-" + e.of)); if (!o) continue; const amt = round(o.amount * e.part); T.transactions.push(bx({id: e.id, date: day, person: "a", amount: -amt, budget: o.budget, account: o.account, refundOf: o.id, updated: ++tick}, "a")); book(o.account, day, amt); }
