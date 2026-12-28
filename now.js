@@ -292,8 +292,12 @@
             if (y.mode === "daily" || y.mode === "remainder") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
             if (y.mode === "weekly") { var len = Math.max(1, B.diff(per.start, per.next)), dn = B.diff(per.start, today()) + 1, allowed = Math.min(x.amount, x.amount * 7 / len * Math.ceil(dn / 7)); y.weekLeft = B.round(Math.max(0, Math.min(allowed - x.spent, y.left))); }
           }
-          // (a weekly budget's next week, for when this week's is used up)
-          if (y.mode === "weekly") { var wk = B.addDays(per.start, 7 * Math.ceil((B.diff(per.start, today()) + 1) / 7)); if (wk < per.next) y.nextWeek = wk; }
+          // (a weekly budget's next week, for when this week's is used up: the first one that brings money, so a week
+          // gone well over says when there's really more, not just when the next week starts)
+          if (y.mode === "weekly") {
+            var wl = Math.max(1, B.diff(per.start, per.next)), wa = (+y.amount || 0) * 7 / wl, wn = wa > 0.004 ? Math.floor(((+y.spent || 0) + 0.005) / wa) : 0;
+            var wk = B.addDays(per.start, 7 * Math.max(Math.ceil((B.diff(per.start, today()) + 1) / 7), wn)); if (wa > 0.004 && wk < per.next) y.nextWeek = wk;
+          }
           return y;
         });
         // (what covered going over: the engine's Unplanned takes it from what it has left)
