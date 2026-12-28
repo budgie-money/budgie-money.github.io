@@ -220,5 +220,17 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("HALFWAY (a week): a week later only Main to the Fun pot is asked for", JSON.stringify(mv(p1)) === JSON.stringify([["a-main", "a-fun", 113]]), mv(p1));
 }
 
+// FBSAVE, when the fallback pot also keeps a bills pot's money: the same, the saving into it waits rather than the
+// fallback pot paying for it.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot", open: 0}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 1000}], {
+    income: [pay(28)], bills: [{id: "rent", person: "a", name: "Rent", amount: 300, account: "a-bills", unit: "month", on: "15", start: "2027-01-01"}],
+    budgets: [{id: "rainy", person: "a", name: "Rainy day", amount: 50, mode: "saving", account: "a-save"}, {id: "fun", person: "a", name: "Fun", amount: 2030, mode: "oneoff", account: "a-main"}]}, "2027-04-28");
+  t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-save"});
+  const ledger = {"a-main": 2000, "a-bills": 0, "a-save": 1000}; t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: "2027-04-28", action: "paid"}); banked(t, "2027-04-28", ledger);
+  const p0 = B.potCheck(B.load(t, "2027-04-28"), "a", "2027-04-28"), m0 = p0.moves.find(m => m.from === "a-save");
+  ok("FBSAVE (keeping pot): the Savings pot covers Fun's £30, and the saving into it waits", JSON.stringify(mv(p0)) === JSON.stringify([["a-save", "a-main", 30]]) && !(m0.saved > 0) && !p0.accounts.find(r => r.id === "a-main").needs.some(n => n.kind === "save"), [mv(p0), m0 && m0.saved]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

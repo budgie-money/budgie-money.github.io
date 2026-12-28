@@ -466,7 +466,9 @@ function run(spec, opt) {
       const mp = myPeriodAt(p, day); if (!mp || mp.start !== day || !mp.pay || mp.opening || day < stOf(p)) return;
       const dbP = B.load(T, day), per = B.periodAt(dbP, p, day), pc = B.potCheck(dbP, p, day); if (!pc || pc.waiting || pc.short > 0.004) return;
       const pl = B.planFor(dbP, p, per);
-      pc.accounts.filter(r => r.role === "spend" && !r.payer && r.group === undefined && r.needs.length && r.needs.every(n => n.kind === "budget" || n.kind === "saved")).forEach(r => {
+      // (not a pot that pays a pooled bill too: a real bill paid from it before the pay month its estimate is in is a
+      // catch-up for Pots now and the estimate's for Plan, a known difference: see round 5's report)
+      pc.accounts.filter(r => r.role === "spend" && !r.payer && r.group === undefined && r.needs.length && r.needs.every(n => n.kind === "budget" || n.kind === "saved") && !T.bills.some(b => b.pool && b.account === r.id)).forEach(r => {
         const plan = planPut(pl, r.id), into = round(pc.moves.filter(m => m.to === r.id).reduce((n, m) => n + m.amount, 0) - pc.moves.filter(m => m.from === r.id).reduce((n, m) => n + m.amount, 0));
         ok("payday: what Plan puts into a pot is the move Pots asks for", near(Math.max(0, plan), Math.max(0, into), 0.02), {day, p, pot: r.id, plan, pots: into, has: r.has, needs: r.needs, lines: pl.lines.filter(l => l.account === r.id)});
         const est = planEst[p + "|" + r.id + "|" + day];

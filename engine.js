@@ -2907,7 +2907,7 @@
     // (the fallback pot isn't asked to pay for the saving into itself: when Main hasn't enough and the fallback pot would
     // cover it, the saving into that pot waits, as far as that puts Main right, until Main has the money. Before, the two
     // were netted into one move out of it, and with a bank feed the saving was then asked for again)
-    if (avail < -5 && fb && row[fb] && !row[fb].holds && !row[fb].holder && fbLeft >= PC_MIN && mainRow) saves.forEach(function (sv) {
+    if (avail < -5 && fb && row[fb] && fbLeft >= PC_MIN && mainRow) saves.forEach(function (sv) {
       if (sv.to !== fb || !(avail < -0.004)) return;
       var c = round(Math.min(sv.amount, -avail)); if (sv.amount - c < PC_MIN) c = sv.amount;
       var n = mainRow.needs.filter(function (x) { return x.kind === "save" && x.to === fb && x.amount > 0.004; })[0]; if (!n) return;
