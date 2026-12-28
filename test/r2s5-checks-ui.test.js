@@ -18,6 +18,14 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     let home = await p.locator("#main").innerText();
     ok("the Lifetime ISA's monthly look is its own line, by name", /Time to update what's in Lifetime ISA/.test(home), home.slice(-600));
     ok("and isn't called a figure Budgie guessed when it was set up", !/figures? Budgie guessed when it was set up/.test(home), home.slice(-600));
+    // (nor in Settings' To check row, or the list it opens)
+    await p.evaluate(() => BudgieApp.go("settings")); await p.waitForTimeout(250);
+    let set = await p.locator("#main").innerText();
+    ok("Settings: the To check row doesn't call ISA values guesses", !/Budgie guessed/.test(set) && /things? to check/.test(set) && /Update what's in your ISAs/.test(set), set.slice(0, 300));
+    await p.evaluate(() => BudgieApp.go("checks")); await p.waitForTimeout(250);
+    set = await p.locator("#main").innerText();
+    ok("the list says to update the ISAs, not that Budgie guessed", !/had to guess/.test(set) && /Update what's in your ISAs from their apps/.test(set), set.slice(0, 300));
+    await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(250);
     // a figure Budgie did guess at set-up still has its own line, counted on its own
     await p.evaluate(() => BudgieApp.put("settings", {id: "ethan:check:r2-rent", person: "ethan", key: "check:r2-rent", value: JSON.stringify({t: "Your rent is £900.00 a month", a: "go", v: "bills"})}, true));
     await p.waitForFunction(() => !BudgieApp.S.syncing && !BudgieApp.S.data.queue.length, null, {timeout: 10000}).catch(() => {});

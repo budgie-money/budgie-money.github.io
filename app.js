@@ -1302,7 +1302,9 @@
   SCREENS.checks = function () {
     var list = checkList();
     if (!list.length) return '<p class="empty">All checked. Nice. Everything Budgie guessed has been confirmed.</p>';
-    return '<p class="small muted" style="margin:0 4px 10px">When Budgie was set up it had to guess a few figures. Change them, or tell Budgie they\'re right.</p>' + card('<div class="list">' + checkRows(list) + "</div>", "flush");
+    // (a Lifetime ISA or cash ISA due its monthly look is no guess from setting up: said as what it is)
+    var monthly = list.filter(function (c) { return /^(lisa|isa)-month-/.test(String(c.id)); }).length, guessed = list.length - monthly;
+    return '<p class="small muted" style="margin:0 4px 10px">' + (guessed ? "When Budgie was set up it had to guess a few figures. Change them, or tell Budgie they\'re right." + (monthly ? " " : "") : "") + (monthly ? "Update what\'s in your ISA" + (monthly > 1 ? "s" : "") + " from " + (monthly > 1 ? "their apps" : "its app") + "." : "") + "</p>" + card('<div class="list">' + checkRows(list) + "</div>", "flush");
   };
   function checksSheet() {
     var list = checkList(); if (!list.length) return;
@@ -1319,7 +1321,8 @@
       ["Linked apps", [["linked", "Peckish and Caledonite", "Food shops from Peckish, and paydays and bills in your calendar"]]],
       ["App", [["themes", "Themes", themeLabel()], ].concat(CLASSIC || openChallenges() ? [["challenges", "Questions about moves", challengeLabel()]] : []).concat([["toggle:easy", "Easy read", isEasy() ? "On: simpler screens in an easy-to-read font" : "Simpler screens in an easy-to-read font"], ["toggle:lock", "Fingerprint lock", lockOn() ? "On: Budgie checks it's you when you open it" : "Check it's you before showing anything"], ["toggle:hide", "Hide amounts", S.prefs.hide ? "On: tap the eye to peek" : "Cover numbers with £••••"], ["toggle:demo", "Show and tell", demoOn() ? "On: sample data" : "Show Budgie to someone, with made-up money"], ["sync", "Google Sheet and sync", demoOn() ? "Not used in Show and tell" : syncLabel()], ["importcsv", "Import a bank statement", "Add payments from a CSV file"]])]
     ];
-    if (todo.length) groups.unshift(["To check", [["checks", todo.length + " thing" + (todo.length === 1 ? "" : "s") + " Budgie guessed", "Confirm or change them"]]]);
+    var todoG = todo.filter(function (c) { return !/^(lisa|isa)-month-/.test(String(c.id)); }).length;
+    if (todo.length) groups.unshift(["To check", [["checks", todo.length + " thing" + (todo.length === 1 ? "" : "s") + (todoG === todo.length ? " Budgie guessed" : " to check"), todoG === todo.length ? "Confirm or change them" : todoG ? "Confirm them, and update what's in your ISAs" : "Update what's in your ISAs"]]]);
     // (Budgie 2: Settings is how Budgie is set up for you. Bills, goals, gifts, money owed and the look are each in More
     // once, so the two lists never repeat each other)
     if (!CLASSIC) groups.forEach(function (g) { g[1] = g[1].filter(function (it) { return ["bills", "goals", "gifts", "debts", "themes"].indexOf(it[0]) < 0; }); });
