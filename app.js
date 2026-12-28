@@ -916,8 +916,8 @@
     if (pd.plan.shortfall > 0.004) html += card('<div class="bad" style="font-weight:700">This pay is ' + M(pd.plan.shortfall) + " short of the plan.</div><p class=\"small muted\">Lower a budget or saving for this month in Settings.</p>");
     return html;
   };
-  // "on Thursday" within the week ahead, else "on Thu 26 Nov"
-  function whenWord(iso) { var n = B.diff(todayIso(), iso); return n === 0 ? "today" : n === 1 ? "tomorrow" : n > 0 && n < 7 ? "on " + ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(iso + "T12:00:00").getDay()] : "on " + B.nice(iso); }
+  // "on Thursday" within the week ahead, else "on Thu 26 Nov" (Easy read: always the whole date)
+  function whenWord(iso) { var n = B.diff(todayIso(), iso); return n === 0 ? "today" : n === 1 ? "tomorrow" : n > 0 && n < 7 && !isEasy() ? "on " + ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(iso + "T12:00:00").getDay()] : "on " + B.nice(iso); }
   function remainderName(pl) { return pl.remainderBudget ? pl.remainderBudget.name.replace(/ \(what's left\)/, "") : "savings"; }
 
   // ----- Payments you've logged (tap one to fix or delete it)

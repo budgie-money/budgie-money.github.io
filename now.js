@@ -40,7 +40,8 @@
       var when = function (iso) {
         var n = B.diff(today(), iso);
         if (n === 0) return "today"; if (n === 1) return "tomorrow"; if (n === -1) return "yesterday";
-        return n > 1 && n < 7 ? "on " + DAYS[new Date(iso + "T12:00:00Z").getUTCDay()] : "on " + day(iso);
+        // (Easy read: the whole date, so "Friday" is never a guess at which one)
+        return n > 1 && n < 7 && !easy() ? "on " + DAYS[new Date(iso + "T12:00:00Z").getUTCDay()] : "on " + day(iso);
       };
       var btn = function (label, a, v, cls) { return '<button type="button" class="btn ' + (cls || "") + '" data-a="' + a + '"' + (v !== undefined ? ' data-v="' + E(v) + '"' : "") + ">" + E(label) + "</button>"; };
       var nameOf = function (d, id) { return id ? B.accName(d, id).replace(/ account$/, "") : ""; };

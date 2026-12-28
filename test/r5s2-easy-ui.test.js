@@ -1,0 +1,32 @@
+// Round 5 sweep 2: Sophie's phone in Easy read, 360px. Made-up household only.
+// - A date in the week ahead is written in full ("Friday 1 January"), never a bare "Friday" (the check-in's week ahead,
+//   the IOU card); without Easy read the short "Friday" stays.
+let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
+const {chromium} = pw, links = require("./.links.json");
+let fails = 0, passes = 0;
+const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console.log("FAIL", name, info !== undefined ? JSON.stringify(info).slice(0, 700) : ""); };
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const open = async (who, day, easy, size) => {
+      const ctx = await browser.newContext({viewport: {width: 360, height: 740}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date(day + "T12:00:00Z"));
+      await p.goto(links[who]); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(([on, size]) => { if (size) { BudgieApp.S.prefs.size = size; BudgieApp.S.prefs._local = true; } const i = document.createElement("input"); i.type = "checkbox"; i.dataset.c = "toggle"; i.dataset.v = "easy"; i.checked = on; i.style.display = "none"; document.querySelector("#main").appendChild(i); i.dispatchEvent(new Event("change", {bubbles: true})); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); }, [easy, size]);
+      await p.waitForTimeout(300);
+      return {ctx, p, errors};
+    };
+    const text = async (p, scr) => { await p.evaluate(s => BudgieApp.go(s), scr); await p.waitForTimeout(250); return p.locator("#main").innerText(); };
+    // Wednesday 30 December: the bills share goes on Friday 1 January
+    let S = await open("sophie", "2026-12-30", true), t = await text(S.p, "checkin");
+    ok("Easy read check-in: the week ahead says Friday 1 January, not just Friday", /Bills share to Ethan\nFriday 1 January( 2027)?\n/.test(t), t.slice(t.indexOf("The week ahead"), t.indexOf("The week ahead") + 80));
+    ok("no errors", S.errors.length === 0, S.errors); await S.ctx.close();
+    // without Easy read, the week's short day name stays
+    S = await open("sophie", "2026-12-30", false); t = await text(S.p, "checkin");
+    ok("without Easy read the check-in still says Friday", /Bills share to Ethan\nFriday\n/.test(t), t.slice(t.indexOf("The week ahead"), t.indexOf("The week ahead") + 80));
+    await S.ctx.close();
+  } finally { await browser.close(); }
+  console.log("r5s2-easy-ui: " + passes + " passed, " + fails + " failed");
+  process.exit(fails ? 1 : 0);
+})();
