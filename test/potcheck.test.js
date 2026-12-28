@@ -415,5 +415,23 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   B.byBalance(was);
 }
 
+// --- EARLY (round 3): pay that looks like it came early (not said to be the pay yet) is next pay month's. Pots keeps it in
+// Main; Plan's next payday counted it twice, as the pay and again as "Left in Main account from last month £2,400"
+{
+  const was = B.byBalance(); B.byBalance(true);
+  const mk = early => { const t = fixture(); t.loans = [];
+    const bal = {"e-main": 900, "e-bills": 1700, "e-food": 120, "e-car": 40, "e-emergency": 400};
+    Object.keys(bal).forEach((a, i) => t.valuations.push({id: "bk-" + a + "-2026-12-21", account: a, date: "2026-12-21", amount: bal[a], updated: 10 + i}));
+    if (early) t.transactions.push({id: "bk-monzo-early", bankId: "early", person: "ethan", date: "2026-12-22", amount: -2400, account: "e-main", note: "ACME LTD"});
+    return B.load(t, "2026-12-22"); };
+  const plan = db => { const pc = B.potCheck(db, "ethan", "2026-12-22"); return {pc, pl: B.planFor(db, "ethan", B.nextPeriod(db, "ethan", pc.period))}; };
+  const a = plan(mk(false)), b = plan(mk(true));
+  ok("EARLY: Pots keeps the early pay in Main", acc(b.pc, "e-main").needs.some(n => n.kind === "early" && near(n.amount, 2400)) && near(b.pc.spare, a.pc.spare), acc(b.pc, "e-main").needs);
+  ok("EARLY: Plan's next payday counts the pay once", near(b.pl.left === undefined ? B.kinds(b.pl.lines).left : b.pl.left, a.pl.left === undefined ? B.kinds(a.pl.lines).left : a.pl.left) && !b.pl.lines.some(l => l.leftover && l.amount > 2000), b.pl.lines.filter(l => l.kind === "in").map(l => [l.name, l.amount]));
+  const rem = pl => (pl.lines.find(l => l.remainder) || {}).amount;
+  ok("EARLY: and whatever is left is the same as without it", near(rem(b.pl), rem(a.pl)), [rem(a.pl), rem(b.pl)]);
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

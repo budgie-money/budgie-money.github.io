@@ -1088,7 +1088,10 @@
       // what you owe your partner when the period starts stays in the main account (where settling up happens), rather
       // than counting as left over: so settling up after payday doesn't take it from this month's budgets
       owe = partnerOf(db, p) && !first ? Math.max(0, -owedAt(db, p, dayBefore)) : 0; keepBud = keepOf;
-      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe : 0); };
+      // (and in Budgie 2, pay that looks like it came early, not said to be the pay yet, is next pay month's: the pay is
+      // counted once, as the pay, as Pots keeps it in Main for then)
+      var earlyKeep = dict(); if (db.byBalance) earlyPayIn(db, p, dayBefore).forEach(function (e) { earlyKeep[e.account] = round((earlyKeep[e.account] || 0) + e.amount); });
+      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe : 0) + (earlyKeep[accId] || 0); };
       // moves still on the To do count as done, so a forgotten tick doesn't ask for the money twice;
       // but a balance checked on or after the move already includes it, so that side is left alone
       var vd=dict(),vbank=dict(),vtime=dict();db.valuations.forEach(function(v){if(v.date<=dayBefore&&(v.date>(vd[v.account]||"")||v.date===vd[v.account]&&(+v.updated||0)>=(vtime[v.account]||0))){vd[v.account]=v.date;vtime[v.account]=+v.updated||0;vbank[v.account]=/^bk-/.test(String(v.id));}});
@@ -2487,6 +2490,25 @@
   // money into the main account first. spare: what the main account has after everything it has to cover and every move.
   // waiting: payday's pay hasn't landed yet (nothing is asked for until it has).
   var PC_MIN = 1;   // pounds: a difference smaller than this isn't worth a move
+  // pay-sized money in, in the days before payday, that hasn't been said to be the pay or not (Home asks): [{x, account,
+  // amount}]. It's next pay month's, so neither the pot check nor Plan counts it as this month's spare money
+  function earlyPayIn(db, p, date) {
+    var main = mainOf(db, p), out = [], seen = dict();
+    db.income.forEach(function (i) {
+      if (i.person !== p || !toBool(i.isPay)) return;
+      occurrences(db, i, addDays(date, -12), addDays(date, 13)).forEach(function (o) {
+        if (o.paid || o.date <= date) return;
+        if ((db.byItem.exceptions[i.id] || []).some(function (x) { return x.date === o.orig && (/paid/i.test(String(x.action || "")) || /-early-/.test(String(x.id))); })) return;
+        var acc = i.account || main;
+        db.transactions.forEach(function (x) {
+          if (x.person !== p || !(+x.amount < 0) || x.budget || x.incomeReceipt || (x.account || main) !== acc || x.date > date || x.date < addDays(o.date, -12)) return;
+          if (Math.abs(-x.amount - o.amount) > o.amount * 0.15 || setting(db, p, "earlypay.no." + x.id, "")) return;
+          out.push({x: x, account: acc, amount: -x.amount});
+        });
+      });
+    });
+    return out;
+  }
   function potCheck(db, p, date) { return memo(db, "pc|" + p + "|" + date, function () { return pc0(db, p, date); }, function () { db.pcBusy = (db.pcBusy || 0) + 1; return null; }); }
   // the bank reads this person's main account, so a move is done when the bank shows it and there's nothing to tick in
   // Budgie. One rule for Home, Payday and the emails. Its last reading has to be recent (within the last 3 days): a bank
@@ -2611,19 +2633,7 @@
     if (cfg && +cfg.buffer > 0) add(main, "Kept in the main account as a buffer", +cfg.buffer, {kind: "buffer"});
     // pay-sized money in, days before payday, that hasn't been said to be the pay or not: it's next pay month's, so it
     // isn't spare (Home asks whether the pay came early)
-    db.income.forEach(function (i) {
-      if (i.person !== p || !toBool(i.isPay)) return;
-      occurrences(db, i, addDays(date, -12), addDays(date, 13)).forEach(function (o) {
-        if (o.paid || o.date <= date) return;
-        if ((db.byItem.exceptions[i.id] || []).some(function (x) { return x.date === o.orig && (/paid/i.test(String(x.action || "")) || /-early-/.test(String(x.id))); })) return;
-        var acc = i.account || main;
-        db.transactions.forEach(function (x) {
-          if (x.person !== p || !(+x.amount < 0) || x.budget || x.incomeReceipt || (x.account || main) !== acc || x.date > date || x.date < addDays(o.date, -12)) return;
-          if (Math.abs(-x.amount - o.amount) > o.amount * 0.15 || setting(db, p, "earlypay.no." + x.id, "")) return;
-          add(acc, "Looks like next month's pay, in early on " + nice(x.date), -x.amount, {kind: "early", item: x.id});
-        });
-      });
-    });
+    earlyPayIn(db, p, date).forEach(function (e) { add(e.account, "Looks like next month's pay, in early on " + nice(e.x.date), e.amount, {kind: "early", item: e.x.id}); });
     // each account's need against what it has (a pot and the pot keeping its money are one pot of money)
     // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
     // (so money due in before a bill covers it, but not one due before it)
