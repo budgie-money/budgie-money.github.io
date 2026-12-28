@@ -1089,5 +1089,19 @@ const B2 = require("../engine.js");
   ok("BUSY: a sheet held too long says so in plain words, and nothing was saved", r.ok === false && /^Your sheet is busy for a moment/.test(r.error) && !/Lock timeout/.test(r.error) && !g.readTable_("transactions").rows.some(x => x.id === "busy-1"), r);
 }
 
+// Caledonite's "left for fun" is what Home says is left: when even the moves can't cover everything, Home cuts what's
+// left to what's really there, and the calendar mustn't still offer the plan's money
+{
+  const G = makeEnv(), g = G.ctx, cl = (b) => JSON.parse(g.handle_(b).text), T0 = g.Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd");
+  g.setup(); const f2 = fixture();
+  f2.valuations.push({id: "v-low", account: "e-main", date: T0, amount: 30}, {id: "v-low2", account: "e-emergency", date: T0, amount: 0});
+  Object.keys(f2).forEach(t => { if (!G.sheets[t]) return; const sh = G.sheets[t], head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; f2[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  g.CACHE_ = {}; g.setup();
+  const B3 = require("../engine.js"), cal = cl({key: G.props.KEY_ethan, action: "app.calendar"});
+  g.CACHE_ = {}; const db3 = B3.load(g.sync_("ethan", "", true).rows, T0), pc3 = B3.potCheck(db3, "ethan", T0), cov3 = !pc3.waiting && !(pc3.short > 0.004);
+  const home = B3.round(B3.today(db3, "ethan", T0).tiles.filter(x => /fun/i.test(x.name)).reduce((a, x) => a + Math.max(0, cov3 && x.planLeft !== undefined ? x.planLeft : x.left), 0));
+  ok("CAL: short of money, the calendar's fun money is Home's, not the plan's", pc3.short > 0 && cal.fun && Math.abs(cal.fun.left - home) < 0.005 && cal.fun.names.indexOf("Fun") >= 0, {fun: cal.fun, home, short: pc3.short});
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

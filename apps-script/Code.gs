@@ -767,8 +767,12 @@ function appCalendar_(me, snap) {
   });
   var fun = null;
   try {
-    var per = Budgie.periodAt(db, me, today), plan = Budgie.planFor(db, me, per), st = Budgie.budgetState(db, me, per), left = 0, names = [];
-    (plan.lines || []).forEach(function (l) { if (l.kind !== "spend" || !CAL_FUN_RE_.test(l.name || "")) return; var x = st[l.id]; if (!x) return; left += Math.max(0, +x.left || 0); names.push(l.name); });
+    // (what Home says is left in those areas: the plan's money, cut to what's really there when even the moves can't
+    // cover everything, so the calendar never offers fun money Home doesn't)
+    var per = Budgie.periodAt(db, me, today), t = Budgie.today(db, me, today), left = 0, names = [], pc = null;
+    try { pc = Budgie.potCheck(db, me, today); } catch (e) { pc = null; }
+    var covered = pc && !pc.waiting && !(pc.short > 0.004);
+    (t.tiles || []).forEach(function (x) { if (!/^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") || !CAL_FUN_RE_.test(x.name || "")) return; left += Math.max(0, +(covered && x.planLeft !== undefined ? x.planLeft : x.left) || 0); names.push(String(x.name).replace(/ \(what's left\)/, "")); });
     if (names.length) fun = {left: Math.round(left * 100) / 100, names: names, until: per.next || null};
   } catch (e) { fun = null; }
   return {ok: true, person: me, name: (Budgie.person(db, me) || {}).name || me, days: days, fun: fun, synced: snap.at};
