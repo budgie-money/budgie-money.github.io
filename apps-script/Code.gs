@@ -272,7 +272,9 @@ function settleRetag_(me, b) {
   }
   if (b.as === "shop") {
     var x = byId_("transactions", String(b.tx || ""));
-    if (!x || toBoolCell_(x.deleted) || x.person !== s.to) return {ok: false, error: "Choose a payment " + s.to + " made"};
+    // (only one the caller can see in Budgie: their partner's private payment can't be split, and so shown to them,
+    // with a guessed or remembered id. The refusal is the same as for one that isn't there, so it says nothing either)
+    if (!x || toBoolCell_(x.deleted) || x.person !== s.to || (x.person !== me && !canSee_(me, "transactions", x, sharingOf_(x.person)))) return {ok: false, error: "Choose a payment " + s.to + " made"};
     if (!(+x.amount > amt + 0.004)) return {ok: false, error: "Their part has to be less than the payment"};
     var sid = "part-" + String(x.id).replace(/[^A-Za-z0-9_-]/g, "").slice(-40), who = byId_("people", s.from) || {};
     put("splits", {id: sid, name: (x.note || "A payment") + " (" + (who.name || s.from) + " paid " + money(amt) + ")", shares: s.from + "=" + amt, notes: "Their part of one payment, put right in Budgie", deleted: ""});

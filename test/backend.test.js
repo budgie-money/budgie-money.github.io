@@ -1059,6 +1059,12 @@ const B2 = require("../engine.js");
   // their part of a shop
   cl({key: kE2, ops: [{op: "put", table: "transactions", row: {id: "tx-shop", date: "2026-12-19", person: "ethan", amount: 60, budget: "e-fun", account: "e-main", note: "Big shop"}}]});
   cl({key: kS2, ops: [{op: "put", table: "settlements", row: {id: "set-x47", date: "2026-12-19", from: "sophie", to: "ethan", amount: 35, key: "share:s-to-e-bills@2027-01-01", note: "Bills share"}}]});
+  // (his shop is private to him: she can't split it, and so see it, by its id; the answer is the same as for one that isn't there)
+  const priv = cl({key: kS2, action: "settle.retag", id: "set-x47", as: "shop", tx: "tx-shop"});
+  g.CACHE_ = {};
+  ok("retag shop: she can't split a private payment of his she can't see", priv.ok === false && priv.error === cl({key: kS2, action: "settle.retag", id: "set-x47", as: "shop", tx: "nope"}).error && !g.allTables_().transactions.find(x => x.id === "tx-shop").split && !g.allTables_().splits.some(x => /^part-/.test(x.id)), priv);
+  // once he shares each payment, she sees it and can say her payment was her part of it
+  cl({key: kE2, ops: [{op: "put", table: "settings", row: {id: "ethan:share.payments", person: "ethan", key: "share.payments", value: "true"}}]});
   r = cl({key: kS2, action: "settle.retag", id: "set-x47", as: "shop", tx: "tx-shop"});
   g.CACHE_ = {}; t = g.allTables_(); db2 = B2.load(t, "2026-12-20");
   const shop = t.transactions.find(x => x.id === "tx-shop");
