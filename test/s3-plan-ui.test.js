@@ -21,6 +21,12 @@ const open = async (browser, who, date) => {
       const rows = await p.evaluate(() => [...document.querySelectorAll(".n-ledger tr")].map(r => r.innerText.replace(/\s+/g, " ").trim()));
       const back = rows.filter(r => /pay.* back/i.test(r) && /28 Dec/.test(r));
       ok(who + ": the repayment on the 28th is in the next two weeks once", back.length === 1, rows);
+      // the payday card: what comes in (pay, and your partner's shares and repayments) adds up to what goes out
+      const tots = await p.evaluate(() => { const o = {}; document.querySelectorAll(".n-ledger tr.tot").forEach(r => { const c = r.querySelectorAll("td"); o[c[0].innerText.trim()] = +c[1].innerText.replace(/[£,]/g, ""); }); return o; });
+      const out = ["Bills", "To spend", "Saving"].reduce((t, k) => t + (tots[k] || 0), 0);
+      ok(who + ": payday says what comes in, and it adds up to what goes out", tots["Coming in"] > 0 && Math.abs(tots["Coming in"] - out) < 0.01, tots);
+      const inRows = await p.evaluate(() => [...document.querySelectorAll(".n-ledger")][0].innerText);
+      ok(who + ": what comes in lists more than pay", /Pay/.test(inRows) && inRows.split("\n").length > 2, inRows);
       ok(who + ": no errors", p.errors.length === 0, p.errors);
       await p.ctx.close();
     }
