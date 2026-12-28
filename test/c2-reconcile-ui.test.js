@@ -14,6 +14,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
       await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
       await p.goto(links[who]); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      // (a £135 boiler part paid from Sophie's Main makes the day short: round 4 found that without it she isn't)
+      if (who === "sophie") { await p.evaluate(() => BudgieApp.put("transactions", {id: "r4-boiler", date: "2026-12-27", person: "sophie", amount: 135, note: "Boiler part", account: "s-main"}, true)); await p.evaluate(() => BudgieApp.sync()); await p.waitForFunction(() => !BudgieApp.S.syncing); }
       await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(200);
       const home = await p.evaluate(() => { const r = {}; document.querySelectorAll(".n-ar").forEach(x => r[x.querySelector(".k").innerText.trim()] = x.querySelector(".v").innerText.trim()); return r; });
       const cut = await p.evaluate(w => Budgie.today(BudgieApp.db(), w, "2026-12-28").tiles.some(x => x.notThere > 0.004), who);

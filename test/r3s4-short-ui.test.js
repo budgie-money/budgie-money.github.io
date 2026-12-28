@@ -22,9 +22,11 @@ const open = async (browser, who, width) => {
       const {ctx, p, errors} = await open(browser, "sophie", width);
       await p.evaluate(() => {
         const A = BudgieApp;
-        A.put("valuations", {id: "r3su-v1", account: "s-main", date: "2026-12-29", amount: 2400}); A.put("valuations", {id: "r3su-v2", account: "s-rent", date: "2026-12-29", amount: 640}); A.put("valuations", {id: "r3su-v3", account: "s-savings", date: "2026-12-29", amount: 250});
+        A.put("valuations", {id: "r3su-v1", account: "s-main", date: "2026-12-29", amount: 2200}); A.put("valuations", {id: "r3su-v2", account: "s-rent", date: "2026-12-29", amount: 640}); A.put("valuations", {id: "r3su-v3", account: "s-savings", date: "2026-12-29", amount: 250});
         A.put("transactions", {id: "r3su-x1", date: "2026-12-29", person: "sophie", amount: 60.35, note: "Shop", budget: "s-food", account: "s-main"});
       });
+      // (sent to the sheet, so Ethan's Sophie tab, worked out there, has them too)
+      await p.evaluate(() => BudgieApp.sync()); await p.waitForFunction(() => !BudgieApp.S.syncing);
       await easy(p, true); await p.waitForTimeout(250);
       const st = await p.evaluate(() => {
         const hero = document.querySelector(".n-status"), f = [...hero.querySelectorAll(".n-fact")].find(x => /Left to spend/.test(x.innerText));
@@ -38,7 +40,10 @@ const open = async (browser, who, width) => {
       ok(tag + "Left to spend is the areas' money less exactly what's short", Math.abs(money(st.left) - (st.plan - st.short)) < 0.011, st);
       ok(tag + "the areas add up to Left to spend", Math.abs(st.areas - money(st.left)) < 0.011, st);
       ok(tag + "the line under says Left to spend already takes it off", /Left to spend already takes it off, so keep to that until payday\./.test(st.sub), st.sub);
-      shown = money(st.left);
+      // (Ethan's Sophie tab is worked out on the sheet for its own today, the real date, not this page's clock: what her
+      // Home says on that day, worked out on her phone, is what the tab should show)
+      const real = new Date().toLocaleDateString("en-CA", {timeZone: "Europe/London"});
+      shown = await p.evaluate(day => { const sm = Budgie.summary(BudgieApp.db(), "sophie", day); return Budgie.round((sm.leftToSpend || 0) + (sm.unplannedLeft || 0)); }, real);
       ok(tag + "no errors", errors.length === 0, errors); await ctx.close();
     }
     // Ethan's Sophie tab: the same figure

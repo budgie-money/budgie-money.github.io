@@ -19,7 +19,10 @@ for (const easy of [false, true]) {
   const m = c.exSundayModel_(v, "sophie", day, easy), sec = m.sections.filter(x => x.title === "Things to do")[0];
   ok("Sunday email" + (easy ? " (Easy read)" : "") + ": it's listed", sec.rows.some(r => /Pay Ethan £22\.50/.test(r.label)));
   ok("Sunday email" + (easy ? " (Easy read)" : "") + ": says where to find it", /What you owe Ethan is in Money owed\. Find it under More\./.test(sec.note), sec.note);
-  ok("Sunday email" + (easy ? " (Easy read)" : "") + ": the move is still on Home, with Home's button for one", /see this on Home, and tap \u201cI've done it\u201d once it's done\./.test(sec.note) === false && /see these on Home, and tap \u201cI've done it\u201d once the move is done\./.test(sec.note), sec.note);
+  // (one move: Sophie isn't short before payday, as the side money still to come in pays for that part of her Fun; the
+  // round 4 fuzzer found that "£135 short" was never so)
+  ok("Sunday email" + (easy ? " (Easy read)" : "") + ": the move is still on Home, with Home's button for one", /see this on Home, and tap \u201cI've done it\u201d once it's done\./.test(sec.note), sec.note);
+  ok("Sunday email" + (easy ? " (Easy read)" : "") + ": no false shortfall", !sec.rows.some(r => /short before payday/.test(r.label)), sec.rows.map(r => r.label));
 }
 // a reminder with only what's owed in it
 const only = c.exTodoModel_({name: "Sophie"}, [owed], false, 0).sections[0].note;

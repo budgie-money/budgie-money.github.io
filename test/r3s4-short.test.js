@@ -17,9 +17,10 @@ const day = (date, main, paid) => {
   const left = tiles.reduce((s, x) => s + Math.max(0, x.left), 0), plan = tiles.reduce((s, x) => s + Math.max(0, x.planLeft !== undefined ? x.planLeft : x.left), 0);
   return {db, pc, td, left, plan};
 };
-// the repayment due yesterday isn't in: short
+// the repayment due yesterday isn't in, and Main has less: short (with £2,400 in Main it isn't: the side money still to
+// come on 31 December pays for that part of Fun, round 4's fuzzer found)
 {
-  const r = day("2026-12-29", 2400, false);
+  const r = day("2026-12-29", 2200, false);
   ok("the pot check is short", r.pc.short > 0.004, r.pc.short);
   ok("what's left is cut by what the pot check says is short, no more", near(r.plan - r.left, r.pc.short), {plan: r.plan, left: r.left, short: r.pc.short});
   const sm = B.summary(r.db, "sophie", "2026-12-29");

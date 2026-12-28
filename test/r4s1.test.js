@@ -158,5 +158,25 @@ const tiny = (accounts, more) => Object.assign({
   ok("FBKEEP: what's more than the gym's covers Main", (pc2.moves.find(m => m.from === "a-save") || {}).amount === 100 && pc2.short === 100, [pc2.moves.map(m => [m.from, m.to, m.amount]), pc2.short]);
 }
 
+// LATERIN. "Whatever is left" counts the money still to come in before payday (side money, a regular payment from your
+// partner); that part of it is only needed once the money lands, so Pots doesn't call the pay month short. Before, the
+// made-up Sophie was "£160 short before payday" on payday (Fun cut to £717.50) and "£135 short" on her repayment day,
+// until her £200 side money came in on the last working day; the Sunday email said so too.
+{
+  for (const [day, inDay] of [["2026-11-27", "2026-11-30"], ["2026-12-28", "2026-12-31"]]) {
+    const db = B.load(fixture(), day), pc = B.potCheck(db, "sophie", day), T = B.today(db, "sophie", day), fun = T.tiles.find(x => x.mode === "remainder");
+    ok("LATERIN: " + day + ": not short", !(pc.short > 0.004) && T.status !== "Short", [pc.short, T.status]);
+    ok("LATERIN: " + day + ": all of Fun is there to spend", !(fun.notThere > 0.004), fun);
+    const part = pc.accounts.find(r => r.id === "s-main").needs.find(n => n.lands);
+    ok("LATERIN: " + day + ": the part the side money pays for is needed from when it lands", !!part && part.date === inDay && part.amount === 200, pc.accounts.find(r => r.id === "s-main").needs);
+  }
+  // (once it has landed, nothing's left waiting for it)
+  const db = B.load(fixture(), "2026-11-30"), need = B.potCheck(db, "sophie", "2026-11-30").accounts.find(r => r.id === "s-main").needs;
+  ok("LATERIN: once it's in, Fun's left is one need again", need.filter(n => /^Fun left/.test(n.what)).length === 1 && !need.some(n => n.lands), need);
+  // (and a real shortfall is still said: a £135 boiler part paid from Main)
+  const t = fixture(); t.transactions.push({id: "li-boiler", date: "2026-12-27", person: "sophie", amount: 135, note: "Boiler part", account: "s-main"});
+  ok("LATERIN: a real shortfall is still said", B.potCheck(B.load(t, "2026-12-28"), "sophie", "2026-12-28").short === 135);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

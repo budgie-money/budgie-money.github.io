@@ -2609,9 +2609,22 @@
     if (payPending(db, p, per, date)) { out.waiting = true; return out; }
     // budgets: what's left to spend this pay period stays where the budget spends from
     var st = budgetState(db, p, per);
+    // (money still to come into an account before payday that isn't pay: other income, and regular payments from your
+    // partner, by day; the same as the money coming in below)
+    var laterIn = function (acc) {
+      var l = [], each = function (it) { occurrences(db, it, date, per.next).forEach(function (o) { if (!o.paid && !o.skipped && o.date > date && o.amount > 0) l.push({date: o.date, amount: +o.amount}); }); };
+      db.income.forEach(function (i) { if (i.person === p && !toBool(i.isPay) && String(i.unit || "month") !== "once" && (i.account || main) === acc) each(i); });
+      db.transfers.forEach(function (t) { if (t.to === p && t.from !== p && (t.toAccount || main) === acc) each(t); });
+      return l.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+    };
     Object.keys(st).forEach(function (id) {
       var s = st[id], b = s.budget; if (!b || !isSpend(db, b) || (s.period && s.period.start !== per.start)) return;
-      if (s.left > 0.004) add(b.account || main, b.name + " left to spend", s.left, {kind: "budget", item: b.id});
+      if (!(s.left > 0.004)) return;
+      // ("whatever is left" is worked out from all the pay month's money, the money still to come in before payday too: the
+      // part of it that money pays for is only needed once it has landed, so it never makes the pay month look short)
+      var acc = b.account || main, rest = s.left;
+      if (b.mode === "remainder") laterIn(acc).forEach(function (o) { var part = round(Math.min(rest, o.amount)); if (!(part > 0.004)) return; add(acc, b.name + " left to spend", part, {kind: "budget", item: b.id, date: o.date, lands: true}); rest = round(rest - part); });
+      add(acc, b.name + " left to spend", rest, {kind: "budget", item: b.id});
     });
     // a payment logged for a day still to come before payday: what's left in its budget already has it taken off, but
     // the money hasn't gone yet, so it waits where it's paid from (with what's owed on a card, for a card), and the pot
@@ -2698,7 +2711,8 @@
     // what an account needs is the most it has to have paid out by any day before payday, less what's come in by then
     // (so money due in before a bill covers it, but not one due before it)
     var peak = function (lines) {
-      var ls = lines.slice().sort(function (x, y) { var dx = x.date || date, dy = y.date || date; return dx < dy ? -1 : dx > dy ? 1 : (x.amount < 0) - (y.amount < 0); });
+      // (on one day, what's only needed once money lands comes after it)
+      var ls = lines.slice().sort(function (x, y) { var dx = x.date || date, dy = y.date || date; return dx < dy ? -1 : dx > dy ? 1 : (x.lands ? 1 : 0) - (y.lands ? 1 : 0) || (x.amount < 0) - (y.amount < 0); });
       var run = 0, top = 0; ls.forEach(function (n) { run += n.amount; if (run > top) top = run; }); return round(top);
     };
     list.forEach(function (r) { r.need = peak(r.needs); r.diff = round(r.has - r.need); });

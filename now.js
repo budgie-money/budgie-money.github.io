@@ -747,7 +747,7 @@
       function ledger(r) {
         var keep = r.role === "main" && r.keep !== undefined, saves = keep ? r.needs.filter(function (n) { return n.kind === "save"; }) : [];
         var lines = r.needs.filter(function (n) { return saves.indexOf(n) < 0; }).sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
-        var rows = collapse(lines).map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.many ? day(n.date) + " to " + day(n.until) : (n.late ? "Was due " : "Due ") + day(n.date)) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
+        var rows = collapse(lines).map(function (n) { return "<tr><td>" + E(n.what) + (n.date && n.kind !== "in" ? '<span class="sub">' + (n.many ? day(n.date) + " to " + day(n.until) : (n.lands ? "Once the money is in, " : n.late ? "Was due " : "Due ") + day(n.date)) + "</span>" : "") + "</td><td>" + (n.amount < 0 ? "−" + M(-n.amount) : M(n.amount)) + "</td></tr>"; }).join("");
         var sum = B.round(lines.reduce(function (s, n) { return s + n.amount; }, 0)), peak = keep ? r.keep : r.need;
         var out = saves.map(function (n) { return '<tr><td>' + E(n.what) + '<span class="sub">Goes out in the moves</span></td><td>' + M(n.amount) + "</td></tr>"; }).join("");
         return '<table class="n-ledger">' + rows + '<tr class="tot"><td>Needs' + (Math.abs(sum - peak) > 0.005 ? '<span class="sub">The most it has to hold on any one day, as money comes in before some bills</span>' : "") + "</td><td>" + M(peak) + "</td></tr>" + out + "</table>";

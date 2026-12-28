@@ -1,7 +1,8 @@
 // Short before payday is one model (round 3): on Sophie's Home, "£X short before payday" comes off what's left, so
 // "Left to spend" is her areas' whole money less the shortfall, the areas add up to it, and Ethan's Sophie tab says the
 // same. Before, Home said "£135.00 short" beside "Left to spend £2,385.00", which had £200 cut by another model.
-// Made-up household only (the fixture's Sophie is short on 28 December).
+// Made-up household only (the fixture's Sophie, with a £135 boiler part paid from Main, is short on 28 December; round 4:
+// without it she isn't, as the side money still to come on 31 December pays for that part of her Fun).
 let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
 const {chromium} = pw, links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -19,6 +20,8 @@ const pounds = s => +String(s).replace(/[^\d.]/g, "");
       return {ctx, p, errors};
     };
     const s = await open("sophie");
+    await s.p.evaluate(() => BudgieApp.put("transactions", {id: "r4-boiler", date: "2026-12-27", person: "sophie", amount: 135, note: "Boiler part", account: "s-main"}, true)); await s.p.evaluate(() => BudgieApp.sync()); await s.p.waitForFunction(() => !BudgieApp.S.syncing);
+    await s.p.evaluate(() => BudgieApp.go("today")); await s.p.waitForTimeout(250);
     const home = await s.p.evaluate(() => {
       const pc = Budgie.potCheck(BudgieApp.db(), "sophie", "2026-12-28"), T = Budgie.today(BudgieApp.db(), "sophie", "2026-12-28");
       const fact = [...document.querySelectorAll(".n-fact")].find(x => /Left to spend/.test(x.innerText));
