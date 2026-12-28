@@ -1181,6 +1181,11 @@
   SCREENS.debts = function () {
     var d = db(), p = me(), now = todayIso(), html = "", ls = B.loans(d, p, now);
     ls.forEach(function (l) { html += loanCard(l, true); });
+    // (what's owed for shared bills and split payments is money owed too: said here as the partner tab says it, with the
+    // same way to settle it, so this list isn't short of it)
+    var q = partner(), bt = q ? B.between(d, p, now) : null, nm = q ? esc(person(q).name || "your partner") : "";
+    if (bt && (bt.owedToMe > 0.004 || bt.iOwe > 0.004)) html += card('<div class="row"><span style="font-weight:700">Shared bills and payments</span>' + num(M(bt.owedToMe > 0.004 ? bt.owedToMe : bt.iOwe)) + '</div><div class="small muted">' + (bt.owedToMe > 0.004 ? nm + " owes you" : "You owe " + nm) + "</div>" +
+      '<button type="button" class="btn ghost sm" style="margin-top:10px" data-a="settle" data-v="' + (bt.owedToMe > 0.004 ? "in" : "out") + '">' + (bt.owedToMe > 0.004 ? esc(shortName(person(q).name)) + " has paid me" : "I've paid " + esc(shortName(person(q).name))) + "</button>");
     B.accountsOf(d, p).filter(function (a) { return a.kind === "credit"; }).forEach(function (a) { var v = B.balances(d, now)[a.id] || 0; html += card('<div class="row"><span style="font-weight:700">' + esc(a.name) + "</span>" + num(M(-v)) + '</div><div class="small muted">' + esc(a.purpose || "") + "</div>"); });
     return (html || '<p class="empty">No debts or IOUs. Nice.</p>') + '<button type="button" class="btn dash" data-a="new" data-v="loans">Add money owed</button>';
   };
