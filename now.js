@@ -145,6 +145,7 @@
         // an IOU in plain words
         ".n-fact small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--muted)}",
         ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
+        ".n-h3{font-size:16px;font-weight:700;margin:16px 0 0}",
         ".n-iou{display:block;width:100%;text-align:left;color:inherit;font:inherit}.n-st{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--good) 12%,var(--card));color:color-mix(in srgb,var(--good) 78%,var(--ink));white-space:nowrap}",
         ".n-st.bad{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:color-mix(in srgb,var(--bad) 78%,var(--ink))}",
         ".row2{display:flex;align-items:baseline;gap:8px;margin-top:6px}.row2 b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.4px}.row2 span{color:var(--muted);font-size:14px}",
@@ -496,13 +497,40 @@
           var lastPaid = (d.settlements || []).filter(function (s) { return s.loan === l.id && !s.deleted && s.from === l.borrower && s.to === l.lender && !/^loan:.+:out$/.test(String(s.key || "")) && +s.amount > 0 && s.date <= today(); })
             .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
           var what = iouWhat(l, !lender, other);
-          return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") + '<span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
-            '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
+          return '<button type="button" class="card n-iou" data-a="nIou" data-v="' + E(l.id) + '"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") + '<span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
+            '<div class="row2"><b>' + M(l.left) + "</b><span>" + (easy() ? (lender ? "left to come" : "left to pay") : "left of " + M(l.amount)) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
             (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() && !(dd.soon && dd.soon.date === next.date) ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + (dd.soon && dd.soon.date === next.date ? "" : " " + when(next.date)) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
             (lastPaid ? '<p class="n-quiet" style="margin:4px 0 0">Last paid: ' + M(lastPaid.amount) + " " + E(when(lastPaid.date)) + ".</p>" : "") + "</button>";
         }).join("");
       }
+      // one IOU, in its own sheet: what it's for, every payment made with its date, and every one still to come, so it's
+      // plain where it stands without reading the whole partner tab
+      ACT.nIou = function (id) {
+        var d = db(), p = me(), l = (B.loans ? B.loans(d, p, today()) : []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
+        var lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "", dd = iouDue(l, today());
+        // (payments made, as the engine counts them: from the borrower, less anything given back; never the money lent)
+        var made = (d.settlements || []).filter(function (s0) { return s0.loan === l.id && !s0.deleted && !/^loan:.+:out$/.test(String(s0.key || "")) && +s0.amount > 0 && s0.date <= today(); })
+          .map(function (s0) { return {date: s0.date, amount: (s0.from === l.lender && s0.to === l.borrower ? -1 : 1) * (+s0.amount || 0)}; })
+          .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        var plan = (l.plan || []).filter(function (r) { return !r.paid && (+r.amount || 0) > 0.004; });
+        var row = function (what, sub, amount) { return "<tr><td>" + E(what) + (sub ? '<span class="sub">' + E(sub) + "</span>" : "") + "</td><td>" + (amount < 0 ? "−" + M(-amount) : M(amount)) + "</td></tr>"; };
+        var madeRows = made.map(function (x) { return row(day(x.date), x.amount < 0 ? (lender ? "You gave some back" : other + " gave some back") : "", x.amount); }).join("");
+        var planRows = plan.map(function (r) {
+          var n = B.diff(today(), r.date), sub = n === 0 ? "Due today" : n < 0 ? "Was due" : "";
+          return row(day(r.date), sub, +r.amount);
+        }).join("");
+        var paidWord = lender ? "Paid back to you" : "Paid so far", comeWord = lender ? "Still to come" : "Still to pay";
+        var items = (l.items || []).filter(function (x) { return Math.abs(+x.share || 0) > 0.004; });
+        var what = iouWhat(l, !lender, other);
+        A.openSheet("<h2>" + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") +
+          '<div class="row2"><b>' + M(l.left) + "</b><span>" + (lender ? "left to come" : "left to pay") + "</span></div>" +
+          (dd.behind > 0.5 ? '<span class="n-st bad">' + E(M(dd.behind) + " behind") + "</span>" : "") +
+          '<h3 class="n-h3">' + paidWord + "</h3>" + (madeRows ? '<table class="n-ledger">' + madeRows + '<tr class="tot"><td>In all</td><td>' + M(l.paid) + "</td></tr></table>" : '<p class="n-quiet">Nothing paid yet.</p>') +
+          '<h3 class="n-h3">' + comeWord + "</h3>" + (planRows ? '<table class="n-ledger">' + planRows + '<tr class="tot"><td>In all</td><td>' + M(l.left) + "</td></tr></table>" : '<p class="n-quiet">No dates are set for paying it back.</p>') +
+          (items.length > 1 ? '<h3 class="n-h3">What it\u2019s for</h3><table class="n-ledger">' + items.map(function (x) { return row(x.name, "", +x.share); }).join("") + '<tr class="tot"><td>In all</td><td>' + M(l.amount) + "</td></tr></table>" : "") +
+          '<div class="two fit" style="margin-top:14px">' + btn("Everything with " + other, "go", "partner", "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
       // payday jobs: the moves, one line here, the list in a sheet
       function jobsCard(pc, d) {
         if (pc.waiting) return A.card('<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">Waiting for your pay to land.</b> Nothing to move until it\u2019s in.</p>');
