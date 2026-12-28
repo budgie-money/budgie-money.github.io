@@ -38,6 +38,24 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     issues = [];
     await p.evaluate(() => BudgieApp.sync(false)); await p.waitForFunction(() => !BudgieApp.S.syncing); await p.waitForTimeout(300);
     ok("gone once it's put right", !/Your Google Sheet/.test(await p.locator("#main").innerText()));
+    // the sheet's layout needs putting right (a heading renamed by hand): the sync stops, and Home keeps working from this
+    // phone's copy, with the same figures, and says so
+    const before = await p.evaluate(() => JSON.stringify(BudgieApp.S.data.tables.transactions || []));
+    const left0 = await p.locator("#main").innerText();
+    const head = {tab: "transactions", kind: "head", text: "The transactions tab has no \u201camount\u201d heading in row 1. Its heading reads \u201cAmount\u201d: change it back to \u201camount\u201d, exactly as written here."};
+    fail = {ok: false, error: "Your Google Sheet needs putting right before Budgie can sync, so nothing was saved or changed. Your changes wait on this phone. " + head.text, sheetIssues: [head]};
+    await p.evaluate(() => BudgieApp.sync(false)); await p.waitForFunction(() => !BudgieApp.S.syncing); await p.waitForTimeout(300);
+    home = await p.locator("#main").innerText();
+    ok("a layout problem is on Home", /Your Google Sheet has one thing to put right/.test(home), home.slice(-400));
+    ok("the phone's copy is kept as it was", before === await p.evaluate(() => JSON.stringify(BudgieApp.S.data.tables.transactions || [])));
+    ok("and Home's figures with it", (left0.match(/£[\d,]+\.\d\d/g) || []).slice(0, 3).join() === (home.match(/£[\d,]+\.\d\d/g) || []).slice(0, 3).join(), [left0.slice(0, 200), home.slice(0, 200)]);
+    await p.locator('#main [data-a="nSheetFix"]').click(); await p.waitForTimeout(300);
+    ok("See says what to change back", /change it back to \u201camount\u201d/.test(await p.locator("#sheets").innerText()));
+    await p.click('#sheets [data-a="sheetclose"]'); await p.waitForTimeout(200);
+    ok("the top says it isn't synced", /Not synced/.test(await p.locator("header, .top, body").first().innerText()));
+    fail = null; issues = [];
+    await p.evaluate(() => BudgieApp.sync(false)); await p.waitForFunction(() => !BudgieApp.S.syncing); await p.waitForTimeout(300);
+    ok("put right: gone, and synced", !/Your Google Sheet/.test(await p.locator("#main").innerText()) && await p.evaluate(() => !BudgieApp.S.lastError));
     // Show and tell never shows it
     issues = [dup];
     await p.evaluate(() => BudgieApp.sync(false)); await p.waitForFunction(() => !BudgieApp.S.syncing);

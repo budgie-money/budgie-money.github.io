@@ -260,8 +260,11 @@ function exSundayModel_(db, p, today, easy) {
   };
 }
 // sends to everyone who has it on; returns who it went to. A person who already had today's isn't sent it again.
+// (the sheet's layout needs putting right, a heading renamed by hand say: the figures would be wrong, so no email goes)
+function exLayoutStop_(what) { var l = typeof sheetLayout_ === "function" ? sheetLayout_() : []; if (l.length) Logger.log("No " + what + " sent: your Google Sheet needs putting right first. " + l.map(function (x) { return x.text; }).join(" ")); return l.length > 0; }
 function exSendSunday_(today) {
   CACHE_ = {};
+  if (exLayoutStop_("Sunday email")) return [];
   var list = exRecipients_(), props = PropertiesService.getScriptProperties(), sent = [];
   if (!list.length) { Logger.log("Nobody has the Sunday email turned on, so nothing was sent."); return sent; }
   var snap = snapshot_();
@@ -382,6 +385,7 @@ function exTodoModel_(r, items, banked, onHome) {
 }
 function exSendPots_(today) {
   CACHE_ = {};
+  if (exLayoutStop_("move reminder")) return [];
   var list = exPotRecipients_(), props = PropertiesService.getScriptProperties(), sent = [];
   if (!list.length) return sent;
   var snap = snapshot_();
@@ -573,6 +577,7 @@ function exYearReviewCheck_(today) {
   if (Budgie.diff(tys, today) >= EXTRAS_REVIEW_DAYS) return sent;
   var done = exTaxYearStart_(Budgie.addDays(tys, -1)), year = done.slice(0, 4);
   CACHE_ = {};
+  if (exLayoutStop_("tax-year round-up")) return sent;
   var list = exRecipients_(), props = PropertiesService.getScriptProperties(), snap = null;
   list.forEach(function (r) {
     var k = "YEAR_REVIEW_" + r.id; if (+(props.getProperty(k) || 0) >= +year) return;

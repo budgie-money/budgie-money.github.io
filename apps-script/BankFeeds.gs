@@ -888,6 +888,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     CACHE_ = {};
+    // (a tab or heading gone from the sheet: nothing is written until it's put back, and the next read brings it all in)
+    var layout = typeof sheetLayout_ === "function" ? sheetLayout_() : [];
+    if (layout.length) throw bankErr_("sheet", "Budgie didn't save what your bank shows, because your Google Sheet needs putting right first: " + layout[0].text);
     var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), db = Budgie.load(allTables_(), today);
     var provider = data.provider, label = BANK_NAMES_[provider], main = Budgie.mainOf(db, p), st = Budgie.startOf(db, p), D = Budgie;
     var extKind = {}; data.accounts.forEach(function (a) { extKind[a.extId] = a.kind; });

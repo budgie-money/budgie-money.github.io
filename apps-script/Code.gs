@@ -164,7 +164,9 @@ function ensureTab_(ss, t) {
   var cols = SCHEMA[t].concat(t === "meta" ? [] : COMMON), sh = ss.getSheetByName(t);
   if (!sh) { sh = ss.insertSheet(t); sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#E3ECF5"); sh.setFrozenRows(1); sh.getRange(1, 1).setNote(HELP[t] || ""); return sh; }
   var head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
-  cols.forEach(function (c) { if (head.indexOf(c) < 0) { sh.getRange(1, head.length + 1).setValue(c).setFontWeight("bold").setBackground("#E3ECF5"); head.push(c); } });
+  // (not one that's there already but for its capitals or spaces, "Amount" say: that's a heading to change back, and
+  // sheetLayout_ says so, rather than a new empty column that would count every payment as £0)
+  cols.forEach(function (c) { if (head.indexOf(c) < 0 && !head.some(function (h) { return h && headKey_(h) === headKey_(c); })) { sh.getRange(1, head.length + 1).setValue(c).setFontWeight("bold").setBackground("#E3ECF5"); head.push(c); } });
   return sh;
 }
 
@@ -194,7 +196,7 @@ function handle_(b) {
     if (b.action === "app.calendar") {
       if (app && !(rule.actions || {})["app.calendar"]) return notAllowed();
       lock.waitLock(25000); locked = true;
-      var csnap; try { csnap = snapshot_(); } finally { lock.releaseLock(); locked = false; }
+      var csnap; try { var lay1 = sheetLayout_(); if (lay1.length) throw sheetStop_(lay1); csnap = snapshot_(); } finally { lock.releaseLock(); locked = false; }
       var cal = appCalendar_(me, csnap); cal.keyType = keyType; return json_(cal);
     }
     // linking other apps: only with a person's own full key
@@ -212,7 +214,7 @@ function handle_(b) {
     // putting right what a payment between you two was for (settle.retag): the sheet does it, as a bank row's key is the bank's
     if (b.action === "settle.retag") {
       lock.waitLock(25000); locked = true; var sr;
-      try { ensureSchema_(); sr = settleRetag_(me, b); if (sr.ok) SpreadsheetApp.flush(); } finally { lock.releaseLock(); locked = false; }
+      try { ensureSchema_(); var lay0 = sheetLayout_(); if (lay0.length) throw sheetStop_(lay0); sr = settleRetag_(me, b); if (sr.ok) SpreadsheetApp.flush(); } finally { lock.releaseLock(); locked = false; }
       sr.keyType = keyType; return json_(sr);
     }
     var applied = [], rejected = [], snap;
@@ -221,6 +223,7 @@ function handle_(b) {
     lock.waitLock(25000); locked = true;
     try {
       ensureSchema_();
+      var layout = sheetLayout_(); if (layout.length) throw sheetStop_(layout);
       if (Array.isArray(b.ops) && b.ops.length) { var res = applyOps_(me, b.ops, app); applied = res.applied; rejected = res.rejected; if (applied.length) SpreadsheetApp.flush(); }
       dateUndated_(Date.now());
       snap = snapshot_();
@@ -237,6 +240,8 @@ function handle_(b) {
     // (the other phone, or the bank being read, held the sheet for longer than this could wait: nothing was saved, and the
     // phone keeps its changes and sends them again, so it says so in plain words, not Google's)
     if (/^(Exception: )?Lock timeout/i.test(msg)) msg = BUSY_;
+    // (the sheet's layout needs putting right: each thing, for Home's Needs you, which works from this phone's copy meanwhile)
+    if (err && err.sheetLayout) return json_({ok: false, error: msg, sheetIssues: err.sheetLayout.slice(0, SHEET_ISSUES_MAX_)});
     return json_({ok: false, error: msg});
   }
 }
@@ -367,6 +372,36 @@ function readTable_(t) {
 var SHEET_ISSUES_MAX_ = 12;
 function colName_(i) { var s = ""; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 function issueOwners_(t, r) { try { return owner_(t, r); } catch (e) { return []; } }
+// What in the sheet's layout Budgie can't work with: a tab or a heading it reads gone (renamed or deleted by hand), a
+// heading there twice, or a column it can't do without that's blank in every row (one renamed, then put back empty by an
+// update). Reading on would count every payment as £0 (a renamed amount heading) or bring back every payment taken off (a
+// renamed deleted heading), and a change from a phone would add the column again beside it. So Budgie stops: nothing is
+// read or written (the phones keep their copy and their changes), the bank feed waits, no email goes, and each of you is
+// told what to put back. Returns [] when the layout is fine.
+var SHEET_CORE_ = {transactions: ["id", "date", "person", "amount"], accounts: ["id", "owner"], people: ["id"], moves: ["id", "date", "person", "amount"], settlements: ["id", "date", "amount"], valuations: ["id", "account", "date", "amount"], income: ["id", "person"], bills: ["id", "person"], budgets: ["id", "person"], loans: ["id"], transfers: ["id"]};
+function headKey_(h) { return String(h === undefined || h === null ? "" : h).replace(/\s+/g, "").toLowerCase(); }
+function sheetLayout_() {
+  var out = [], q = function (x) { return "\u201c" + x + "\u201d"; };
+  Object.keys(SCHEMA).forEach(function (t) {
+    var tab = readTable_(t);
+    if (!tab.sheet) { out.push({tab: t, kind: "tab", text: "The " + t + " tab is missing from your Google Sheet. Put it back with File > Version history in the sheet."}); return; }
+    var head = tab.head || [];
+    SCHEMA[t].concat(t === "meta" ? [] : COMMON).forEach(function (c) {
+      var at = []; head.forEach(function (h, i) { if (h === c) at.push(i); });
+      if (at.length > 1) { out.push({tab: t, kind: "head", text: "The " + t + " tab has " + at.length + " columns headed " + q(c) + " (columns " + at.map(colName_).join(" and ") + "). Rename or delete the one that was added."}); return; }
+      if (at.length) return;
+      var like = head.filter(function (h) { return h && headKey_(h) === headKey_(c); })[0];
+      out.push({tab: t, kind: "head", text: "The " + t + " tab has no " + q(c) + " heading in row 1. " + (like ? "Its heading reads " + q(like) + ": change it back to " + q(c) + ", exactly as written here." : "Put " + q(c) + " back as the heading of its column in row 1. Edit > Undo, or File > Version history, brings back a column deleted by mistake.")});
+    });
+    if (tab.rows.length >= 3) (SHEET_CORE_[t] || []).forEach(function (c) {
+      if (head.indexOf(c) < 0 || tab.rows.some(function (r) { return r[c] !== "" && r[c] !== null && r[c] !== undefined; })) return;
+      out.push({tab: t, kind: "head", text: "The " + q(c) + " column of the " + t + " tab is empty in every row. If it was renamed, put its values back under the " + q(c) + " heading (File > Version history in the sheet shows how it was)."});
+    });
+  });
+  return out;
+}
+var SHEET_STOP_ = "Your Google Sheet needs putting right before Budgie can sync, so nothing was saved or changed. Your changes wait on this phone. ";
+function sheetStop_(layout) { var e = new Error(SHEET_STOP_ + layout[0].text); e.sheetLayout = layout; return e; }
 function sheetIssues_(me) {
   var out = [], mine = function (t, r) { var o = issueOwners_(t, r); return o === null || o.indexOf(me) >= 0; };
   Object.keys(SCHEMA).forEach(function (t) {
@@ -1125,6 +1160,7 @@ function poolFreeze_(db, today) {
 function refreshBudgetTabs() {
   CACHE_ = {};
   try { ensureSchema_(); } catch (e) { Logger.log("Updating the tabs failed: " + (e && e.message || e)); }
+  var layout = sheetLayout_(); if (layout.length) { Logger.log("The budget tabs weren't updated. " + SHEET_STOP_ + layout.map(function (x) { return x.text; }).join(" ")); return; }
   var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), db = Budgie.load(allTables_(), today), ss = ss_();
   try { if (poolFreeze_(db, today)) { CACHE_ = {}; db = Budgie.load(allTables_(), today); } } catch (e) { Logger.log("Recording settled bills months failed: " + (e && e.message || e)); }
   db.people.forEach(function (p) {
