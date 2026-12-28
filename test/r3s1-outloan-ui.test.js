@@ -36,8 +36,14 @@ const idle = p => p.waitForFunction(() => !BudgieApp.S.syncing && !(BudgieApp.S.
     await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(300);
     const home = await p.locator("#main").innerText();
     ok("Home: Paying Dad back, with what's left and the next payment", /Paying Dad back/.test(home) && /£3,600\.00/.test(home) && /Next: £300\.00/.test(home), home.slice(0, 900));
-    const pots = await p.evaluate(() => { const pc = Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-28"), m = pc.accounts.find(r => r.role === "main"); return m.needs.filter(n => /Dad/.test(n.what)).map(n => [n.what, n.amount, n.kind]); });
+    const pots = await p.evaluate(() => { const pc = Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-28"), m = pc.accounts.find(r => r.role === "main"); return m.needs.filter(n => /Dad/.test(n.what) && n.kind !== "lent").map(n => [n.what, n.amount, n.kind]); });
     ok("Pots: Main keeps the repayment due before payday, as a bill", pots.length === 1 && pots[0][1] === 300 && pots[0][2] === "bill" && /Pay Dad back/.test(pots[0][0]), pots);
+    // (combine 3: what Dad lent is kept in Main for the car until the first repayment, as far as Main has it spare, so no
+    // spare-money rule sweeps it to savings; Pots says so in Main's list)
+    const lent = await p.evaluate(() => { const pc = Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-28"); return {lent: pc.lent, line: pc.accounts.find(r => r.role === "main").needs.filter(n => n.kind === "lent").map(n => n.what)}; });
+    ok("Pots: Main keeps what Dad lent, for the car", lent.lent > 0 && lent.line.length === 1 && /Lent by Dad for Car/.test(lent.line[0]), lent);
+    await p.evaluate(() => BudgieApp.go("pots")); await p.waitForTimeout(300);
+    ok("Pots says it in Main's list", await p.evaluate(() => /Lent by Dad for Car, kept for it/.test(document.querySelector("#main").textContent)));
     await p.evaluate(() => BudgieApp.go("plan")); await p.waitForTimeout(300);
     ok("Plan: the next two weeks have the repayment", /Pay Dad back/.test(await p.locator("#main").innerText()));
     await p.evaluate(() => BudgieApp.go("debts")); await p.waitForTimeout(300);

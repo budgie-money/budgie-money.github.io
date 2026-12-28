@@ -1094,7 +1094,9 @@
       // (and in Budgie 2, pay that looks like it came early, not said to be the pay yet, is next pay month's: the pay is
       // counted once, as the pay, as Pots keeps it in Main for then)
       var earlyKeep = dict(); if (db.byBalance) earlyPayIn(db, p, dayBefore).forEach(function (e) { earlyKeep[e.account] = round((earlyKeep[e.account] || 0) + e.amount); });
-      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe : 0) + (earlyKeep[accId] || 0); };
+      // (and money lent by someone outside Budgie that Pots keeps in Main for what it's for, while it's still kept then)
+      var lentKeep = 0; if (db.byBalance && upcoming) { var pcL = potCheck(db, p, db.today), lentThen = 0; lentFor(db, p, dayBefore).forEach(function (x) { lentThen += x.amount; }); if (pcL && pcL.lent > 0.004) lentKeep = round(Math.min(pcL.lent, lentThen)); }
+      keepOf = function (accId) { return keepBud(accId) + (accId === main ? owe + lentKeep : 0) + (earlyKeep[accId] || 0); };
       // moves still on the To do count as done, so a forgotten tick doesn't ask for the money twice;
       // but a balance checked on or after the move already includes it, so that side is left alone
       var vd=dict(),vbank=dict(),vtime=dict();db.valuations.forEach(function(v){if(v.date<=dayBefore&&(v.date>(vd[v.account]||"")||v.date===vd[v.account]&&(+v.updated||0)>=(vtime[v.account]||0))){vd[v.account]=v.date;vtime[v.account]=+v.updated||0;vbank[v.account]=/^bk-/.test(String(v.id));}});
@@ -2447,6 +2449,20 @@
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
   }
 
+  // money lent to you by someone outside Budgie (Dad's car loan, say) is for what it was lent for, not spare: from the day
+  // it's lent until its first repayment is due (or for 60 days, with no repayments set) it's kept in Main, never swept
+  // to savings. Only as far as Main has it spare, so it can't make anything short; and what's been paid out of Main
+  // since that isn't in a budget or a bill (the car itself, say) is taken to be what it was for, so that much is spent
+  function lentFor(db, p, date) {
+    var out = [], main = mainOf(db, p);
+    db.loans.forEach(function (l) {
+      if (l.borrower !== p || !outsider(db, l.lender) || !isIso(l.date) || l.date > date || !(+l.amount > 0)) return;
+      var until = isIso(l.repayFrom) ? l.repayFrom : addDays(l.date, 60); if (date >= until) return;
+      var used = 0; db.transactions.forEach(function (x) { if (x.person === p && +x.amount > 0 && (x.account || main) === main && !x.budget && !x.isBillPayment && !x.refundOf && x.date >= l.date && x.date <= date) used += +x.amount; });
+      var left = round((+l.amount || 0) - loanPaid(db, l, date) - used); if (left > 0.004) out.push({loan: l, amount: left, who: person(db, l.lender).name, until: until});
+    });
+    return out;
+  }
   // Ordered spare-money rules. All suggestions are read-only; money moves only in the bank.
   function spareRules(db, p, date) {
     var raw = setting(db, p, "spare.rules", ""), cfg;
@@ -2466,6 +2482,7 @@
     var bt = between(db, p, date); reserve += Math.max(0, bt.iOwe || 0);
     db.loans.forEach(function (l) { if (l.lender === p) reserve += Math.max(0, loanPaid(db, l, date) - (+l.amount || 0)); });
     db.loans.forEach(function (l) { if (l.borrower === p) loanPlan(db, l).forEach(function (r) { if (!r.paid && r.date < per.next) reserve += r.left; }); });
+    lentFor(db, p, date).forEach(function (x) { reserve += x.amount; });
     db.transactions.forEach(function (x) { if (x.person !== p || x.amount >= 0 || (x.account || main) !== main || x.date < cfg.since || x.date > date || x.refundOf || x.budget) return; if (x.review || !cfg.oneoff) held -= x.amount; });
     if (!cfg.repayments) db.settlements.forEach(function (s) { if (s.to === p && s.loan && !payout(s) && s.date >= cfg.since && s.date <= date && (s.toAccount || main) === main) held += +s.amount || 0; });
     var prev = prevPeriod(db, p, per);
@@ -2696,6 +2713,14 @@
     if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
       var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
+    // money lent by someone outside Budgie stays in Main for what it was lent for, as far as Main has it spare: it's never
+    // swept to savings as spare, and it can't make anything short
+    out.lent = 0;
+    lentFor(db, p, date).forEach(function (x) {
+      var k = round(Math.min(x.amount, Math.max(0, avail))); if (k < PC_MIN || !mainRow) return;
+      mainRow.needs.push({what: "Lent by " + x.who + " for " + x.loan.name + ", kept for it", amount: k, kind: "lent", item: x.loan.id});
+      mainRow.need = round(mainRow.need + k); mainRow.diff = round(mainRow.has - mainRow.need); avail = round(avail - k); out.lent = round(out.lent + k);
+    });
     // (a few pounds short isn't worth raiding the fallback pot for, but it's still said)
     out.short = avail < -PC_MIN ? round(-avail) : 0;
     // Main can't pay out more than it has: when it's short, the moves out of it stop at what it has once the money coming
@@ -3615,7 +3640,7 @@
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
     bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
-    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
+    spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
     accountsOf: accountsOf, accName: accName, outsider: outsider, holdOf: holdOf, holdDays: holdDays, ticked: ticked, person: person, startOf: startOf, bankFrom: bankFrom, moveDate: moveDate, budgetsOf: budgetsOf, budgetsIn: budgetsOf, reimbursements: reimbursements, startBalances: startBalances,

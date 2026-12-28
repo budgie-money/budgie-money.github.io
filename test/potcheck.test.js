@@ -452,5 +452,38 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   B.byBalance(was);
 }
 
+// --- LENT (combine 3): money lent by someone outside Budgie (a made-up £3,600 car loan from Dad) is for what it was lent
+// for. Until its first repayment it's kept in Main, so spare-money rules never sweep it to savings and Plan's next payday
+// doesn't count it as left over for "whatever is left"; only as far as Main has it spare (nothing is made short), and
+// what's paid out of Main since that isn't in a budget or a bill (the car) is taken to be what it was for.
+{
+  const was = B.byBalance(); B.byBalance(true);
+  const mk = (loan, rules, extra) => { const t = fixture();
+    if (rules) t.settings.push({person: "ethan", key: "spare.rules", value: JSON.stringify({version: 1, since: "2026-12-01", savings: "e-emergency"})});
+    t.transactions.push({id: "dad-in", date: "2026-12-26", person: "ethan", amount: -3600, account: "e-main", note: "From Dad"});
+    if (loan) t.loans.push({id: "car", lender: "out:Dad", borrower: "ethan", name: "Car", amount: 3600, date: "2026-12-26", repay: 300, repayFrom: "2027-02-15", repayDay: "15"});
+    (extra || []).forEach(x => t.transactions.push(x));
+    return t; };
+  const run = (t, day) => { const d = B.load(t, day), pc = B.potCheck(d, "ethan", day), pl = B.planFor(d, "ethan", B.nextPeriod(d, "ethan", pc.period)); return {d, pc, pl, swept: B.round(pc.moves.filter(m => m.to === "e-emergency").reduce((n, m) => n + m.amount, 0)), lo: (pl.lines.find(l => l.leftover) || {}).amount || 0}; };
+  const base = run(mk(false, true), "2026-12-28"), lent = run(mk(true, true), "2026-12-28");
+  ok("LENT: without a loan the £3,600 in is spare, and the rule saves it", base.swept > 3600, base.swept);
+  ok("LENT: lent by Dad, it isn't swept to savings", near(lent.swept, base.swept - 3600) && !lent.pc.short, {swept: lent.swept, base: base.swept});
+  ok("LENT: Main keeps it, for what it was lent for", near(lent.pc.lent, 3600) && acc(lent.pc, "e-main").needs.some(n => n.kind === "lent" && near(n.amount, 3600) && /Dad/.test(n.what)), acc(lent.pc, "e-main").needs);
+  const pb = run(mk(false, false), "2026-12-28"), pl = run(mk(true, false), "2026-12-28");
+  ok("LENT: Plan's next payday doesn't count it as left over", near(pl.lo, pb.lo - 3600), {lent: pl.lo, base: pb.lo});
+  // (the car bought from Main: that much of it is spent, and Main's own spare is saved again)
+  const bought = run(mk(true, true, [{id: "carbuy", date: "2027-01-05", person: "ethan", amount: 3500, account: "e-main", note: "Car"}]), "2027-01-06");
+  ok("LENT: once the car is bought, only what's left of the loan is kept", near(bought.pc.lent, 100) && !bought.pc.short, {lent: bought.pc.lent, short: bought.pc.short});
+  // (Main short of it: nothing is made short by keeping it)
+  const tight = run(mk(true, true, [{id: "big", date: "2026-12-27", person: "ethan", amount: 9000, account: "e-main", note: "Holiday", budget: "e-fun"}]), "2026-12-28");
+  ok("LENT: kept only as far as Main has it spare, never making anything short", tight.pc.lent <= 3600 && near(tight.pc.short, run(mk(false, true, [{id: "big", date: "2026-12-27", person: "ethan", amount: 9000, account: "e-main", note: "Holiday", budget: "e-fun"}]), "2026-12-28").pc.short), {lent: tight.pc.lent, short: tight.pc.short});
+  // (from the first repayment, it's no longer kept)
+  const later = run(mk(true, true), "2027-02-16");
+  ok("LENT: from the first repayment it isn't kept", !(later.pc.lent > 0.004));
+  // (a loan between the two of you isn't this: the fixture's Sofa IOU keeps nothing)
+  ok("LENT: an IOU between you two keeps nothing", !B.lentFor(base.d, "sophie", "2026-12-28").length && !B.lentFor(base.d, "ethan", "2026-12-28").length);
+  B.byBalance(was);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
