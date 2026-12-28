@@ -437,6 +437,28 @@ function exSharedWith_(f) {
   });
   return out.join(", ");
 }
+// a copy of every tab's values, taken under the script lock (one coherent moment: no phone or bank write half in it), made
+// into a new standalone spreadsheet called name in folder. Returns its file.
+function exCopyTo_(name, folder) {
+  // Capture one coherent data state under the same lock as bank imports and phone
+  // writes. Release it before creating Drive files or applying retention.
+  var lock=LockService.getScriptLock(), snapshot, sourceZone;
+  lock.waitLock(25000);
+  try { var source=ss_();sourceZone=source.getSpreadsheetTimeZone()||"Europe/London";snapshot=source.getSheets().map(function(sh){return {name:sh.getName(),values:sh.getDataRange().getValues()};}); }
+  finally { lock.releaseLock(); }
+  var dest = SpreadsheetApp.create(name), blank = dest.getSheets()[0];
+  dest.setSpreadsheetTimeZone(sourceZone);
+  if (blank) blank.setName("_budgie_blank_" + Date.now());
+  snapshot.forEach(function (sh, i) {
+    var vals = sh.values, to = dest.insertSheet(sh.name, i);
+    // values only, and text that would read as a formula stays text
+    if (vals.length && vals[0].length) to.getRange(1, 1, vals.length, vals[0].length).setValues(vals.map(function (r) { return r.map(function (v) { return typeof cell_ === "function" ? cell_(v) : v; }); }));
+  });
+  if (blank && dest.getSheets().length > 1) dest.deleteSheet(blank);
+  var copy = DriveApp.getFileById(dest.getId());
+  copy.moveTo(folder);
+  return copy;
+}
 /** Copies every tab's values into a new spreadsheet in the backup folder and keeps the newest 8 backups there.
     It's a new standalone spreadsheet, not a copy of this file, so the script and its properties (the keys) never go
     with it. Other files are never touched. */
@@ -453,23 +475,7 @@ function backupNow() {
   if (shared) { Logger.log("No backup made: the backup folder is shared (" + shared + "). A backup holds everything in the sheet, both of yours, so use a folder only you can open (or stop sharing this one)."); return failed("Backup folder has shared access; use a private folder"); }
   var name = EXTRAS_BACKUP_NAME + exTodayIso_(), copy;
   try {
-    // Capture one coherent data state under the same lock as bank imports and phone
-    // writes. Release it before creating Drive files or applying retention.
-    var lock=LockService.getScriptLock(), snapshot, sourceZone;
-    lock.waitLock(25000);
-    try { var source=ss_();sourceZone=source.getSpreadsheetTimeZone()||"Europe/London";snapshot=source.getSheets().map(function(sh){return {name:sh.getName(),values:sh.getDataRange().getValues()};}); }
-    finally { lock.releaseLock(); }
-    var dest = SpreadsheetApp.create(name), blank = dest.getSheets()[0];
-    dest.setSpreadsheetTimeZone(sourceZone);
-    if (blank) blank.setName("_budgie_blank_" + Date.now());
-    snapshot.forEach(function (sh, i) {
-      var vals = sh.values, to = dest.insertSheet(sh.name, i);
-      // values only, and text that would read as a formula stays text
-      if (vals.length && vals[0].length) to.getRange(1, 1, vals.length, vals[0].length).setValues(vals.map(function (r) { return r.map(function (v) { return typeof cell_ === "function" ? cell_(v) : v; }); }));
-    });
-    if (blank && dest.getSheets().length > 1) dest.deleteSheet(blank);
-    copy = DriveApp.getFileById(dest.getId());
-    copy.moveTo(folder);
+    copy = exCopyTo_(name, folder);
   }
   catch (e) { Logger.log("No backup made: copying the sheet failed. (" + (e && e.message || e) + ")"); return failed("Copying the data failed"); }
   // only our own backups: a Google Sheet named "Budgie data backup YYYY-MM-DD", newest first
@@ -486,6 +492,75 @@ function backupNow() {
   PropertiesService.getScriptProperties().setProperty("BACKUP_LAST_OK", String(Date.now()));
   backupProps.setProperty("BACKUP_LAST_ERROR", "");
   return name;
+}
+
+// Putting a weekly backup back (run it from the editor: restoreBackup("Budgie data backup 2026-12-20"); with no name it
+// lists the backups in the folder and changes nothing). It's for when the sheet itself went wrong (rows or a tab deleted,
+// a bad paste) and Version history can't help.
+//   1. A copy of the sheet as it is now is kept first, "Budgie data before restore <date and time>", in the backup folder
+//      (never put in the bin with the weekly ones), so the restore can be undone the same way and nothing typed since
+//      the backup is gone for good.
+//   2. Each of Budgie's tabs in the backup goes back as it was then: its headings (your own columns too) and its rows.
+//      A heading Budgie has added since is put back at the end, blank. A tab Budgie has added since is left as it is.
+//      Everything is written under the lock, so no phone or bank read lands half way through.
+//   3. Every row is dated now, so a phone's change made offline before the restore only writes what it changed; every
+//      phone fetches everything once on its next sync (and drops what the backup doesn't have); and the bank feed reads
+//      its last 89 days again, which brings back the bank's payments since the backup (guessed into budgets again).
+// What it can't bring back: payments typed in by hand, and your filing of bank payments, since the backup. They're in
+// the "before restore" copy. A bank payment from more than 89 days ago that came in after the backup can't be read again.
+function restoreBackup(name) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty("BACKUP_FOLDER_ID"), folder, q = function (x) { return "\u201c" + x + "\u201d"; };
+  if (!id) { Logger.log("Nothing restored: there's no backup folder (Script Property BACKUP_FOLDER_ID)."); return null; }
+  try { folder = DriveApp.getFolderById(String(id).trim()); folder.getName(); } catch (e) { Logger.log("Nothing restored: can't open the backup folder."); return null; }
+  if (exSharedWith_(folder)) { Logger.log("Nothing restored: the backup folder is shared, and a copy of the sheet as it is now would go there first. Use a folder only you can open."); return null; }
+  var all = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (/^Budgie data (backup \d{4}-\d{2}-\d{2}|before restore .+)$/.test(f.getName()) && f.getMimeType() === "application/vnd.google-apps.spreadsheet" && !(f.isTrashed && f.isTrashed())) all.push(f); }
+  // (newest first; two made the same day, one by hand, are told apart by when they were made)
+  all.sort(function (a, b) { return a.getName() !== b.getName() ? (a.getName() < b.getName() ? 1 : -1) : (+b.getDateCreated() || 0) - (+a.getDateCreated() || 0); });
+  var file = all.filter(function (f) { return f.getName() === String(name || ""); })[0];
+  if (!file) { Logger.log((name ? "Nothing restored: there's no backup called " + q(name) + ". " : "Nothing restored: say which backup, e.g. restoreBackup(" + q(all.length ? all[0].getName() : EXTRAS_BACKUP_NAME + "2026-12-20") + "). ") + (all.length ? "In the folder: " + all.map(function (f) { return f.getName(); }).join(", ") + "." : "The folder has no backups yet.")); return null; }
+  var tabs = {}; SpreadsheetApp.openById(file.getId()).getSheets().forEach(function (sh) { tabs[sh.getName()] = sh.getDataRange().getValues(); });
+  // (a backup missing a column Budgie can't do without, an id or an amount, isn't put back: it would lose money)
+  var bad = [];
+  Object.keys(SCHEMA).forEach(function (t) { var v = tabs[t]; if (!v || t === "meta") return; var head = (v[0] || []).map(String); (SHEET_CORE_[t] || []).forEach(function (c) { if (head.indexOf(c) < 0) bad.push("the " + t + " tab has no " + q(c) + " heading"); }); });
+  if (!tabs.transactions || !tabs.accounts || !tabs.people) bad.push("it has no " + ["transactions", "accounts", "people"].filter(function (t) { return !tabs[t]; }).join(" or ") + " tab");
+  if (bad.length) { Logger.log("Nothing restored: " + q(name) + " can't be put back as it is, because " + bad.join(", and ") + "."); return null; }
+  var stamp = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd HHmm"), kept = "Budgie data before restore " + stamp;
+  try { exCopyTo_(kept, folder); } catch (e) { Logger.log("Nothing restored: the copy of the sheet as it is now couldn't be made first. (" + (e && e.message || e) + ")"); return null; }
+  var lock = LockService.getScriptLock(), now = Date.now(), counts = {}, skipped = [];
+  lock.waitLock(25000);
+  try {
+    var ss = ss_();
+    Object.keys(SCHEMA).forEach(function (t) {
+      if (t === "meta") return;
+      var v = tabs[t]; if (!v) { skipped.push(t); return; }
+      var head = (v[0] || []).map(function (h) { return String(h === undefined || h === null ? "" : h); }), cols = SCHEMA[t].concat(COMMON);
+      cols.forEach(function (c) { if (head.indexOf(c) < 0) head.push(c); });
+      var ui = head.indexOf("updated"), ii = head.indexOf("id");
+      var rows = v.slice(1).filter(function (r) { return r.some(function (x) { return x !== "" && x !== null && x !== undefined; }); }).map(function (r) {
+        var line = head.map(function (h, i) { var x = r[i]; return x === undefined || x === null ? "" : typeof x === "string" ? cell_(x) : x; });
+        if (ii >= 0 && line[ii] !== "") line[ui] = now;
+        return line;
+      });
+      var sh = ss.getSheetByName(t) || ss.insertSheet(t);
+      sh.clear();
+      sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight("bold").setBackground("#E3ECF5"); sh.setFrozenRows(1);
+      if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+      counts[t] = rows.length;
+    });
+    SpreadsheetApp.flush();
+    // every phone fetches everything once, and drops what isn't in the sheet now
+    props.setProperty("HIDDEN_ROWS_DROPPED", String(now)); props.deleteProperty("ROW_COUNTS");
+    // the bank feed reads its last 89 days again, and saves what it reads even if it read the same an hour ago
+    var people = []; try { people = readTable_("people").rows.map(function (r) { return String(r.id); }); } catch (e) {}
+    CACHE_ = {};
+    if (typeof bankStatus_ === "function") people.forEach(function (p) { var st = bankStatus_(p); if (!st || !st.provider) return; st.wideNext = true; delete st.applied; bankSaveStatus_(p, st); });
+  } finally { lock.releaseLock(); }
+  var made = String(name).replace(/^Budgie data backup /, ""), total = Object.keys(counts).reduce(function (n, t) { return n + counts[t]; }, 0);
+  Logger.log("Restored " + q(name) + ": " + total + " rows across " + Object.keys(counts).length + " tabs. The sheet as it was just before is kept as " + q(kept) + " in the backup folder. " +
+    "Each phone fetches everything again on its next sync. The bank feed reads your last 89 days again on its next read, which brings back the bank's payments since " + made + ". " +
+    "Anything typed in by hand since then, and how you filed bank payments since then, is in " + q(kept) + "." + (skipped.length ? " Left as they are (Budgie added them after this backup): " + skipped.join(", ") + "." : ""));
+  return {restored: String(name), kept: kept, rows: counts, skipped: skipped};
 }
 
 // ---------- 3. tax-year round-up ----------
