@@ -198,13 +198,15 @@ function exSundayModel_(db, p, today, easy) {
   spendLeft = Budgie.round(spendLeft);
   var rows = t.tiles.filter(function (x) { return x.amount > 0.004 || x.spent > 0.004; }).map(function (x) {
     var b = db.byId[x.id] || {id: x.id, name: x.name, person: p}, week = exSpent_(db, p, b, weekFrom, today), lf = leftOf(x);
-    var sub = (week > 0.004 ? exMoney_(week) + " spent this week" : "Nothing spent this week") + " · " + exMoney_(x.spent) + " of " + exMoney_(x.amount) + " since payday";
+    // (Easy read: two short sentences, and fewer numbers: what's left is the figure beside it)
+    var sub = easy ? (week > 0.004 ? exMoney_(week) + " spent this week." : "Nothing spent this week.") + " " + exMoney_(x.spent) + " spent since payday."
+      : (week > 0.004 ? exMoney_(week) + " spent this week" : "Nothing spent this week") + " · " + exMoney_(x.spent) + " of " + exMoney_(x.amount) + " since payday";
     return {label: exName_(x.name), sub: sub, value: lf < -0.004 ? exMoney_(-lf) + " over" : exMoney_(lf) + " left", bad: lf < -0.004};
   });
   sections.push({title: "Your budgets", rows: rows, note: rows.length ? "What's left is until payday on " + nd(t.nextPay) + "." : "No budgets set up yet."});
   // the next 7 days
   var coming = Budgie.coming(db, p, today, 7);
-  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.table === "loans" && db.byId[c.item] && db.byId[c.item].name ? c.name + " for " + db.byId[c.item].name : c.name, sub: nd(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
+  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.table === "loans" && db.byId[c.item] && db.byId[c.item].name ? c.name + " for " + db.byId[c.item].name : c.name, sub: nd(c.date) + (c.account ? (easy ? (c.sign > 0 ? ", into " : ", from ") : " · ") + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
     note: coming.length ? "" : "No bills or paydays in the next 7 days."});
   // to do, counted as it's listed: each move and repayment below (from the pot check, as Home has them), and payments
   // Budgie couldn't place at all as one more thing (its guesses already count, so they're nothing to do). The old To do
@@ -234,7 +236,7 @@ function exSundayModel_(db, p, today, easy) {
     var L = Budgie.lisa(db, a.id, today), bonus = L.expectedBonusTotal !== undefined ? L.expectedBonusTotal : L.bonusThisYear;
     sections.push({title: a.name || "Lifetime ISA", rows: [
       {label: "Worth about", value: exMoney_(L.balance)},
-      {label: "Paid in this tax year", sub: exMoney_(L.allowanceLeft) + " of your £4,000 allowance left", value: exMoney_(L.paidThisYear)},
+      {label: "Paid in this tax year", sub: easy ? "You can still pay in " + exMoney_(L.allowanceLeft) + " this tax year." : exMoney_(L.allowanceLeft) + " of your £4,000 allowance left", value: exMoney_(L.paidThisYear)},
       {label: L.expectedBonusTotal !== undefined ? "Government bonus to come" : "Government bonus on that", value: exMoney_(bonus)}
     ]});
   });
@@ -245,12 +247,13 @@ function exSundayModel_(db, p, today, easy) {
   var goals = Budgie.goals(db, p, today);
   if (goals.length) sections.push({title: "Goals", rows: goals.map(function (g) {
     var moved = Budgie.round(g.saved - (before[g.id] !== undefined ? before[g.id] : g.saved));
+    if (easy) return {label: g.name, sub: exMoney_(g.saved) + " saved of " + exMoney_(g.target) + "." + (moved > 0.5 ? " Up " + exMoney_(moved) + " this week." : moved < -0.5 ? " Down " + exMoney_(-moved) + " this week." : ""), value: g.pct + "%"};
     return {label: g.name, sub: exMoney_(g.saved) + " of " + exMoney_(g.target) + (moved > 0.5 ? " · up " + exMoney_(moved) + " this week" : moved < -0.5 ? " · down " + exMoney_(-moved) + " this week" : ""), value: g.pct + "%"};
   })});
   return {
     subject: "Your week in money: " + exMoney_(spendLeft) + " left to spend until payday",
     preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " to do." : "Nothing to do."),
-    hello: "Hi " + me.name + ",", intro: "Here's how your money's looking this " + (easy ? exDate_(today, true) : Budgie.nice(today).replace(/^Sun /, "Sunday, ")) + ".",
+    hello: "Hi " + me.name + ",", intro: easy ? "Here is your money on " + exDate_(today, true) + "." : "Here's how your money's looking this " + Budgie.nice(today).replace(/^Sun /, "Sunday, ") + ".",
     hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." : ".")},
     sections: sections,
     why: "You get this every Sunday because you turned on the Sunday email in Budgie. You can turn it off there in Settings."
