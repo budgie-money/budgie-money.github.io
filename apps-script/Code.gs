@@ -221,6 +221,7 @@ function handle_(b) {
       if (Array.isArray(b.ops) && b.ops.length) { var res = applyOps_(me, b.ops, app); applied = res.applied; rejected = res.rejected; if (applied.length) SpreadsheetApp.flush(); }
       dateUndated_(Date.now());
       snap = snapshot_();
+      try { rowsGone_(snap); } catch (x) {}
     } finally { lock.releaseLock(); locked = false; }
     var out = app ? appSync_(me, app, b.since || "", !!b.full, snap) : sync_(me, b.since || "", !!b.full, snap);
     out.applied = applied; out.rejected = rejected; out.keyType = keyType;
@@ -858,6 +859,24 @@ function appSync_(me, app, since, full, snap) {
 // ---------- sync ----------
 // a copy of every tab, and the time it was taken (before reading, so nothing written after it is missed)
 function snapshot_() { var at = Date.now(); return {at: at, tables: allTables_()}; }
+// Budgie never removes a row from a tab (taking one off marks it deleted), so a tab with fewer rows than last time had
+// rows deleted, or cleared, by hand in the sheet. Phones only fetch what changed, so they'd keep those rows for good:
+// every phone fetches everything once on its next sync instead (as for a row typed private), and drops them.
+// (Rows deleted and as many added between two syncs, a minute apart, aren't seen; a Full refresh in Settings puts that right.)
+function rowsGone_(snap) {
+  var props = PropertiesService.getScriptProperties(), was = {}, now = {}, gone = false, changed = false;
+  try { was = JSON.parse(props.getProperty("ROW_COUNTS") || "{}") || {}; } catch (e) { was = {}; }
+  Object.keys(snap.tables).forEach(function (t) {
+    now[t] = snap.tables[t].length;
+    if (typeof was[t] === "number" && now[t] < was[t]) gone = true;
+    if (was[t] !== now[t]) changed = true;
+  });
+  // (sync_ sends everything to a phone whose last sync was before this copy of the tabs: that's since < at, as it
+  // allows 5 seconds for a slow clock)
+  if (gone) props.setProperty("HIDDEN_ROWS_DROPPED", String(Math.max(snap.at - 5000, +props.getProperty("HIDDEN_ROWS_DROPPED") || 0)));
+  if (changed) props.setProperty("ROW_COUNTS", JSON.stringify(now));
+  return gone;
+}
 // a row with no "updated" time was put into the sheet by something other than the app or someone typing (a script, or
 // the Sheets API), so the sheet's edit trigger never dated it and phones that have already synced would never get it.
 // It's dated the first time a sync sees it, just before the copy is taken (with the lock held): old enough that the
