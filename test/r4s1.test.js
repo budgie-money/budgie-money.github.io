@@ -62,5 +62,43 @@ B.byBalance(true);
   ok("SHORT0: the old layout is unchanged", TC.short === 3200, TC.short);
 }
 
+// tiny households of one, built here: a person, their accounts with opening balances, and whatever else the case needs
+const tiny = (accounts, more) => Object.assign({
+  people: [{id: "a", name: "Alex", potWord: "pot"}],
+  accounts: accounts.map((a, i) => Object.assign({owner: "a", order: i + 1}, a)), income: [], bills: [], budgets: [], splits: [], transfers: [],
+  transactions: [], moves: [], settlements: [], loans: [], goals: [], amounts: [], exceptions: [], meta: [],
+  valuations: accounts.map(a => ({id: "v-" + a.id, account: a.id, date: "2027-03-01", amount: a.open || 0})),
+  settings: [{id: "st-a", person: "a", key: "start", value: "2027-03-02"}]}, more || {});
+
+// HOLDFB. Money a bills pot takes from the pot keeping it only passes through Main, so it isn't counted as Main's own
+// spending: when Main is short, the fallback pot covers what Main lacks and no more. Before, it was asked for the bills
+// pot's money on top (£400 out of savings for a £200 gap), and when the fallback pot was that keeper too, more than it had
+// (£1,986.88 out of £1,715.76).
+{
+  const t0 = tiny([{id: "a-main", name: "Main account", kind: "main", open: 300}, {id: "a-bills", name: "Bills pot", kind: "pot"}, {id: "a-keep", name: "Bills saver", kind: "saving", open: 500}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 1000}], {
+    bills: [{id: "phone", person: "a", name: "Phone", amount: 500, account: "a-main", unit: "month", on: "31", start: "2027-01-01"}, {id: "ins", person: "a", name: "Insurance", amount: 200, account: "a-bills", unit: "month", on: "30", start: "2027-01-01"}]});
+  t0.settings.push({id: "hold0", person: "a", key: "hold.a-bills", value: "a-keep"});
+  const pc0 = B.potCheck(B.load(t0, "2027-03-29"), "a", "2027-03-29"), mv = (f, to) => (pc0.moves.find(m => m.from === f && m.to === to) || {}).amount || 0;
+  ok("HOLDFB: Main £200 short: the fallback gives £200", mv("a-save", "a-main") === 200 && pc0.short === 0, pc0.moves.map(m => [m.from, m.to, m.amount]));
+  ok("HOLDFB: and the bills pot's £200 comes from the pot keeping it", mv("a-keep", "a-main") === 200 && mv("a-main", "a-bills") === 200, pc0.moves.map(m => [m.from, m.to, m.amount]));
+}
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main"}, {id: "a-bills", name: "Bills pot", kind: "pot"}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 1715.76}], {
+    bills: [{id: "phone", person: "a", name: "Phone", amount: 585.96, account: "a-main", unit: "month", on: "31", start: "2027-01-01"}, {id: "ins", person: "a", name: "Insurance", amount: 203.74, account: "a-bills", unit: "month", on: "30", start: "2027-01-01"}]});
+  t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-save"});
+  const day = "2027-03-30", db = B.load(t, day), pc = B.potCheck(db, "a", day), out = pc.moves.filter(m => m.from === "a-save").reduce((n, m) => n + m.amount, 0);
+  ok("HOLDFB: the fallback pot gives no more than it has", out <= 1715.76 + 0.005, pc.moves.map(m => [m.from, m.to, m.amount]));
+  ok("HOLDFB: what it can't cover is said as short", B.round(pc.short) === B.round(585.96 + 203.74 - 1715.76 > 0 ? 585.96 + 203.74 - 1715.76 : 0) || pc.short === 0, pc.short);
+  // made: nothing more is asked, and it's all there
+  pc.moves.forEach((m, i) => t.moves.push({id: "hm" + i, date: day, person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to, batch: "hb"}));
+  const db2 = B.load(t, day), pc2 = B.potCheck(db2, "a", day), bal = B.balances(db2, day);
+  ok("HOLDFB: after the moves no pot is below nothing", Object.keys(bal).every(a => bal[a] > -0.005), bal);
+  ok("HOLDFB: after the moves no more are asked for", pc2.moves.length === 0, pc2.moves.map(m => [m.from, m.to, m.amount]));
+  // (the same with the fallback short of both: what's short is said, and the fallback is emptied, not overdrawn)
+  const t3 = JSON.parse(JSON.stringify(t)); t3.moves = []; t3.valuations.find(v => v.account === "a-save").amount = 600;
+  const pc3 = B.potCheck(B.load(t3, day), "a", day), out3 = pc3.moves.filter(m => m.from === "a-save").reduce((n, m) => n + m.amount, 0);
+  ok("HOLDFB: a fallback with less: it gives what it has, and the rest is short", B.round(out3) === 600 && B.round(pc3.short) === B.round(585.96 + 203.74 - 600), [out3, pc3.short]);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

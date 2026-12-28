@@ -2723,7 +2723,9 @@
     // the main account pays for those, then anything still short
     var mainRow = row[main], mainNeed = mainRow ? mainRow.need : 0, mainHas = mainRow ? mainRow.has : 0;
     var outOfMain = function () { var t = 0; Object.keys(change).forEach(function (a) { if (a !== main && change[a] > 0) t += change[a]; }); return t; };
-    var avail = round(mainHas - mainNeed - outOfMain());
+    // (what a bills pot takes from the pot keeping its money only passes through Main: in and straight out again)
+    var passIn = 0; Object.keys(selfIn).forEach(function (a) { if (selfIn[a] < 0) passIn -= selfIn[a]; });
+    var avail = round(mainHas - mainNeed - outOfMain() + passIn);
     // a spending pot (or a card's pot) holding more than it needs gives the rest back: something it was for was paid from
     // somewhere else. Then, if the main account still can't cover everything, the fallback pot
     // (when Main has everything it needs without it, a spending pot's give-back is only tidying up: nothing is short
@@ -2732,8 +2734,10 @@
     var availBefore = avail, giveBack = dict();
     list.filter(function (r) { return (r.role === "spend" || payerPot[r.id]) && r.group === undefined && r.diff >= PC_MIN; })
       .forEach(function (r) { bump(r.id, -r.diff); note(r.id, payerPot[r.id] ? "More than what's owed" : "Paid from somewhere else", -r.diff); avail = round(avail + r.diff); if (!payerPot[r.id]) giveBack[r.id] = true; });
-    if (avail < -5 && fb && row[fb] && row[fb].has >= PC_MIN) {
-      var tk = round(Math.min(row[fb].has, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
+    // (only what it still has once it's given what it keeps for a bills pot, when it's that pot's keeper too)
+    var fbLeft = fb && row[fb] ? round(row[fb].has + Math.min(0, change[fb] || 0)) : 0;
+    if (avail < -5 && fb && row[fb] && fbLeft >= PC_MIN) {
+      var tk = round(Math.min(fbLeft, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
     // money lent by someone outside Budgie stays in Main for what it was lent for, as far as Main has it spare: it's never
     // swept to savings as spare, and it can't make anything short
