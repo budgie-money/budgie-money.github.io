@@ -113,6 +113,9 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
     ok("Sophie's email: things to do, not a To do screen she doesn't have", !/\bTo do\b|All sorted|Tick each/.test(txt) && /THINGS TO DO|Nothing for you to do/.test(txt), txt);
     c.CACHE_ = {}; const sv2 = c.exViewOf_("sophie", "2026-12-27"), txt2 = c.exText_(c.exSundayModel_(sv2, "sophie", "2026-12-27", true));
     ok("Sophie's email: a repayment says what it's for", /- Pay Ethan back for Sofa: £200\.00/.test(txt2), txt2);
+    { const real = c.exTodoItems_; c.exTodoItems_ = () => [{type: "loan", what: "Pay Ethan back for Sofa: £200.00", amount: 200, sendKey: "loan:sofa:2026-12-28", key: "loan:sofa:2026-12-28"}];
+      let sec; try { sec = c.exSundayModel_(sv2, "sophie", "2026-12-27", true).sections.filter(x => x.title === "Things to do")[0]; } finally { c.exTodoItems_ = real; }
+      ok("Sunday email: with only a repayment listed, it doesn't talk about moves or I've done these", sec.rows.length === 1 && !/I.ve done these|nothing to tick|moves/i.test(sec.note) && /on Home/.test(sec.note), sec); }
     const sItems = c.exTodoItems_(sv2, "sophie", "2026-12-27");
     ok("Sophie's email: short before payday sends her to her Spaces", sItems.filter(x => x.type === "warn").every(x => /Open Spaces in Budgie/.test(x.why) && !/Pots/.test(x.why)), sItems);
     if (sItems.length) { const tm = c.exTodoModel_({name: "Sophie", easy: true}, sItems), tt = c.exText_(tm);

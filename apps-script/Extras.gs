@@ -221,7 +221,8 @@ function exSundayModel_(db, p, today, easy) {
       if (!n) return "Nothing for you to do.";
       var banked = exBanked_(pc);
       var more = unplaced ? (unplaced === 1 ? "There's a payment Budgie couldn't place. It's on Home. " : "There are " + unplaced + " payments Budgie couldn't place. They're on Home. ") : "";
-      if (!mine.length) return more.trim();
+      // (a repayment is made in your bank and marked paid on Home, not one of the moves)
+      if (!mine.some(function (x) { return x.type === "move"; })) return more + "Open Budgie to see " + (mine.length === 1 ? "it" : "these") + " on Home.";
       return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
     })()});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
