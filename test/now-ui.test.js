@@ -262,6 +262,31 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's Ethan and Money tabs: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Easy read's layout, for Sophie: Lexend, no small print under 14px, secondary text at 7:1 in her likely looks, nothing sticking out at 320
+    for (const look of [{mode: "light"}, {mode: "dark"}, {special: "mint"}, {special: "pine"}, {special: "dragon"}, {special: "nebula"}]) {
+      const ctx = await browser.newContext({viewport: {width: 320, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      const name = look.special || "green " + look.mode;
+      await p.evaluate(look => { const S = BudgieApp.S; S.prefs.mode = look.mode || "light"; S.prefs.special = look.special || ""; S.prefs._local = true; const i = document.createElement("input"); i.type = "checkbox"; i.dataset.c = "toggle"; i.dataset.v = "easy"; i.checked = true; i.style.display = "none"; document.querySelector("#main").appendChild(i); i.dispatchEvent(new Event("change", {bubbles: true})); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("today"); }, look);
+      await p.waitForTimeout(200);
+      const st = await p.evaluate(() => { const r = getComputedStyle(document.documentElement), v = k => r.getPropertyValue("--" + k).trim();
+        const small = [...document.querySelectorAll("#main *")].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13.9).map(e => e.className + ": " + e.innerText.slice(0, 20));
+        const fact = document.querySelector(".n-fact .nw"), box = fact && fact.closest(".n-fact"), pad = box ? parseFloat(getComputedStyle(box).paddingRight) : 0;
+        return {font: getComputedStyle(document.body).fontFamily, muted: BudgieThemes.ratio(v("muted"), v("card")), mutedBg: BudgieThemes.ratio(v("muted"), v("bg")), small, factOut: fact ? fact.getBoundingClientRect().right - (box.getBoundingClientRect().right - pad) : 0}; });
+      ok("Easy read (" + name + "): Lexend", /Lexend/.test(st.font), st.font);
+      ok("Easy read (" + name + "): secondary text is 7:1 or clearer", st.muted >= 6.95 && st.mutedBg >= 6.95, st);
+      ok("Easy read (" + name + "): no small print on Home", st.small.length === 0, st.small);
+      ok("Easy read (" + name + "): payday's date stays inside its box at 320", st.factOut <= 1, st.factOut);
+      ok("Easy read (" + name + "): buttons fit at 320", (await fit(p)).length === 0, await fit(p));
+      if (!look.special && look.mode === "light") {
+        await p.evaluate(() => BudgieApp.go("settings")); await p.waitForTimeout(120);
+        ok("Easy read: Settings headings aren't in capitals", await p.evaluate(() => [...document.querySelectorAll(".secthead")].every(h => getComputedStyle(h).textTransform === "none")));
+      }
+      ok("Easy read (" + name + "): no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];

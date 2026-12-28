@@ -193,7 +193,8 @@
   // Make sure every colour reads where the screens put it: words 4.6:1 (a touch over the 4.5 rule) on cards, tints and
   // Home's status card, bars and marks 3:1 on their track. A colour that falls short is nudged lighter or darker, keeping
   // its hue, so a look keeps its character and nothing is ever hard to read.
-  function settle(v) {
+  // easy: Easy read is on, so secondary text is made clearer still (7:1, the AAA level) against the cards and the page
+  function settle(v, easy) {
     var away = function (bg) { return lum(bg) > 0.18; };   // true: go darker
     var nudge = function (key, tests, darker) {
       var c = rgb2hsl(hex2rgb(v[key])), l = c[2];
@@ -215,6 +216,7 @@
     nudge("hero-ink", function () { return [[v.hero, 4.6]]; }, away(v.hero));
     // (after the nudges, the status card's words are checked again: the states they're tinted with may have moved)
     nudge("muted", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.soft, 4.6], [tint(v.accent, 0.13), 4.6], [tint(v.good, 0.13), 4.6], [tint(v.bad, 0.13), 4.6]]; }, dk);
+    if (easy) nudge("muted", function () { return [[v.card, 7], [v.bg, 7], [v.soft, 6], [tint(v.accent, 0.13), 6], [tint(v.good, 0.13), 6], [tint(v.bad, 0.13), 6]]; }, dk);
   }
   function apply(t) {
     t = t || {};
@@ -229,7 +231,7 @@
       vars = t.colour === "blue" || !t.colour ? Object.assign({}, dark ? DARK : LIGHT, {accent: dark ? COLOURS.blue.dark : COLOURS.blue.light, soft: dark ? COLOURS.blue.softD : COLOURS.blue.softL, hero: dark ? COLOURS.blue.dark : COLOURS.blue.light}) : fromColour(hex, dark);
       Object.assign(vars, {font: "'Atkinson Hyperlegible Next', 'Plus Jakarta Sans', system-ui, sans-serif", head: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif", radius: "18px", pattern: "none"});
     }
-    settle(vars);
+    settle(vars, !!t.easy);
     vars.display = sp ? vars.head || vars.font : vars.head;
     if (t.easy) { vars.font = "'Lexend', system-ui, sans-serif"; vars.head = "'Lexend', system-ui, sans-serif"; vars.display = vars.head; }
     vars.fs = ({small: "14px", normal: "15px", large: "17px", larger: "19px"})[t.size || "normal"] || "15px";
