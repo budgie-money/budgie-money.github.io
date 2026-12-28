@@ -21,6 +21,11 @@
       }
       var oldToday = V.today, oldPartner = V.partner, oldMore = V.more;
       V.oldtoday = oldToday;
+      // Money's Pots button opens the Pots tab: one list of what each pot has and needs, from the pot check, never the old
+      // "should be … after To do" figures beside it (they come from the old To do, so the two disagreed)
+      var oldCTab = ACT.cTab, oldMoney = V.money;
+      if (oldCTab) ACT.cTab = function (v) { if (v === "pots") { S.ui.cMoney = "budget"; go("pots"); return; } return oldCTab(v); };
+      if (oldMoney) V.money = function () { if (S.ui.cMoney === "pots") S.ui.cMoney = "budget"; return oldMoney.apply(this, arguments); };
       var easy = function () { return document.body.classList.contains("easy"); };
       var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
       var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
