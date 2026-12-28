@@ -1727,6 +1727,9 @@
     if (EDIT.badNum) { toast("Check the amount: it isn't a number"); return; }
     if (!r.name && t !== "splits") { toast("Give it a name first"); return; }
     if (!EDIT.id) r.id = newId(t.slice(0, 3));
+    // a new budget counts from this pay month: with no start it would count in every month before it too, so a budget that
+    // builds up (Unplanned, say) would start with money carried from months it didn't exist in, and old months would change
+    if (!EDIT.id && t === "budgets" && !r.start) { var perNow = B.periodAt(db(), me(), now); if (perNow && perNow.start) r.start = perNow.start; }
     // a pooled bill turned on or off, or a new day: from the bills month going now (on), or the next one that hasn't
     // started (off, or a new day), as the engine works it out
     if (t === "bills" && r.poolOn !== undefined) { var lastS = B.poolSegs({pool: EDIT.orig.pool}).slice(-1)[0]; if (r.poolOn !== !!(lastS && !lastS.off) || (r.poolOn && +r.poolDay !== lastS.day)) r.pool = B.poolChange(db(), {id: r.id || "new", pool: EDIT.orig.pool || ""}, r.poolOn, +r.poolDay || poolDayOf(r), now); }
