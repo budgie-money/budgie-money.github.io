@@ -100,5 +100,20 @@ const tiny = (accounts, more) => Object.assign({
   ok("HOLDFB: a fallback with less: it gives what it has, and the rest is short", B.round(out3) === 600 && B.round(pc3.short) === B.round(585.96 + 203.74 - 600), [out3, pc3.short]);
 }
 
+// ENDCARRY. A budget that has ended carries nothing into the next pay month, so Plan doesn't keep its carry-over in the pot.
+// Before, Plan's next payday still held Treats' £60 in the Food pot ("Already in Food pot" £60 too small), so what Plan said
+// payday puts in (£148.52) wasn't Pots' move (£88.52).
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 500}, {id: "a-food", name: "Food pot", kind: "pot"}], {
+    income: [{id: "pay", person: "a", name: "Pay", amount: 1500, account: "a-main", isPay: true, unit: "month", on: "28", shift: "previous working day", start: "2027-01-01"}],
+    budgets: [{id: "food", person: "a", name: "Food", amount: 200, mode: "weekly", account: "a-food", carry: true}, {id: "treats", person: "a", name: "Treats", amount: 60, mode: "daily", account: "a-food", carry: true, end: "2027-05-05"}],
+    transactions: [{id: "ec1", date: "2027-04-02", person: "a", amount: 150, budget: "food", account: "a-food"}, {id: "ec2", date: "2027-04-03", person: "a", amount: 20, budget: "treats", account: "a-food"}]});
+  B.potCheck(B.load(t, "2027-03-26"), "a", "2027-03-26").moves.forEach((m, i) => t.moves.push({id: "ec-m" + i, date: "2027-03-26", person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:2027-03-26:" + m.from + ":" + m.to}));
+  const day = "2027-04-28", db = B.load(t, day), per = B.periodAt(db, "a", day), pl = B.planFor(db, "a", per), pc = B.potCheck(db, "a", day);
+  const put = B.round(pl.lines.filter(l => l.account === "a-food").reduce((n, l) => n + (l.kind === "in" ? -l.amount : l.amount), 0)), into = B.round(pc.moves.filter(m => m.to === "a-food").reduce((n, m) => n + m.amount, 0));
+  ok("ENDCARRY: Treats has ended by this pay month", !B.budgetState(db, "a", per).treats, Object.keys(B.budgetState(db, "a", per)));
+  ok("ENDCARRY: what Plan says payday puts in the Food pot is Pots' move", put === into && into === 88.52, [put, into]);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

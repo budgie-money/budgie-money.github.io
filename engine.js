@@ -1108,7 +1108,8 @@
       var foldHeld = function () { accountsOf(db, p).forEach(function (a) { var h = holdOf(db, a.id); if (h && bal[h] !== undefined) { bal[a.id] = round((bal[a.id] || 0) + bal[h]); bal[h] = 0; } }); };
       // what each budget keeps in its pot: what carries over, and before payday whatever is still left to spend
       // (including "whatever is left" budgets, which can still be spent until payday)
-      keepOf = function (accId) { var k = 0; Object.keys(bst).forEach(function (id) { var s = bst[id]; if ((s.budget.account || main) !== accId || s.budget.mode === "saving") return; k += upcoming ? Math.max(s.carryOut || 0, s.left !== undefined ? s.left : (s.avail || 0) - (s.spent || 0), 0) : (s.carryOut || 0); }); return k; };
+      // (what carries over is only kept for a budget still running in this pay period: one that has ended carries nothing in)
+      keepOf = function (accId) { var k = 0; Object.keys(bst).forEach(function (id) { var s = bst[id]; if ((s.budget.account || main) !== accId || s.budget.mode === "saving") return; var co = activeIn(s.budget, per) ? s.carryOut || 0 : 0; k += upcoming ? Math.max(co, s.left !== undefined ? s.left : (s.avail || 0) - (s.spent || 0), 0) : co; }); return k; };
       // what you owe your partner when the period starts stays in the main account (where settling up happens), rather
       // than counting as left over: so settling up after payday doesn't take it from this month's budgets
       owe = partnerOf(db, p) && !first ? Math.max(0, -owedAt(db, p, dayBefore)) : 0; keepBud = keepOf;
