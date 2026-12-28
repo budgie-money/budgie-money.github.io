@@ -266,5 +266,30 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("remainder not moved: all of Fun's £300 is there to spend", near(fun.left, 300) && !(fun.notThere > 0.004), fun);
 }
 
+// --- O3: when Pots says every pot has what it needs (nothing short), what's left to spend is all there in the engine too,
+// whatever older moves the classic To do still lists (here: a food shop on Flex, its classic "pay it back" move and
+// payday's classic moves, none of them made that way). Cooldown, "Can I buy this?" and the daily allowances read it.
+{
+  const t = fixture(); t.loans = [];
+  t.accounts.push({id: "e-flexpot", owner: "ethan", name: "Flex pot", kind: "pot", order: 7}, {id: "e-flex", owner: "ethan", name: "Flex", kind: "credit", order: 8});
+  t.bills.push({id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 0, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"});
+  t.transactions.push({id: "f1", date: "2026-12-02", person: "ethan", amount: 120, budget: "e-food-b", account: "e-flex", note: "Big shop"});
+  t.valuations.push({id: "bk-e-main-0", account: "e-main", date: "2026-12-03", amount: 6000, updated: 1}, {id: "bk-e-bills-0", account: "e-bills", date: "2026-12-03", amount: 2000, updated: 1});
+  let db = B.load(t, D); const p0 = B.potCheck(db, "ethan", D), want = {};
+  p0.accounts.forEach(a => want[a.id] = a.has);
+  p0.moves.forEach(m => { want[m.from] = B.round(want[m.from] - m.amount); want[m.to] = B.round(want[m.to] + m.amount); });
+  // the bank reads every pot just as Pots wants it, and Main with £5 more than it needs
+  const keep = B.round(p0.accounts.find(a => a.id === "e-main").need + 5);
+  Object.keys(want).forEach((a, i) => { if (/isa/.test(a)) return; t.valuations.push({id: "bk-" + a + "-" + D, account: a, date: D, amount: a === "e-main" ? keep : want[a], updated: 10 + i}); });
+  db = B.load(t, D);
+  const pc = B.potCheck(db, "ethan", D), T = B.today(db, "ethan", D), st = B.budgetState(db, "ethan", B.periodAt(db, "ethan", D));
+  ok("O3: Pots is all set (only the saving still to go)", !pc.short && pc.moves.every(m => m.from === "e-main" && /isa/.test(m.to)), pc.moves);
+  ok("O3: every area's left is its budget's left, nothing 'not there'", T.tiles.every(x => near(x.left, st[x.id].left) && !(x.notThere > 0.004)), T.tiles.map(x => [x.name, x.left, x.notThere]));
+  ok("O3: and nothing arrives with the moves (they only take money out)", T.tiles.every(x => !(x.arriving > 0.004)), T.tiles);
+  const al = B.dailyAllowances(db, "ethan", D, T);
+  ok("O3: the daily allowances aren't cut by the classic To do", !al.cashLimited && near(al.available, al.builtUp), al);
+  ok("O3: and the status isn't 'Short'", T.status !== "Short" && !(T.short > 0.004), [T.status, T.short]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

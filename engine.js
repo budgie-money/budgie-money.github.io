@@ -2248,8 +2248,16 @@
     // first (what's left is, by definition, what's there), then the others share what remains in proportion
     var leftSum = 0, remSum = 0;
     tiles.forEach(function (tl) { if (!capped(tl) || tl.left <= 0) return; leftSum += tl.left; if (tl.mode === "remainder") remSum += tl.left; });
-    if (leftSum > cashFree + 0.004) {
-      var cut = leftSum - cashFree, remCut = Math.min(cut, remSum), restCut = cut - remCut, rest = leftSum - remSum;
+    // (but when the pot check says every pot has what it needs, once its moves are made, with nothing short, the money
+    // for what's left is there: Pots, Home, the Money tab, the partner view, Cooldown and "Can I buy this?" all say so,
+    // whatever older moves the classic To do still lists. A tile only says how much of it arrives with the moves that
+    // bring money in from savings, when there are any.)
+    var pcT = null; try { pcT = potCheck(db, p, date); } catch (e) { pcT = null; }
+    var covT = !!pcT && !pcT.waiting && !(pcT.short > 0.004), comingT = covT && pcT.moves.some(function (m) { return !spendAccs[m.from] && spendAccs[m.to]; });
+    var cashRaw = cashFree;
+    if (covT) { short = 0; if (leftSum > cashFree) cashFree = round(leftSum); }
+    if (leftSum > cashRaw + 0.004) {
+      var cut = leftSum - cashRaw, remCut = Math.min(cut, remSum), restCut = cut - remCut, rest = leftSum - remSum;
       // (of the others, a budget whose own pot already has its money for it gives way last: what isn't there is first
       // taken from the ones whose money isn't in their pot yet, the main account's say)
       var potHas = dict(), safe = dict(), unsafeSum = 0;
@@ -2260,6 +2268,7 @@
         if (!capped(tl) || tl.left <= 0) return;
         var sv = safe[tl.id] || 0, by = tl.mode === "remainder" ? (remSum > 0 ? remCut * tl.left / remSum : 0) : (unsafeSum > 0 ? unCut * (tl.left - sv) / unsafeSum : 0) + (safeSum > 0 ? safeCut * sv / safeSum : 0);
         if (by < 0.005) return;
+        if (covT) { if (comingT) tl.arriving = round(by); return; }
         tl.notThere = round(by); tl.planLeft = tl.left; tl.left = round(Math.max(0, tl.left - by));
         if (tl.mode === "remainder") tl.amount = round(tl.spent + tl.left);
         if (tl.day !== null) tl.day = round(tl.left / daysLeft); if (tl.weekLeft !== undefined) tl.weekLeft = round(Math.min(tl.weekLeft, tl.left));

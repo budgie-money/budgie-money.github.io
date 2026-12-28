@@ -319,6 +319,8 @@
         // spending, never one that's saved)
         var tiles = t.tiles.filter(function (x) { return /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004 || x.planLeft > 0.004); }).map(function (x) {
           var y = Object.assign({}, x, {name: String(x.name).replace(/ \(what's left\)/, ""), carry: ((st[x.id] || {}).carryIn) || 0});
+          // (the engine says when part of what's left comes with moves Pots still asks for)
+          if (x.arriving > 0.004) arriving = true;
           if (covered && x.planLeft !== undefined && x.notThere > 0.004) {
             arriving = true; y.left = x.planLeft;
             if (y.mode === "remainder") y.amount = B.round(x.spent + x.planLeft);
