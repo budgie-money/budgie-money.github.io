@@ -433,7 +433,7 @@
     var opened = background ? [].map.call($("#main").querySelectorAll("details[open] > summary"), function (x) { return x.textContent; }) : [];
     var fn = SCREENS[S.view.s] || SCREENS.today, html = "";
     try { html = fn(S.view.p); } catch (e) { html = card('<h2>Something went wrong</h2><p class="muted small">' + esc(e && e.message) + '</p><button class="btn ghost sm" type="button" data-a="tab" data-v="today">Back to Today</button>'); console.error(e); }
-    $("#main").innerHTML = (S.newVersion && !demoOn() ? '<button type="button" class="banner li" data-a="reload" style="padding:10px 14px;border:0"><span class="grow"><span class="what">A new version of Budgie is ready</span><span class="why">Tap to update. It takes a second.</span></span></button>' : "") + (demoOn() ? '<button type="button" class="banner demo li" data-a="demoinfo" style="padding:10px 14px;border:0;color:var(--accent-ink)"><span class="grow"><span class="what">Show and tell is on</span><span class="why" style="color:inherit;opacity:.9">Made-up people and money. Tap to switch person or turn it off.</span></span></button>' : "") + (S.bankSyncing ? '<div class="banner small" role="status">' + esc(S.bankSyncing) + "</div>" : "") + html;
+    $("#main").innerHTML = ((S.newVersion || S.updateReady) && !demoOn() ? '<button type="button" class="banner li" data-a="reload" style="padding:10px 14px;border:0"><span class="grow"><span class="what">A new version of Budgie is ready</span><span class="why">Tap to update. It takes a second.</span></span></button>' : "") + (demoOn() ? '<button type="button" class="banner demo li" data-a="demoinfo" style="padding:10px 14px;border:0;color:var(--accent-ink)"><span class="grow"><span class="what">Show and tell is on</span><span class="why" style="color:inherit;opacity:.9">Made-up people and money. Tap to switch person or turn it off.</span></span></button>' : "") + (S.bankSyncing ? '<div class="banner small" role="status">' + esc(S.bankSyncing) + "</div>" : "") + html;
     if (opened.length) [].forEach.call($("#main").querySelectorAll("details > summary"), function (x) { if (opened.indexOf(x.textContent) >= 0) x.parentNode.open = true; });
     if (S.view.s === "edit" && EDIT.snap === undefined) EDIT.snap = editSnap();
     // the first time on this phone: a short walkthrough (it comes first; the things to check follow)
@@ -2364,7 +2364,19 @@
       if (pots && !on && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { toast("Add your email address for the reminders"); return; }
       setting("email.to", to); setting("email.sunday", on); setting("email.pots", pots ? "on" : "off"); toast(on ? "Done. Your first one comes on Sunday." : "Saved"); leave();
     },
-    reload: function () { var done = function () { location.reload(); }; try { navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).then(done, done); } catch (e) { done(); } },
+    // (a new set of files already saved on the phone: straight in. The sheet ahead of this phone: the copy saved on the
+    // phone is checked against the web first, as Budgie opens from that copy)
+    reload: function () {
+      if (S.updateReady) { location.reload(); return; }
+      toast("Updating…");
+      var done = function () { location.reload(); }, sw = navigator.serviceWorker;
+      try {
+        if (!sw || !sw.controller || typeof MessageChannel !== "function") { done(); return; }
+        var ch = new MessageChannel(), t = setTimeout(done, 10000); ch.port1.onmessage = function () { clearTimeout(t); done(); };
+        sw.controller.postMessage({type: "budgie-check"}, [ch.port2]);
+        sw.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {});
+      } catch (e) { done(); }
+    },
     disconnect: function () {
       var n = S.data.queue.length + (S.data.carry ? S.data.carry.queue.length : 0);
       openSheet('<h2>Disconnect this phone?</h2>' + (n ? '<p class="bad" style="font-weight:600">' + n + " change" + (n === 1 ? " hasn't" : "s haven't") + " reached your Google Sheet yet. Disconnecting now would lose " + (n === 1 ? "it" : "them") + '.</p><button type="button" class="btn wide" data-a="syncnow">Sync now</button>' : '<p class="muted">Your data stays safe in the Google Sheet. You\'ll need your connect link to come back.</p>') +
@@ -2599,6 +2611,33 @@
     location.replace(link);
   }
 
+  // ---------- a new version of Budgie ----------
+  // Budgie opens from the copy of its files saved on the phone, and the service worker checks the web for a newer one
+  // in the background. When it has saved one, Budgie reloads itself where that loses nothing: at once if it has only just
+  // opened and hasn't been touched, or else the next time you leave it (so it's new when you come back). Never with a
+  // form or a sheet open, or with changes still to go up to the sheet. Until then the "new version" line offers it.
+  var UPD = {at: Date.now(), touched: false, ready: false};
+  function calmToReload() { return !formBusy() && !sheetOpen() && !S.data.queue.length && !LOCK.locked; }   // (a change on its way up stays in the queue until the sheet has it)
+  function updateReady() {
+    if (UPD.ready || document.visibilityState === "hidden") { UPD.ready = true; return; }
+    UPD.ready = true;
+    if (!UPD.touched && Date.now() - UPD.at < 10000 && calmToReload()) { location.reload(); return; }
+    S.updateReady = true; render(true);
+  }
+  function watchUpdates() {
+    var sw = navigator.serviceWorker, had = !!sw.controller;
+    ["pointerdown", "keydown"].forEach(function (ev) { document.addEventListener(ev, function () { UPD.touched = true; }, true); });
+    sw.addEventListener("message", function (e) { if (e.data && e.data.type === "budgie-updated") updateReady(); });
+    // (a new service worker taking over is a new version too; the very first one, on a new phone, isn't)
+    sw.addEventListener("controllerchange", function () { if (had) updateReady(); had = true; });
+    // (left: a moment later, so a page that's closing isn't reloaded instead. Back again: that's an opening too, and if
+    // the phone kept Budgie asleep meanwhile, the new version comes in now, before it's touched)
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") { if (UPD.ready) setTimeout(function () { if (document.visibilityState === "hidden" && calmToReload()) location.reload(); }, 400); return; }
+      UPD.at = Date.now(); UPD.touched = false;
+      if (UPD.ready && calmToReload()) location.reload();
+    });
+  }
   async function start() {
     if (isOldHome()) {
       // only open the old copy if there's a phone to move, so a visit after moving leaves nothing behind
@@ -2614,7 +2653,7 @@
     setTimeout(quietBankCheck, 4000);
     window.addEventListener("online", function () { sync(false); });
     if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+    if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); watchUpdates(); }
     try { history.replaceState({b: 0}, ""); } catch (e) {}
     if (location.hash.indexOf("#connect=") >= 0 && connectFrom(location.hash)) return;
     // long-press the app icon: Log a payment, Payday, Today
