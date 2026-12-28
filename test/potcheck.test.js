@@ -201,5 +201,17 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("short: what the bills saver sends through Main all goes on to the bills pot", pc.short > 0 && fromSaver && toBills && near(toBills.amount, fromSaver.amount) && !move(pc, "e-main", "e-flexpot"), pc.moves.map(m => [m.from, m.to, m.amount]));
 }
 
+// --- a Lifetime ISA's saving is only asked for up to the £4,000 a tax year
+{
+  const base = run(t => bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}));
+  const full = base.pc.accounts.find(a => a.id === "e-main").needs.find(n => n.kind === "save" && n.to === "e-lisa");
+  const {pc} = run(t => { bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}); t.settings.push({person: "ethan", key: "lisa.paidBefore.e-lisa", value: 3900}); });
+  const capped = pc.accounts.find(a => a.id === "e-main").needs.find(n => n.kind === "save" && n.to === "e-lisa");
+  ok("LISA: the whole saving is asked for with room", full && near(full.amount, 300), full);
+  ok("LISA: only the £100 of allowance left is asked for", capped && near(capped.amount, 100) && move(pc, "e-main", "e-lisa") && near(move(pc, "e-main", "e-lisa").amount, 100), [capped, pc.moves]);
+  const {pc: pc2} = run(t => { bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0}); t.settings.push({person: "ethan", key: "lisa.paidBefore.e-lisa", value: 4000}); });
+  ok("LISA: nothing is asked for once the £4,000 is in", !move(pc2, "e-main", "e-lisa"), pc2.moves);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

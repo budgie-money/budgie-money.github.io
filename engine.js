@@ -2532,6 +2532,8 @@
         if (m.to === l.account && m.from !== l.account) got += +m.amount || 0; else if (m.from === l.account && m.to !== l.account && /^bank:/.test(String(m.key || ""))) got -= +m.amount || 0;
       });
       var left = round(l.amount - Math.max(0, got));
+      // (a Lifetime ISA takes no more than £4,000 a tax year: past that, the provider won't take it, so it isn't asked for)
+      if ((db.byId[l.account] || {}).kind === "lisa") left = round(Math.min(left, lisa(db, l.account, date).allowanceLeft));
       if (left >= PC_MIN) { add(main, l.name + " (to " + row[l.account].name + ")", left, {kind: "save", to: l.account}); saves.push({to: l.account, amount: left, what: l.name}); }
     });
     // the main account: owed to your partner, and the buffer you keep
