@@ -427,7 +427,9 @@
   // with ":" in it, so they're never mistaken for one of you, or an account)
   function person(db, id) { return db.byId[id] || {id: id, name: String(id === undefined || id === null ? "" : id).replace(/^out:/, ""), outside: true}; }
   function outsider(db, id) { return !!id && !db.people.some(function (x) { return x.id === id; }); }
-  function partnerOf(db, p) { var me = person(db, p); if (me.partner) return me.partner; var o = db.people.filter(function (x) { return x.id !== p; })[0]; return o ? o.id : ""; }
+  // your partner: the one your row names, or with no one named, the other person when there are just two of you (a third
+  // person on the people tab, with no partner named, is nobody's partner)
+  function partnerOf(db, p) { var me = person(db, p); if (me.partner) return me.partner; var others = db.people.filter(function (x) { return x.id !== p; }); return others.length === 1 && (!others[0].partner || others[0].partner === p) ? others[0].id : ""; }
   function accountsOf(db, p) { return db.accounts.filter(function (a) { return a.owner === p; }); }
   function mainOf(db, p) { var a = accountsOf(db, p); return (a.filter(function (x) { return x.kind === "main"; })[0] || a[0] || {id: p + "-main"}).id; }
   function fallbackOf(db, p) { var a = accountsOf(db, p).filter(function (x) { return x.fallback; })[0]; return a ? a.id : ""; }
@@ -521,7 +523,8 @@
     if (amount < 0) return -shareOf(db, splitId, who, -amount, payer, date);
     var txt = sharesAt(db, splitId, date);
     var people = db.people.map(function (x) { return x.id; });
-    if (!txt || /^half$/i.test(txt)) return people.indexOf(who) >= 0 ? amount / Math.max(1, people.length) : 0;
+    // half each is the one who paid and their partner (never a third of it each with a third person on the people tab)
+    if (!txt || /^half$/i.test(txt)) { var q2 = payer ? partnerOf(db, payer) : "", two = payer ? [payer].concat(q2 && q2 !== payer ? [q2] : []) : people; return two.indexOf(who) >= 0 ? amount / Math.max(1, two.length) : 0; }
     var fixed = dict(), parts = dict(), rest = amount;
     String(txt).split(/[,;]+/).forEach(function (bit) {
       var m = bit.trim().match(/^([a-z0-9_-]+)\s*([:=])\s*([\d.]+)$/i); if (!m) return;
