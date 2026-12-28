@@ -2494,8 +2494,9 @@
       var amt = r.pool ? (r.pool.closed ? 0 : Math.max(0, (+r.pool.estimate || 0) - (+r.pool.actual || 0))) : (r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount);
       if (!(amt > 0.004)) return;
       var acc = r.account || main, h = holdOf(db, acc), at = h && diff(date, r.date) > holdDays(db, acc) ? h : acc;
-      // (one due by today is in the balance already, unless the bank read the account since and didn't see it go)
-      if (r.date <= date && !(read[acc] && r.date <= read[acc])) return;
+      // (one due by today is in the balance already, unless the bank read the account since and didn't see it go; a
+      // repayment to your partner never is: balances only have it once it's recorded as paid, and then it's "paid" above)
+      if (r.date <= date && r.kind !== "loan" && !(read[acc] && r.date <= read[acc])) return;
       add(at, r.name, amt, {kind: "bill", date: r.date, late: r.status === "late", item: r.item ? r.item.id || r.item : r.id});
     });
     // yearly costs being saved up for
@@ -3397,7 +3398,12 @@
     if (share("totals", true) || share("cats", true)) out.status = t.status;
     // saving as the Money tab counts it: money put by for a yearly bill is bills money, not saved
     if (share("totals", true)) { var allowance=dailyAllowances(db,p,date,t);out.accumulated={available:allowance.available,builtUp:allowance.builtUp,daily:allowance.daily,cashLimited:allowance.cashLimited};out.safe = t.safe; out.saved = kinds(t.plan.lines).save; out.bills = kinds(t.plan.lines).bill; }
-    if (share("cats", true)) out.tiles = t.tiles.map(function (x) { return {name: x.name, spent: x.spent, amount: x.amount, left: x.left, notThere: x.notThere || 0, planLeft: x.planLeft, pct: x.pct, paceMark: x.paceMark, mode: x.mode}; });
+    if (share("cats", true)) {
+      // (as their own Home shows them: when their moves cover payday, what the moves bring over from savings counts)
+      var pcS = null; try { pcS = potCheck(db, p, date); } catch (e) { pcS = null; }
+      var covS = !!pcS && !pcS.waiting && !(pcS.short > 0.004);
+      out.tiles = t.tiles.map(function (x) { var whole = covS && x.planLeft !== undefined && x.notThere > 0.004; return {name: x.name, spent: x.spent, amount: whole && x.mode === "remainder" ? round(x.spent + x.planLeft) : x.amount, left: whole ? x.planLeft : x.left, notThere: whole ? 0 : x.notThere || 0, planLeft: x.planLeft, pct: x.pct, paceMark: x.paceMark, mode: x.mode}; });
+    }
     // Account observations are only shared with the existing full payment/balance permission.
     // A budget remainder is not evidence of that much money in the bank.
     if (share("payments", false) || share("balance", false)) {

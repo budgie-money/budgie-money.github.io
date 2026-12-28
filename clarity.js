@@ -71,7 +71,11 @@
       function categories(per) {
         var states = B.budgetState(db(), me(), per), td = B.today(db(), me(), now()), cut = {};
         // (this pay period's budgets never show more left than is really there: the same figures as Today)
-        if (td.period.start === per.start) td.tiles.forEach(function (x) { if (x.notThere > 0.004) cut[x.id] = x; });
+        // (and like Home, money the moves bring over from savings counts: only when even the moves can't cover payday is
+        // what's left cut to the money that's really there)
+        var pc = null; try { pc = B.potCheck ? B.potCheck(db(), me(), now()) : null; } catch (e) { pc = null; }
+        var covered = pc && !pc.waiting && !(pc.short > 0.004);
+        if (td.period.start === per.start && !covered) td.tiles.forEach(function (x) { if (x.notThere > 0.004) cut[x.id] = x; });
         return Object.keys(states)
           .map(function (id) {
             var s = states[id], c = cut[id];

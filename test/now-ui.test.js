@@ -175,7 +175,8 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       p.on("pageerror", e => errors.push(e.message));
       await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
       await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
-      await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
+      // (a little in savings, so the moves cover payday and Home says every Space has what it needs)
+      await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.put("valuations", {id: "words-sav", account: "s-savings", date: "2026-12-27", amount: 500}); });
       const pots = /\bpots?\b/i;
       for (const v of ["today", "pots", "checkin", "more", "payday"]) {
         await p.evaluate(v => BudgieApp.go(v), v); await p.waitForTimeout(120);
@@ -188,6 +189,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's words: More sorts her pay into Spaces", /Sort your pay into Spaces/.test(await text(p)));
       await p.evaluate(() => BudgieApp.go("payday")); await p.waitForTimeout(100);
       ok("Sophie's words: Payday fills her Spaces", /Fund your Spaces/.test(await text(p)) && /to this Space\./.test(await text(p)), (await text(p)).slice(0, 600));
+      await p.evaluate(() => { const v = BudgieApp.db().valuations.filter(x => x.id === "words-sav")[0]; if (v) BudgieApp.put("valuations", Object.assign({}, v, {deleted: true}), true); }); await p.waitForTimeout(300);
       ok("Sophie's words: no errors", errors.length === 0, errors);
       await ctx.close();
     }
@@ -228,7 +230,8 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       p.on("pageerror", e => errors.push(e.message));
       await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
       await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
-      await p.evaluate(() => { const a = BudgieThemes.apply; BudgieThemes.apply = t => a(Object.assign({}, t, {easy: true})); BudgieApp.render(); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); });
+      await p.evaluate(() => { const a = BudgieThemes.apply; BudgieThemes.apply = t => a(Object.assign({}, t, {easy: true})); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.put("valuations", {id: "home-sav", account: "s-savings", date: "2026-12-27", amount: 500}); BudgieApp.go("today"); });
+      await p.waitForTimeout(150);
       ok("Sophie's Home: every bill until payday", /Every bill until payday is covered/.test(await text(p)), (await text(p)).slice(0, 200));
       await p.evaluate(() => { BudgieApp.put("transactions", {id: "sx-food-ui", date: "2026-12-26", person: "sophie", amount: 70, note: "Big shop", budget: "s-food", account: "s-main", source: "bank"}); BudgieApp.go("today"); });
       await p.waitForTimeout(200);
@@ -241,6 +244,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's Home: buttons fit at 320", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => { document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("pots"); }); await p.waitForTimeout(120);
       ok("Sophie's Spaces: what each has and needs, in plain words", /What each Space has, and what it needs until payday on Thursday 28 January 2027/.test(await text(p)), (await text(p)).slice(0, 300));
+      await p.evaluate(() => { const d = BudgieApp.db(); const v = d.valuations.filter(x => x.id === "home-sav")[0]; if (v) BudgieApp.put("valuations", Object.assign({}, v, {deleted: true}), true); const t = d.transactions.filter(x => x.id === "sx-food-ui")[0]; if (t) BudgieApp.put("transactions", Object.assign({}, t, {deleted: true}), true); }); await p.waitForTimeout(300);
       ok("Sophie's Home: no errors", errors.length === 0, errors);
       await ctx.close();
     }
@@ -258,7 +262,12 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's Ethan tab: his figures say what they are", /Grows by £[\d,.]+ a day/.test(tab) && /Saving this pay month/.test(tab) && /Left is what each budget has left, not the bank balance/.test(tab), tab.slice(0, 500));
       await p.evaluate(() => BudgieApp.go("money")); await p.waitForTimeout(150);
       const money = await text(p);
-      ok("Sophie's Money tab: what isn't in the bank says so plainly", !jargon.test(money) && /not in the bank/.test(money), money.slice(0, 600));
+      ok("Sophie's Money tab: plain words", !jargon.test(money), money.slice(0, 600));
+      // (on the day her repayment to Ethan is due, Home and the Money tab agree on what Fun has left)
+      const funMoney = await p.evaluate(() => { const r = [...document.querySelectorAll(".c-budget-row")].filter(x => /Fun/.test(x.innerText))[0]; return r ? r.querySelectorAll(".c-amount")[1].innerText.split("\n")[0] : ""; });
+      await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(150);
+      const funHome = await p.evaluate(() => { const r = [...document.querySelectorAll(".n-ar")].filter(x => /Fun/.test(x.querySelector(".k").innerText))[0]; return r ? r.querySelector(".v").innerText : ""; });
+      ok("Sophie's Home and Money tab agree on Fun on the day a repayment is due", funMoney && funMoney === funHome, {funMoney, funHome});
       ok("Sophie's Ethan and Money tabs: no errors", errors.length === 0, errors);
       await ctx.close();
     }

@@ -165,5 +165,19 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("tools bought from Unplanned come off it, and only what's left carries", near(sA.spent, 60) && near(sB.carryIn, sA.left), [sA, sB]);
 }
 
+// --- a repayment to your partner due today, with no bank reading the account: it isn't in the balance until it's paid
+// (balances only have a repayment once it's recorded), so it's still needed on the day, and the day after, until it is
+{
+  const sophie = (date, mut) => { const t = fixture(); if (mut) mut(t); const db = B.load(t, date); return {db, pc: B.potCheck(db, "sophie", date), t: B.today(db, "sophie", date)}; };
+  const before = sophie("2026-12-27"), on = sophie("2026-12-28"), after = sophie("2026-12-29");
+  const need = (r) => acc(r.pc, "s-main").needs.filter(n => /back/i.test(n.what) || n.kind === "bill" && n.date === "2026-12-28").reduce((a, n) => a + n.amount, 0);
+  ok("repayment due today: Main still needs it", near(need(on), 200), acc(on.pc, "s-main").needs);
+  ok("repayment due today: short and spare don't change on the day nothing happened", near(on.pc.short, before.pc.short) && near(on.pc.spare, before.pc.spare) && near(after.pc.short, before.pc.short), [before.pc.short, on.pc.short, after.pc.short, before.pc.spare, on.pc.spare]);
+  ok("repayment due today: Home's money matches the Money tab's (nothing over what's really there)", on.t.tiles.every(x => !(x.notThere > 0.004)) || on.pc.short > 0.004, on.t.tiles);
+  const paid = sophie("2026-12-28", t => t.settlements.push({id: "rp1", date: "2026-12-28", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2026-12-28", fromAccount: "s-main", toAccount: "e-main"}));
+  ok("repayment paid: it's out of Main's balance and no longer needed", near(B.balances(paid.db, "2026-12-28")["s-main"], B.balances(on.db, "2026-12-28")["s-main"] - 200) && near(need(paid), 0), acc(paid.pc, "s-main").needs);
+  ok("repayment paid: the pot check is the same as before it was paid", near(paid.pc.short, on.pc.short) && near(paid.pc.spare, on.pc.spare), [paid.pc.short, on.pc.short, paid.pc.spare, on.pc.spare]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
