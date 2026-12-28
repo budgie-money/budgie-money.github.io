@@ -225,5 +225,20 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("car pot with upkeep: with what it needs, nothing is moved either way", !move(full.pc, "e-car", "e-main") && !move(full.pc, "e-main", "e-car"), full.pc.moves);
 }
 
+// --- payday's moves made with "I've done these" on Pots (no bank reads the accounts) are made: the next payday's plan is
+// the same as if they'd been ticked, whenever in the pay period they were done
+{
+  const next = (key, off) => {
+    const t = fixture(); t.loans = []; t.transfers = [];
+    ["2026-10-29", "2026-11-26"].forEach(d => { const db0 = B.load(t, d), per = B.periodAt(db0, "ethan", d), pd = B.payday(db0, "ethan", per);
+      pd.moves.forEach((m, i) => t.moves.push({id: "m" + d + i, person: "ethan", date: B.addDays(per.start, off), from: m.from, to: m.to, amount: m.amount, key: key(m, per)})); });
+    const db = B.load(t, "2026-12-23"), pl = B.planFor(db, "ethan", B.periodAt(db, "ethan", "2026-12-24"));
+    return {remainder: pl.remainder, catchUp: pl.lines.filter(l => l.catchup).map(l => l.name + " " + l.amount)};
+  };
+  const ticked = next((m, per) => "pay:" + per.start + ":" + m.to, 0);
+  [0, 9].forEach(off => { const done = next((m, per) => "check:" + B.addDays(per.start, off) + ":" + m.from + ":" + m.to, off);
+    ok("I've done these, " + off + " days after payday: next payday's plan is as if ticked", near(done.remainder, ticked.remainder) && done.catchUp.length === 0, [done, ticked]); });
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

@@ -433,11 +433,15 @@
   function holdDays(db, acc) { var a = db.byId[acc] || {}, n = Math.round(+setting(db, a.owner, "hold." + acc + ".days", 3)); return isFinite(n) && n >= 0 && n <= 14 ? n : 3; }
   // money moved for payday's move to a pot in payday's first week: in parts, or into the pot keeping its money, net of
   // money moved back out. A move To do asked for something else isn't counted.
+  // (moves saved with "I've done these" on Pots, for accounts no bank reads, are how payday's moves get made in Budgie 2:
+  // they count as made whenever in the pay period they were done, as the balances already have them)
   function payMadeFor(db, p, from, to, start, upto, taken) {
     var g = holdGroup(db, to), end = addDays(start, 7), t = 0; if (upto && upto < end) end = upto;
+    var endC = addDays(periodAt(db, p, start).next, -1); if (upto && upto < endC) endC = upto;
     db.moves.forEach(function (m) {
-      if (m.dup || m.person !== p || (taken && taken[m.id]) || m.date < start || m.date > end) return;
-      var k = String(m.key || ""); if (k && !/^bank:/.test(k) && k.indexOf("pay:" + start + ":") !== 0) return;
+      var k = String(m.key || ""), chk = /^check:/.test(k);
+      if (m.dup || m.person !== p || (taken && taken[m.id]) || m.date < start || m.date > (chk ? endC : end)) return;
+      if (k && !chk && !/^bank:/.test(k) && k.indexOf("pay:" + start + ":") !== 0) return;
       if (m.from === from && g.indexOf(m.to) >= 0) t += +m.amount || 0; else if (g.indexOf(m.from) >= 0 && m.to === from) t -= +m.amount || 0;
     });
     return round(Math.max(0, t));
