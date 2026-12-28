@@ -184,5 +184,26 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   B.byBalance(true);
 }
 
+// HALFWAY. Money for a bill moving from the pot keeping it to the bills pot goes through Main, in two moves. With only the
+// first made when Budgie looks again (the bank read in between, or the second left until the next day), Pots asks for the
+// second, not the first again. Before, it asked the keeping pot for the same bills money a second time.
+{
+  const mk = () => { const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot", open: 0}, {id: "a-rent", name: "Rent pot", kind: "saving", open: 1500}], {
+    income: [pay(28)], bills: [{id: "rent", person: "a", name: "Rent", amount: 900, account: "a-bills", unit: "month", on: "12", start: "2027-01-01"}]}, "2027-04-28");
+    t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-rent"}); t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: "2027-04-28", action: "paid"}); return t; };
+  for (const next of ["2027-05-09", "2027-05-10"]) {
+    const t = mk(), ledger = {"a-main": 2000, "a-bills": 0, "a-rent": 1500}; banked(t, "2027-04-28", ledger);
+    const day = "2027-05-09"; banked(t, day, ledger);
+    const p0 = B.potCheck(B.load(t, day), "a", day);
+    ok("HALFWAY: three days before the rent, its £900 moves from the rent pot to the bills pot, through Main", JSON.stringify(mv(p0)) === JSON.stringify([["a-rent", "a-main", 900], ["a-main", "a-bills", 900]]), mv(p0));
+    // (the first move made in the bank, and read, the second not yet)
+    doMoves(t, day, {moves: [p0.moves[0]]}, ledger, true); banked(t, day, ledger); banked(t, next, ledger);
+    const p1 = B.potCheck(B.load(t, next), "a", next);
+    ok("HALFWAY: " + next + ": with the first made, only the second is asked for", JSON.stringify(mv(p1)) === JSON.stringify([["a-main", "a-bills", 900]]), mv(p1));
+    doMoves(t, next, p1, ledger, true); banked(t, next, ledger);
+    ok("HALFWAY: " + next + ": then nothing, and the rent pot gave the £900 once", !B.potCheck(B.load(t, next), "a", next).moves.length && ledger["a-rent"] === 600 && ledger["a-bills"] === 900, ledger);
+  }
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

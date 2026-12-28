@@ -2856,10 +2856,15 @@
       if (hr) {
         grouped[r.id] = grouped[h] = true;
         // the bills pot needs its near bills now; the pot keeping the money needs the rest
-        var gd = r.group;
+        // (what the keeping pot moved to Main in the last few days for the bills pot, the first of the two moves made and the
+        // second not yet, is the bills pot's money on its way: it's moved on from Main, not asked for from the keeping pot
+        // again. Before, it was, and the keeping pot gave the same bills money twice)
+        var onway = 0, since = addDays(date, -holdDays(db, r.id));
+        if (r.diff < -PC_MIN) { db.moves.forEach(function (m) { if (m.dup || m.person !== p || m.date > date || m.date < since) return; var a = +m.amount || 0; if (m.from === h && m.to === main) onway += a; else if (m.from === main && (m.to === h || m.to === r.id)) onway -= a; }); onway = round(Math.min(Math.max(0, onway), -r.diff)); }
+        var gd = round(r.group + onway);
         if (r.diff < -PC_MIN) {
-          var take = round(Math.min(-r.diff, Math.max(0, hr.has)));
-          if (take >= PC_MIN) { bump(h, -take); bump(r.id, take); selfIn[h] = -take; selfIn[r.id] = take; note(r.id, "Bills due in the next few days", take); note(h, "Bills due in the next few days, to " + r.name, -take); }
+          var take = round(Math.min(-r.diff, Math.max(0, hr.has) + onway)), fromKeep = round(Math.max(0, take - onway));
+          if (take >= PC_MIN) { if (fromKeep > 0.004) { bump(h, -fromKeep); note(h, "Bills due in the next few days, to " + r.name, -fromKeep); } bump(r.id, take); selfIn[h] = -fromKeep; selfIn[r.id] = take; note(r.id, "Bills due in the next few days", take); }
         }
         // (together they're short: Main fills the bills pot to its next few days' bills, and the rest goes to the pot keeping
         // the money, where it waits until a few days before each bill. Before, all of it went to the bills pot whenever that
