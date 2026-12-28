@@ -242,9 +242,10 @@
 
       // ---------- can I afford it ----------
       function affordForm(pc, d, p) {
-        var per = pc.period, st = B.budgetState(d, p, per), list = Object.keys(st).map(function (id) { return st[id].budget; }).filter(function (b) { return b && /^(daily|weekly|oneoff)$/.test(b.mode || "daily"); });
-        var f = S.ui.afford = S.ui.afford || {}; if (!f.budget && list.length) f.budget = (list.filter(function (b) { return /fun|spend/i.test(b.name); })[0] || list[0]).id;
-        var opts = list.map(function (b) { return '<option value="' + E(b.id) + '"' + (f.budget === b.id ? " selected" : "") + ">" + E(b.name.replace(/ \(what's left\)/, "")) + "</option>"; }).join("");
+        // (the same areas Home shows, a "whatever is left" one to spend from too, with your spending money first chosen)
+        var list = areas(d, p).tiles, f = S.ui.afford = S.ui.afford || {};
+        if ((!f.budget || !list.some(function (x) { return x.id === f.budget; })) && list.length) f.budget = defaultArea(list).id;
+        var opts = list.map(function (b) { return '<option value="' + E(b.id) + '"' + (f.budget === b.id ? " selected" : "") + ">" + E(b.name) + "</option>"; }).join("");
         return '<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div>' +
           (list.length > 1 ? '<label class="n-from"><span>Out of</span><select id="nAffordB" aria-label="Out of which budget">' + opts + "</select></label>" : "") + '<div id="nAffordAns">' + (f.answer || "") + "</div>" +
           '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>";
@@ -412,36 +413,40 @@
       function affordCard() {
         return A.card('<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E((S.ui.afford || {}).amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div><div id="nAffordAns">' + ((S.ui.afford || {}).answer || "") + "</div>");
       }
-      // One answer to "can I afford it?", wherever it's asked (Home, More, Can I buy this?): the areas' left as Home shows
-      // it, then what's spare in Main, then savings. A chosen area is tried first; the verdict is the same either way.
+      // One answer to "can I afford it?", wherever it's asked (Home, More, Can I buy this?), from the areas' left as Home
+      // shows it: the area it's for (the one chosen, or your spending money), then Unplanned (that's what it's for), then
+      // what's spare in Main, then savings. Another area's money (the food shopping) is never used without asking: choose
+      // that area and it's the one tried.
+      var defaultArea = function (tiles) {
+        var un = function (x) { return /unplanned/i.test(x.name); };
+        return tiles.filter(function (x) { return !un(x) && /fun|spend/i.test(x.name); })[0] || tiles.filter(function (x) { return !un(x) && (x.mode === "daily" || x.mode === "remainder"); }).sort(function (a, b) { return b.left - a.left; })[0] || tiles.filter(function (x) { return !un(x); })[0] || tiles[0];
+      };
       function affordAny(amount, prefer) {
         var d = db(), p = me(), pc = check(), ar = areas(d, p), days = ar.days;
         if (!(amount > 0)) return "";
-        var pref = function (x) { return x.id === prefer ? -1 : /fun|spend/i.test(x.name) ? 0 : /unplanned/i.test(x.name) ? 1 : 2; };
-        var fits = ar.tiles.filter(function (x) { return x.left >= amount - 0.004; }).sort(function (a, b) { return pref(a) - pref(b) || b.left - a.left; }).slice(0, 3);
-        var chosen = prefer ? ar.tiles.filter(function (x) { return x.id === prefer; })[0] : null;
-        // (an area chosen that hasn't enough says so first, so it's plain why the money comes from somewhere else)
-        var lead = chosen && !(chosen.left >= amount - 0.004) ? E(chosen.name) + " has " + M(Math.max(0, chosen.left)) + ". " : "";
+        var ch = (prefer ? ar.tiles.filter(function (x) { return x.id === prefer; })[0] : null) || defaultArea(ar.tiles), un = unplannedOf(ar);
+        if (un === ch) un = null;
         var cool = V.cooldown ? '<div class="two fit" style="margin-top:10px">' + btn("Park it in Cooldown", "go", "cooldown", "ghost") + "</div>" : "";
-        if (fits.length) return '<div class="n-answer"><b>Yes</b>' + lead + fits.map(function (x) {
-          var after = B.round(x.left - amount);
-          return "From " + E(x.name) + ": " + M(x.left) + " now, " + M(after) + " after" + ((x.mode === "daily" || x.mode === "remainder") && after > 0 ? " (about " + M(after / days) + " a day)" : "") + ".";
-        }).join("<br>") + "</div>";
-        var top = ar.tiles.filter(function (x) { return x.left > 0.004; }).sort(function (a, b) { return pref(a) - pref(b) || b.left - a.left; });
-        if (top.length > 1 && top[0].left + top[1].left >= amount - 0.004) {
-          var a1 = B.round(top[0].left), a2 = B.round(amount - a1);
-          var rest2 = B.round(top[1].left - a2);
-          return '<div class="n-answer"><b>Yes, split across two</b>' + M(a1) + " from " + E(top[0].name) + " and " + M(a2) + " from " + E(top[1].name) + ". " + (rest2 > 0.004 ? E(top[0].name) + " would be empty until payday, and " + E(top[1].name) + " would have " + M(rest2) + " left." : "Both would be empty until payday.") + "</div>";
+        var cL = ch ? B.round(Math.max(0, ch.left)) : 0, uL = un ? B.round(Math.max(0, un.left)) : 0, cName = ch ? E(ch.name) : "";
+        var daily = function (x, after) { return (x.mode === "daily" || x.mode === "remainder") && after > 0.004 ? " (about " + M(after / days) + " a day)" : ""; };
+        if (ch && cL >= amount - 0.004) { var after = B.round(cL - amount); return '<div class="n-answer"><b>Yes</b>From ' + cName + ": " + M(cL) + " now, " + M(after) + " after" + daily(ch, after) + ".</div>"; }
+        if (un && uL > 0.004 && cL + uL >= amount - 0.004) {
+          var fromU = B.round(amount - cL), restU = B.round(uL - fromU);
+          return '<div class="n-answer"><b>Yes, with Unplanned</b>' + (cL > 0.004 ? M(cL) + " from " + cName + " and " + M(fromU) + " from Unplanned. " + cName + " would be empty until payday, and " : "All " + M(fromU) + " from Unplanned, as " + cName + " has nothing left. ") + (cL > 0.004 ? "Unplanned would have " : "It would have ") + M(restU) + " left.</div>";
         }
-        var have = B.round(top.reduce(function (t0, x) { return t0 + x.left; }, 0)), spare = B.round(Math.max(0, pc.waiting ? 0 : pc.spare || 0));
+        var have = B.round(cL + uL), spare = B.round(Math.max(0, pc.waiting ? 0 : pc.spare || 0));
+        var haveTxt = (ch ? cName + " has " + M(cL) : "Your spending areas have nothing") + (un ? " and Unplanned " + M(uL) : "");
         // (what's spare in Main, beyond everything it has to hold until payday, comes before savings)
-        if (spare > 0.004 && have + spare >= amount - 0.004) return '<div class="n-answer"><b>Yes, using spare money</b>Your spending areas have ' + M(have) + " between them. The other " + M(B.round(amount - have)) + " comes from what's spare in Main (" + M(spare) + ")" + (pc.saved ? ", so less of it is saved" : "") + ".</div>";
+        if (spare > 0.004 && have + spare >= amount - 0.004) return '<div class="n-answer"><b>Yes, using spare money</b>' + haveTxt + ". The other " + M(B.round(amount - have)) + " comes from what's spare in Main (" + M(spare) + ")" + (pc.saved ? ", so less of it is saved" : "") + ".</div>";
         var gap = B.round(amount - have - spare), fb = B.fallbackOf(d, p), fbRow = pc.accounts.filter(function (r) { return r.id === fb; })[0];
         // (what the fallback pot has once the moves have taken what they need from it: never money that's already spoken for)
         var fbFree = fbRow ? B.round(Math.max(0, fbRow.after !== undefined ? fbRow.after : fbRow.has)) : 0;
-        var haveTxt = "Your spending areas have " + M(have) + " between them" + (spare > 0.004 ? " and " + M(spare) + " is spare in Main" : "");
-        if (!fbRow || fbFree < gap - 0.004) return '<div class="n-answer no"><b>Not before payday</b>' + haveTxt + (fbRow ? ". " + E(fbRow.name) + " has " + M(fbFree) + " free after the moves" : "") + ", so " + M(amount) + " doesn't fit. Payday is " + day(pc.period.next) + ".</div>" + cool;
-        return '<div class="n-answer no"><b>Only with savings</b>' + haveTxt + ". The other " + M(gap) + " would come from " + E(fbRow.name) + ", which has " + M(fbFree) + " free after the moves. If it can wait, payday is " + day(pc.period.next) + ".</div>" + cool;
+        if (spare > 0.004) haveTxt += ", and " + M(spare) + " is spare in Main";
+        // (the other areas' money is for what they're for: said, so it's plain it wasn't counted, and never used unasked)
+        var others = B.round(ar.tiles.filter(function (x) { return x !== ch && x !== un && x.left > 0.004; }).reduce(function (t0, x) { return t0 + x.left; }, 0));
+        var kept = others > 0.004 ? " Your other areas have " + M(others) + ", kept for what they're for." : "";
+        if (!fbRow || fbFree < gap - 0.004) return '<div class="n-answer no"><b>Not before payday</b>' + haveTxt + (fbRow ? ". " + E(fbRow.name) + " has " + M(fbFree) + " free after the moves" : "") + ", so " + M(amount) + " doesn't fit. Payday is " + day(pc.period.next) + "." + kept + "</div>" + cool;
+        return '<div class="n-answer no"><b>Only with savings</b>' + haveTxt + ". The other " + M(gap) + " would come from " + E(fbRow.name) + ", which has " + M(fbFree) + " free after the moves. If it can wait, payday is " + day(pc.period.next) + "." + kept + "</div>" + cool;
       }
       A.affordAnswer = function (amount, prefer) { try { return affordAny(amount, prefer); } catch (e) { console.error(e); return ""; } };
       // the latest payments, each with where Budgie filed it and what that area has left: tap one to move it
@@ -771,7 +776,7 @@
             m: '<div class="n-hero n-ok" style="margin:0"><h2>You\u2019re on track</h2><div class="n-facts"><div class="n-fact"><span>Payday</span><b>In 9 days</b></div><div class="n-fact"><span>Left to spend</span><b>£412.50</b></div></div></div>'},
           {t: "What\u2019s left in each area", s: "The line is where you would be today if you spent evenly. Past the line means you\u2019re spending fast. Tap an area to see more.",
             m: '<div class="n-ars"><div class="n-ar ok"><span class="k">Food</span><span class="v">£180.00</span>' + bar(40, 55) + '<span class="s">£60.00 left this week</span><span class="s r">£120.00 of £300.00</span></div></div>'},
-          {t: "Can I afford it?", s: "Type a price. Budgie says which area it can come from, and what is left after.",
+          {t: "Can I afford it?", s: "Type a price. Budgie checks your spending money first, then Unplanned and what is spare. It says what is left after.",
             m: '<div class="n-answer" style="margin:0"><b>Yes</b>From Fun: £95.00 now, £70.00 after.</div>'},
           {t: "Payments file themselves", s: "Payments from your bank go to an area by themselves. If one is in the wrong place, tap it and pick another. Undo puts it back.",
             m: '<div class="n-pays"><div class="n-pay"><span class="k">Corner shop</span><span class="v">£12.40</span><span class="s"><span class="n-w">Food</span> £167.60 left</span><span class="s r">today</span></div></div>'},
@@ -818,7 +823,7 @@
         if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
         f.answer = affordAny(amt, sel ? sel.value : ""); var ans = affordEl("nAffordAns"); if (ans) ans.innerHTML = f.answer; else render();
       };
-      ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
+      ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; f.budget = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
       ACT.nSpare = function () {
         var d = db(), p = me(), pc = check(), main = B.mainOf(d, p), r = pc.accounts.filter(function (x) { return x.id === main; })[0]; if (!r) return;
         var outs = pc.moves.filter(function (m) { return m.from === main; }), ins = pc.moves.filter(function (m) { return m.to === main; });

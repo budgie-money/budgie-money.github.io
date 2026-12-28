@@ -77,15 +77,15 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       // can I afford it: right on Home, against every area
       await p.fill("#nAffordAmt", "5"); await tap(p, "nAfford");
       ok(width + ": £5 is a yes, from an area", /^Yes/.test(await p.locator(".n-answer b").innerText()) && /From /.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
-      await p.fill("#nAffordAmt", "450"); await tap(p, "nAfford");
-      ok(width + ": more than any one area has is split across two", /split across two/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      // (more than Fun has: never another area's money unasked (the food shopping), but what's spare in Main)
       {
-        const ans = await p.locator(".n-answer").innerText(), m = ans.match(/£([\d,.]+) from (.+?) and £([\d,.]+) from (.+?)\./), left2 = await p.evaluate(n => { const r = [...document.querySelectorAll(".n-ar")].find(x => x.querySelector(".k").innerText.trim() === n); return r ? r.querySelector(".v").innerText : ""; }, m ? m[4] : "");
-        const second = m ? +left2.replace(/[£,]/g, "") : 0, took = m ? +m[3].replace(/,/g, "") : 0;
-        ok(width + ": split across two only says both are empty when they both are", !!m && (/Both would be empty/.test(ans) ? Math.abs(second - took) < 0.01 : /would have £[\d,.]+ left/.test(ans) && second > took), [ans, left2]);
+        const fun = await p.evaluate(() => { const r = [...document.querySelectorAll(".n-ar")].find(x => x.querySelector(".k").innerText.trim() === "Fun"); return +r.querySelector(".v").innerText.replace(/[£,]/g, ""); });
+        await p.fill("#nAffordAmt", String(Math.round(fun + 20))); await tap(p, "nAfford");
+        const ans = await p.locator(".n-answer").innerText();
+        ok(width + ": more than Fun has never comes from another area unasked", !/From (Food|Fuel)|from (Food|Fuel)/.test(ans) && /spare|savings|Not before payday/i.test(ans), ans);
       }
       // (past what the areas have, what's spare in Main comes before savings)
-      const haveSpare = await p.evaluate(() => ({have: [...document.querySelectorAll(".n-ar .v")].reduce((t, v) => t + +v.innerText.replace(/[£,]/g, ""), 0), spare: Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-10").spare}));
+      const haveSpare = await p.evaluate(() => ({have: [...document.querySelectorAll(".n-ar")].filter(x => /Fun|Unplanned/.test(x.querySelector(".k").innerText)).reduce((t, x) => t + +x.querySelector(".v").innerText.replace(/[£,]/g, ""), 0), spare: Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-10").spare}));
       await p.fill("#nAffordAmt", String(Math.round(haveSpare.have + Math.min(10, haveSpare.spare / 2)))); await tap(p, "nAfford");
       ok(width + ": a bit more than the areas have comes from what's spare in Main", haveSpare.spare > 1 && /using spare money/.test(await p.locator(".n-answer b").innerText()), [haveSpare, await p.locator(".n-answer").innerText().catch(() => "")]);
       await p.fill("#nAffordAmt", String(Math.round(haveSpare.have + haveSpare.spare + 50))); await tap(p, "nAfford");
