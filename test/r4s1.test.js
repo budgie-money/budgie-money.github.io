@@ -25,5 +25,27 @@ B.byBalance(true);
   ok("DUPNAME: one Food: it has her £20", st2["s-food"].spent === 20, st2["s-food"].spent);
 }
 
+// PAYGAP. Pay that doesn't come for two months running (unpaid leave, say): the pay month runs from the last payday to the
+// next one, whichever day you ask about. Before, a day more than ten weeks from either payday got a made-up 30-day month
+// (or one starting on the day tracking started), so two days of the same stretch were in different pay months, and the
+// budgets, the plan and Pots disagreed from one day to the next.
+{
+  const t = fixture();
+  t.exceptions.push({id: "gap1", item: "s-pay", date: "2027-01-28", action: "skip"}, {id: "gap2", item: "s-pay", date: "2027-02-26", action: "skip"});
+  // (28 March 2027 is a Sunday and Friday 26 March is Good Friday, so that pay comes on Thursday 25 March)
+  const db = B.load(t, "2027-03-20"), want = ["2026-12-24", "2027-03-25"], seen = {};
+  for (let d = "2026-12-24"; d < "2027-03-25"; d = B.addDays(d, 1)) { const per = B.periodAt(db, "sophie", d); seen[per.start + ">" + per.next] = (seen[per.start + ">" + per.next] || 0) + 1; }
+  ok("PAYGAP: every day from 24 December to 24 March is in one pay month", JSON.stringify(Object.keys(seen)) === JSON.stringify([want.join(">")]), seen);
+  const per = B.periodAt(db, "sophie", "2027-03-10");
+  ok("PAYGAP: it's a pay month that started on payday", per.pay && !per.opening && !per.noPayday, per);
+  ok("PAYGAP: the next pay month starts on the next payday", B.nextPeriod(db, "sophie", per).start === "2027-03-25", B.nextPeriod(db, "sophie", per));
+  ok("PAYGAP: the pay month before is the usual one", B.prevPeriod(db, "sophie", per).start === "2026-11-27", B.prevPeriod(db, "sophie", per));
+  // (tracking that starts long after the last payday still has its opening pay month start on that payday)
+  const t2 = fixture(); t2.settings.forEach(s => { if (s.person === "sophie") s.value = "2027-03-01"; });
+  t2.exceptions.push({id: "gap3", item: "s-pay", date: "2027-01-28", action: "skip"}, {id: "gap4", item: "s-pay", date: "2027-02-26", action: "skip"});
+  const db2 = B.load(t2, "2027-03-05"), p2 = B.periodAt(db2, "sophie", "2027-03-05");
+  ok("PAYGAP: tracking started in the gap: the opening pay month is the stretch", p2.start === "2026-12-24" && p2.next === "2027-03-25" && p2.opening, p2);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

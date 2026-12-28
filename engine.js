@@ -561,6 +561,12 @@
   function periods(db, p, from, to) { return memo(db, "per|" + p + "|" + from + "|" + to, function () { return per0(db, p, from, to); }); }
   function per0(db, p, from, to) {
     var st = startOf(db, p), pays = payDates(db, p, addDays(from, -70), addDays(to, 70)), out = [];
+    // (pay that didn't come for more than ten weeks, two months skipped say: the pay month still starts on the last payday
+    // and runs to the next one, however far apart they are, so every day is in the same one whichever day is asked about)
+    if (db.income.some(function (i) { return i.person === p && i.isPay; })) {
+      if (!pays.some(function (d) { return d <= from; })) { var back = payDates(db, p, addDays(from, -400), addDays(from, -70)); if (back.length) pays = [back[back.length - 1]].concat(pays); }
+      if (!pays.some(function (d) { return d >= to; })) { var fwd = payDates(db, p, addDays(to, 70), addDays(to, 400)); if (fwd.length) pays = pays.concat([fwd[0]]); }
+    }
     // no pay at all (yet): monthly periods on the day tracking started
     var bounds = pays;
     if (!bounds.length && !db.income.some(function (i) { return i.person === p && i.isPay; })) {
