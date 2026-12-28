@@ -334,7 +334,10 @@
           // (the engine says when part of what's left comes with moves Pots still asks for)
           if (x.arriving > 0.004) arriving = true;
           if (covered && x.planLeft !== undefined && x.notThere > 0.004) {
-            arriving = true; y.left = x.planLeft;
+            // (it only "arrives with the moves" when there are moves to make: with none, the money is already where
+            // it needs to be, and Pots says so, so nothing is said about it arriving)
+            if (pc.moves.some(function (m) { return !done(m); })) arriving = true;
+            y.left = x.planLeft;
             if (y.mode === "remainder") y.amount = B.round(x.spent + x.planLeft);
             if (y.mode === "daily" || y.mode === "remainder") y.day = B.round(Math.max(0, y.left) / Math.max(1, B.diff(today(), per.next)));
             if (y.mode === "weekly") { var len = Math.max(1, B.diff(per.start, per.next)), dn = B.diff(per.start, today()) + 1, allowed = Math.min(x.amount, x.amount * 7 / len * Math.ceil(dn / 7)); y.weekLeft = B.round(Math.max(0, Math.min(allowed - x.spent, y.left))); }
@@ -415,7 +418,7 @@
       }
       function areasCard(ar) {
         if (!ar.tiles.length) return "";
-        return A.card('<h2>Left to spend</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it arrives with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>" + (unplannedOf(ar) || S.prefs.demo ? "" : '<button type="button" class="n-more" data-a="nAddUn">Add an Unplanned budget, for surprises</button>'));
+        return A.card('<h2>What\u2019s left in each area</h2><p class="n-sub">The line is where you\u2019d be today, spending evenly.' + (ar.arriving ? " Some of it arrives with the moves." : "") + '</p><div class="n-ars">' + ar.tiles.map(areaRow).join("") + "</div>" + (unplannedOf(ar) || S.prefs.demo ? "" : '<button type="button" class="n-more" data-a="nAddUn">Add an Unplanned budget, for surprises</button>'));
       }
       // can I afford it: the areas it could come from, and what each would have left
       function affordCard() {
