@@ -444,5 +444,9 @@ const yearHousehold = (fx) => {
   ok("X1: the same as the engine's round-up", Math.abs(base.saved - B.yearReview(db, "sophie", "2026-04-06").saved) < 0.005, {base: base.saved, yr: B.yearReview(db, "sophie", "2026-04-06").saved});
 }
 
+// the triggers set up say what they do in Budgie 2's words (there's no To do in Budgie 2)
+{ const src = require("fs").readFileSync(require("path").join(__dirname, "../apps-script/Extras.gs"), "utf8"), whats = (src.match(/var EXTRAS_TRIGGERS_ = \[[\s\S]*?\n\];/) || [""])[0].match(/what: "[^"]*"/g) || [];
+  ok("TRIG: no trigger talks about To do", whats.length === 4 && whats.every(w => !/To do/.test(w)), whats); }
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

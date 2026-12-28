@@ -22,7 +22,7 @@ var EXTRAS_TRIGGERS_ = [
   {fn: "sendSundayEmails", what: "the Sunday money email, Sundays between 6 and 7pm", make: function (b) { return b.onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(18); }},
   {fn: "backupNow", what: "a backup of the sheet, Sundays between 3 and 4am", make: function (b) { return b.onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3); }},
   {fn: "yearReviewCheck", what: "the tax-year round-up check, every day between 9 and 10am", make: function (b) { return b.everyDays(1).atHour(9); }},
-  {fn: "sendPotReminders", what: "an email when something new is in To do, every day between 8 and 9am", make: function (b) { return b.everyDays(1).atHour(8); }}
+  {fn: "sendPotReminders", what: "an email when there are new moves to make, every day between 8 and 9am", make: function (b) { return b.everyDays(1).atHour(8); }}
 ];
 
 // ---------- setup ----------
@@ -286,7 +286,7 @@ function previewSundayEmail(personId, date) {
   return {subject: m.subject, html: html, text: exText_(m)};
 }
 
-// ---------- 1b. a heads-up when something new is in To do ----------
+// ---------- 1b. a heads-up when there are new moves to make ----------
 // Every morning, anything new in To do since the last email: a move to make (pay day, money put back after something
 // was paid from the wrong pot, a pot that needs filling or its money moved across before a bill), money to pay your
 // partner, or a warning that something will be short. Each is sent once (again only if its amount changes). For anyone
