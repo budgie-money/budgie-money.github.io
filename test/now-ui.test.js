@@ -51,7 +51,8 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Payday with a bank: the pay and Home's moves, nothing to tick", !withBank.waiting && /Your pay/.test(withBank.text) && withBank.rows === withBank.moves && !/POTS AND CONTRIBUTIONS|Record transfer|needs .* more to fund/i.test(withBank.text), withBank);
       ok("Payday with a bank: buttons fit", (await fit(p)).length === 0, await fit(p));
       const noBank = await load(false);
-      ok("Payday without a bank: the step list as before", /POTS AND CONTRIBUTIONS/.test(noBank.text), noBank.text.slice(0, 300));
+      // (bank or no bank, Payday's moves are Home's: the old step list, with its own figures, is only in the old layout)
+      ok("Payday without a bank: Home's moves too, not the step list", /Your pay/.test(noBank.text) && noBank.rows === noBank.moves && !/POTS AND CONTRIBUTIONS|Record transfer|Fund your/i.test(noBank.text), noBank.text.slice(0, 300));
       ok("Payday: no errors", errors.length === 0, errors);
       await ctx.close();
     }
@@ -193,7 +194,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       await p.evaluate(() => BudgieApp.go("more")); await p.waitForTimeout(100);
       ok("Sophie's words: More sorts her pay into Spaces", /Sort your pay into Spaces/.test(await text(p)));
       await p.evaluate(() => BudgieApp.go("payday")); await p.waitForTimeout(100);
-      ok("Sophie's words: Payday fills her Spaces", /Fund your Spaces/.test(await text(p)) && /to this Space\./.test(await text(p)), (await text(p)).slice(0, 600));
+      ok("Sophie's words: Payday's moves fill her Spaces", /Space has what it needs|Main to Rent & bills/.test(await text(p)) && !/\bpots?\b/i.test(await text(p)), (await text(p)).slice(0, 600));
       await p.evaluate(() => { const v = BudgieApp.db().valuations.filter(x => x.id === "words-sav")[0]; if (v) BudgieApp.put("valuations", Object.assign({}, v, {deleted: true}), true); }); await p.waitForTimeout(300);
       ok("Sophie's words: no errors", errors.length === 0, errors);
       await ctx.close();

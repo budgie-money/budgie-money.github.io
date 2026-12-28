@@ -169,7 +169,7 @@
         var per = pc.period, days = B.diff(today(), per.next), moves = pc.moves.filter(function (m) { return !done(m); });
         var head, sub, cls;
         if (pc.waiting) { head = "Waiting for your pay to land"; sub = "Nothing needs moving until it's in. Budgie checks with your bank as soon as you open it."; cls = "n-act"; }
-        else if (pc.short) { head = M(pc.short) + " short before payday"; sub = "Even after every move, there isn't enough to cover everything until " + day(per.next) + ". The Pots tab shows where."; cls = "n-bad"; }
+        else if (pc.short) { head = M(pc.short) + " short before payday"; sub = "Even after every move, there isn't enough to cover everything until " + day(per.next) + ". The " + potsWord() + " tab shows where."; cls = "n-bad"; }
         else if (moves.length) { head = moves.length === 1 ? "One move to make" : moves.length + " moves to make"; sub = "Then every " + pw() + " has what it needs until payday."; cls = "n-act"; }
         else if (S.ui.nowWaiting) { head = "Checking your moves"; sub = "Your bank will show them in a minute or two."; cls = "n-act"; }
         else { head = "All set"; sub = "Every " + pw() + " has what it needs until payday."; cls = "n-ok"; }
@@ -224,7 +224,7 @@
           '<p class="n-quiet">' + (list.length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>";
         if (inSheet) return body + '<button type="button" class="n-more" data-a="nWhy">Why these moves?</button>' +
           '<div class="two fit" style="margin-top:8px">' + btn(bank ? "Done in my bank" : list.length === 1 ? "I've done it" : "I've done these", "nMovesDone", "", "") + btn("Close", "sheetclose", "", "ghost") + "</div>";
-        return A.card(body + '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
+        return A.card(body + '<div class="two fit" style="margin-top:12px">' + btn(bank ? "Done in my bank" : list.length === 1 ? "I've done it" : "I've done these", "nMovesDone", "", "") + btn("Why?", "nWhy", "", "ghost") + "</div>");
       }
 
       // ---------- spending money ----------
@@ -718,19 +718,20 @@
       A.TITLES.plan = function () { return ["Plan", "Payday, goals and what's coming"]; };
 
       // ---------- Payday, once the pay is in ----------
-      // With the bank reading your accounts, the moves are Home's: worked out from what each pot really has, so moves
-      // already made at the bank count however they were made (combined, split, or a different amount). The step list
-      // only knew a move it could match to the penny, so after you'd moved money your own way it still asked for it.
-      // Before the pay is in, and without a bank, Payday is the step list as before.
+      // The moves are Home's, bank or no bank: worked out from what each pot has, so Payday never asks for different
+      // moves (or different amounts) from Home and the check-in. With a bank, moves already made count however they were
+      // made (combined, split, or a different amount); without one, "I've done these" saves them, as on Home.
+      // (the old step list, with its own allocation figures, stays in the old layout; before the pay is in, and in a
+      // first part-month, Payday is the step list as before)
       var flowPayday = V.payday;
       if (flowPayday) V.payday = function () {
         var d = db(), p = me(), pc = check();
-        if (!pc || pc.waiting || !pc.period || !pc.period.pay || pc.period.opening || !pc.accounts.some(function (r) { return r.role === "main" && r.bank; })) return flowPayday();
-        var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay;
-        var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + ". These moves count anything you've moved already.</p>" +
+        if (!pc || pc.waiting || !pc.period || !pc.period.pay || pc.period.opening) return flowPayday();
+        var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay, bank = pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
+        var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + "." + (bank ? " These moves count anything you've moved already." : "") + "</p>" +
           (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
         var moves = movesCard(pc, d);
-        var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">This is after the moves. ' + E(potsWord()) + ' shows where.</p>') : "";
+        var short = pc.short > 0.004 ? A.card('<h2>' + E(M(pc.short)) + ' short before payday</h2><p class="n-quiet">This is after the moves. The ' + E(potsWord()) + ' tab shows where.</p>') : "";
         return top + short + (moves || A.card('<h2>No moves to make</h2><p class="n-quiet">Every ' + E(pw()) + " has what it needs until payday.</p>"));
       };
 
