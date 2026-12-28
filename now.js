@@ -771,7 +771,9 @@
         html += pc.waiting ? '<h2 class="n-h">This payday</h2><p>' + E(day(per.start, true)) + ". When the pay lands, Home shows the moves to make.</p>" : '<h2 class="n-h">Next payday</h2><p>' + E(day(per.next, true)) + ". On the day, Home shows the moves to make.</p>";
         html += A.card(["Coming in", "Bills", "To spend", "Saving"].filter(function (k) { return groups[k]; }).map(function (k) {
           var tot = groups[k].reduce(function (s, l) { return s + l.amount; }, 0);
-          return '<table class="n-ledger"><tr class="tot"><td>' + k + "</td><td>" + M(tot) + "</td></tr>" + groups[k].slice(0, 30).map(function (l) { return "<tr><td>" + E(l.name) + "</td><td>" + M(l.amount) + "</td></tr>"; }).join("") + "</table>";
+          // (a catch-up under £1 isn't a line of its own, as Pots asks for no move under £1: it's in the total, so the
+          // pennies still count, but "Catch up Bills pot £0.01" isn't listed)
+          return '<table class="n-ledger"><tr class="tot"><td>' + k + "</td><td>" + M(tot) + "</td></tr>" + groups[k].filter(function (l) { return !(l.catchup && l.amount < PC_MIN0 - 0.004); }).slice(0, 30).map(function (l) { return "<tr><td>" + E(l.name) + "</td><td>" + M(l.amount) + "</td></tr>"; }).join("") + "</table>";
         }).join('<div style="height:10px"></div>'));
         // goals
         var gs = []; try { gs = B.goals(d, p, today()); } catch (e) {}
