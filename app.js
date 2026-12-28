@@ -360,9 +360,10 @@
     emailset: function () { return ["Emails", "Settings"]; }, linked: function () { return ["Linked apps", "Settings"]; },
     bank: function () { return ["Bank connection", "Settings"]; }, review: function () { return ["New payments", "From " + bankName()]; },
     sharing: function () { return ["Partner and sharing", "What " + (person(partner()).name || "your partner") + " sees"]; }, sync: function () { return ["Google Sheet", "Sync and backup"]; }, importcsv: function () { return ["Import", "Bank statement"]; },
-    connect: function () { return ["Budgie", "Connect your sheet"]; }
+    connect: function () { return ["Budgie", "Connect your sheet"]; }, account: function () { return ["Your account", "Settings"]; }
   };
-  function fromTitle() { var v = S.stack[S.stack.length - 1]; if (!v || v.s === S.view.s || !TITLES[v.s]) return "Settings"; try { return TITLES[v.s]()[0]; } catch (e) { return "Settings"; } }
+  // (the screen you came from, by its name: Home's own title is a greeting, so a screen opened from Home says "Home")
+  function fromTitle() { var v = S.stack[S.stack.length - 1]; if (!v || v.s === S.view.s || !TITLES[v.s]) return "Settings"; if (v.s === "today") return CLASSIC ? "Today" : "Home"; try { return TITLES[v.s]()[0]; } catch (e) { return "Settings"; } }
   var cap = function (s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
   function renderTop() {
     var t = (TITLES[S.view.s] || TITLES.today)(), back = S.stack.length > 0;
