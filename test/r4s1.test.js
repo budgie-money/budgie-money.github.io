@@ -178,5 +178,23 @@ const tiny = (accounts, more) => Object.assign({
   ok("LATERIN: a real shortfall is still said", B.potCheck(B.load(t, "2026-12-28"), "sophie", "2026-12-28").short === 135);
 }
 
+// LISATY. A pay month that starts before 6 April, with its Lifetime ISA move made after it: once the move is made, Pots
+// doesn't ask for the same again. Before, the move (now in the new tax year) counted as already in on top of the old tax
+// year's room, so the plan's LISA line grew by it and Pots asked for £447.60 a second time.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main"}, {id: "a-lisa", name: "Lifetime ISA", kind: "lisa"}], {
+    income: [{id: "pay", person: "a", name: "Pay", amount: 3100, account: "a-main", isPay: true, unit: "week", every: 2, start: "2027-01-08"}],
+    budgets: [{id: "lisa", person: "a", name: "Lifetime ISA", amount: 1200, mode: "saving", account: "a-lisa"}]});
+  t.settings.find(x => x.key === "start").value = "2027-02-02"; t.valuations.forEach(v => { v.date = "2027-02-01"; });
+  t.settings.push({id: "lpb", person: "a", key: "lisa.paidBefore.a-lisa", value: "3552.40"});
+  const day = "2027-04-06", pc = B.potCheck(B.load(t, day), "a", day), mv = pc.moves.find(m => m.to === "a-lisa");
+  ok("LISATY: the pay month started on Friday 2 April, in the old tax year, with £447.60 of its room left", B.periodAt(B.load(t, day), "a", day).start === "2027-04-02" && !!mv && mv.amount === 447.6, pc.moves.map(m => [m.from, m.to, m.amount]));
+  pc.moves.forEach((m, i) => t.moves.push({id: "lt" + i, date: day, person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to, batch: "ltb"}));
+  const db2 = B.load(t, day), pc2 = B.potCheck(db2, "a", day);
+  ok("LISATY: once it's made, nothing more is asked for", pc2.moves.length === 0, pc2.moves.map(m => [m.from, m.to, m.amount]));
+  ok("LISATY: and the plan's LISA line stays what was asked", B.planFor(db2, "a", B.periodAt(db2, "a", day)).lines.find(l => l.account === "a-lisa").amount === 447.6);
+  ok("LISATY: the new tax year has £447.60 paid in", B.lisa(db2, "a-lisa", day).paidThisYear === 447.6, B.lisa(db2, "a-lisa", day).paidThisYear);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

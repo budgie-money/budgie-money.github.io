@@ -3373,7 +3373,9 @@
     db.income.forEach(function(i){if(i.person===p&&(db.byId[i.account]||{}).kind==='lisa')occurrences(db,i,directFrom,tyNext).forEach(function(o){if(!o.paid)reserved+=o.amount;});});
     db.bills.forEach(function(b){if(b.person===p&&(db.byId[b.toAccount]||{}).kind==='lisa')occurrences(db,b,directFrom,tyNext).forEach(function(o){if(!o.moveId&&!o.paid)reserved+=o.amount;});});
     var room=round(Math.max(0,4000-paid-reserved)),floors=dict(),changes=[];
-    db.moves.forEach(function(m){if(!m.dup&&m.person===p&&m.from===main&&m.date>=per.start&&m.date<per.next&&(db.byId[m.to]||{}).kind==='lisa'&&!/^lisa:/.test(m.key||''))floors[m.to]=(floors[m.to]||0)+m.amount;});
+    // (what's already gone in this pay period counts on top of the room left, as long as it went in in that same tax year: a
+    // pay month that starts before 6 April and has its move made after it puts it in the next tax year, not in this room)
+    db.moves.forEach(function(m){if(!m.dup&&m.person===p&&m.from===main&&m.date>=per.start&&m.date<per.next&&m.date<tyNext&&(db.byId[m.to]||{}).kind==='lisa'&&!/^lisa:/.test(m.key||''))floors[m.to]=(floors[m.to]||0)+m.amount;});
     // (money paid straight in, family topping it up say, isn't yours to plan: it's counted above, paid in or still to
     // come, and only your own saving is kept within what's left)
     lines.forEach(function(l){if(l.kind!=='save'||l.setAside||l.direct||(db.byId[l.account]||{}).kind!=='lisa')return;var floor=Math.min(l.amount,floors[l.account]||0);floors[l.account]=Math.max(0,(floors[l.account]||0)-floor);var allowed=round(Math.min(l.amount,floor+room));room=round(Math.max(0,room-(allowed-floor)));if(allowed<l.amount-.004){var requested=l.amount;l.amount=allowed;changes.push({id:l.id,name:l.name,requested:requested,amount:allowed,reduction:round(requested-allowed),reason:'lisa-limit'});}});
