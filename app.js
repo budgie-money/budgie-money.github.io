@@ -1793,18 +1793,41 @@
     if (sh) { var fixed = sh.value === "fixed", bits = []; root.querySelectorAll("[data-sh]").forEach(function (el) { if (el.dataset.sh !== "mode" && el.value.trim()) bits.push(el.dataset.sh + (fixed ? "=" : ":") + el.value.trim().replace(/[£,]/g, "")); }); r.shares = bits.join(", "); }
     if (EDIT.table === "budgets" && r.carry !== undefined) { if (/^\d+$/.test(String(r.carry))) { r.carry = +r.carry > 0 ? +r.carry : false; delete r.carryMonths; } else { r.carry = r.carry === true || r.carry === "true"; delete r.carryMonths; } }
     // (a typo isn't saved as £0: it's kept as typed, and saving says so)
-    EDIT.badNum = "";
-    ["amount", "target", "extra", "limit", "cost", "repay", "price"].forEach(function (k) { if (r[k] !== undefined && r[k] !== "") { var n = +String(r[k]).replace(/[£,\s]/g, ""); if (!isFinite(n) || Math.abs(n) > 1e7) EDIT.badNum = k; else r[k] = B.round(n); } });
+    EDIT.badNum = ""; EDIT.negNum = "";
+    // (and nothing here is ever below £0: a minus typed by mistake would turn a bill into money coming in)
+    ["amount", "target", "extra", "limit", "cost", "repay", "price"].forEach(function (k) { if (r[k] !== undefined && r[k] !== "") { var n = +String(r[k]).replace(/[£,\s]/g, ""); if (!isFinite(n) || Math.abs(n) > 1e7) EDIT.badNum = k; else { r[k] = B.round(n); if (n < 0 && !EDIT.negNum) EDIT.negNum = k; } } });
     return r;
   }
   function saveEditor() {
     var t = EDIT.table, r = readForm(), F = FORMS[t], now = todayIso();
-    if (EDIT.badNum) { toast("Check the amount: it isn't a number"); return; }
-    if (!r.name && t !== "splits") { toast("Give it a name first"); return; }
+    // (what's wrong is said, and the box it's in gets the focus)
+    var bad = function (msg, k) { toast(msg); var el = k && document.querySelector('#main [data-f="' + k + '"]'); if (el) el.focus(); };
+    if (EDIT.badNum) return bad("Check the amount: it isn't a number", EDIT.badNum);
+    if (EDIT.negNum) return bad("Check the amount: it can't be below £0", EDIT.negNum);
+    if (typeof r.name === "string") r.name = r.name.trim();
+    if (!r.name && t !== "splits") return bad("Give it a name first", "name");
+    // an amount is needed for anything that comes round (a budget only when it isn't "whatever is left")
+    var needsAmount = /^(bills|income|transfers)$/.test(t) || (t === "budgets" && r.mode !== "remainder") || (t === "loans" && !(EDIT.items || []).length);
+    if (needsAmount && (r.amount === "" || r.amount === undefined)) return bad(t === "budgets" ? "Type an amount, or choose Whatever is left" : "Type the amount", "amount");
+    if (t === "goals" && !(+r.target > 0)) return bad("Type the target", "target");
+    if (t === "loans" && !(EDIT.items || []).length && !(+r.amount > 0)) return bad("Type the total", "amount");
+    // dates that can't happen: an end before the start, a list with something in it that isn't a date, every 0 weeks
+    if (B.isIso(r.start) && B.isIso(r.end) && r.end < r.start) return bad("It ends before it starts. Check the dates.", "end");
+    if (/^(bills|income|transfers)$/.test(t) && r.unit === "dates") {
+      var ds = String(r.dates || "").split(/[,;]\s*/).filter(Boolean);
+      if (!ds.length || ds.some(function (x) { return !B.isIso(x); })) return bad("Check the dates: one on each line, like 11 January 2027", "dates");
+    }
+    if (/^(bills|income|transfers)$/.test(t) && r.unit === "week" && !(/^\d+$/.test(String(r.every).trim()) && +r.every >= 1)) return bad("Every how many weeks: type a whole number, like 2", "every");
+    // only one "whatever is left" budget each: a second would quietly get nothing
+    if (t === "budgets" && r.mode === "remainder") {
+      var rem2 = db().budgets.filter(function (b) { return b.person === (r.person || me()) && b.mode === "remainder" && b.id !== EDIT.id && !(B.isIso(b.end) && b.end < now); })[0];
+      if (rem2) return bad(budName(rem2) + " already gets whatever is left. Choose another way for this one.", "mode");
+    }
     // (an amount paid back each month with no first repayment would plan nothing, and the IOU would look on track for ever)
     if (t === "loans" && r.direction === "else" && !String(r.lenderName || "").trim()) { toast("Say who you owe it to"); var ln0 = document.querySelector('#main [data-f="lenderName"]'); if (ln0) ln0.focus(); return; }
     if (t === "loans" && +r.repay > 0 && !B.isIso(r.repayFrom)) { toast("Say when the first repayment is"); var fr = document.querySelector('#main [data-f="repayFrom"]'); if (fr) fr.focus(); return; }
     if (!EDIT.id) r.id = newId(t.slice(0, 3));
+    var savedNote = "";
     // a new budget counts from this pay month: with no start it would count in every month before it too, so a budget that
     // builds up (Unplanned, say) would start with money carried from months it didn't exist in, and old months would change
     if (!EDIT.id && t === "budgets" && !r.start) { var perNow = B.periodAt(db(), me(), now); if (perNow && perNow.start) r.start = perNow.start; }
@@ -1843,6 +1866,11 @@
         if (hNew && String(r.holdDays || "3") !== String(B.holdDays(db(), r.id))) setting("hold." + r.id + ".days", String(r.holdDays || "3"));
       }
       delete r.holdIn; delete r.holdDays;
+      // only one pot covers going over budget: ticking it on another moves it there (the engine would only ever use one)
+      if (r.fallback === true) {
+        var fbWas = B.fallbackOf(db(), r.owner || me()), fbRow = fbWas && fbWas !== EDIT.id ? (tables().accounts || []).filter(function (x) { return x.id === fbWas; })[0] : null;
+        if (fbRow) { put("accounts", Object.assign({}, fbRow, {fallback: false}), true); savedNote = ". It covers going over budget now, instead of " + fbRow.name; }
+      }
     }
     if (F.owner === "person") r.person = r.person || me();
     if (F.owner === "owner") r.owner = r.owner || me();
@@ -1868,7 +1896,7 @@
         else if (current) put("amounts", Object.assign({}, current, {amount: newAmt}), true);
         else r.amount = newAmt;
       }
-      put(t, r, true); if (t === "loans") loanItemsSave(r.id); markChecked(r.id); toast("Saved" + (fromToday ? ": the new amount counts from today" : "")); leave();
+      put(t, r, true); if (t === "loans") loanItemsSave(r.id); markChecked(r.id); toast("Saved" + (fromToday ? ": the new amount counts from today" : "") + savedNote); leave();
     };
     if (amountChanged) {
       openSheet('<h2>From when?</h2><p class="muted">You changed it from ' + M(was) + " to " + M(r.amount) + ". From today, earlier months keep " + M(was) + ". If " + M(was) + " was a mistake, it\'s corrected " + (current ? "from " + esc(B.nice(current.start)) : "for every month") + '.</p><button type="button" class="btn wide" data-a="amtwhen" data-v="today">From today</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="amtwhen" data-v="always">It was a mistake</button>');
