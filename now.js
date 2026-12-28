@@ -282,6 +282,9 @@
         if (worth.length && !S.prefs.demo) items.push(["Time to update what's in " + worth.map(function (n, i) { return (i ? (i === worth.length - 1 ? " and " : ", ") : "") + "<b>" + E(n) + "</b>"; }).join(""), "go", "checks", "Update"]);
         var pc = pc0;
         if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
+        // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out
+        // of it are counted nowhere, so the moves and the Monthly check are out by that much until it's matched)
+        ((S.bank && S.bank.connected && S.bank.accounts) || []).forEach(function (x) { if ((x.mappedTo === null || x.mappedTo === undefined) && Math.abs(+x.balance || 0) >= 1) items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
         if (!items.length) return "";
         return A.card("<h2>Needs you</h2>" + '<div class="list">' + items.map(function (x) { return '<div class="li"><span class="grow"><span class="what" style="font-weight:500">' + x[0] + '</span></span><button type="button" class="btn sm ghost" data-a="' + x[1] + '" data-v="' + E(x[2]) + '">' + E(x[3]) + "</button></div>"; }).join("") + "</div>");
       }
