@@ -1,6 +1,7 @@
 // Round 5 sweep 2: Sophie's phone in Easy read, 360px. Made-up household only.
 // - A date in the week ahead is written in full ("Friday 1 January"), never a bare "Friday" (the check-in's week ahead,
 //   the IOU card); without Easy read the short "Friday" stays.
+// - The year ahead in Easy read gives each month one figure (what's left over), not a line of five.
 // - The partner tab's IOU card never says "You pay Ethan £200.00 on" a day that's gone by: the line above it says what
 //   was due, the card says what's next.
 // - With big text, a row of tabs (Payments' Budget, Activity, Spaces and All, Money out, Money in) is on one line or one
@@ -32,9 +33,16 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     ok("the card never says 'You pay Ethan … on' a day that's gone", !/You pay Ethan £[\d.,]+ on Monday 28 December/.test(between), between.slice(0, 300));
     ok("the card says the next one", /You pay Ethan £200\.00 on Thursday 28 January/.test(between), between.slice(0, 300));
     ok("no errors", S.errors.length === 0, S.errors); await S.ctx.close();
+    // the year ahead in Easy read: one figure a month, not five on a line
+    S = await open("sophie", "2026-12-30", true); t = await text(S.p, "ahead");
+    ok("Easy read year ahead: no line of five figures under each month", /Pay month by pay month/.test(t) && !/bills £[\d,.]+, budgets £/.test(t), t.slice(t.indexOf("Pay month by pay month"), t.indexOf("Pay month by pay month") + 200));
+    ok("…each month still has its left-over figure", (t.match(/\n£[\d,]+\.\d\d\n/g) || []).length >= 12, t.slice(t.indexOf("Pay month by pay month"), t.indexOf("Pay month by pay month") + 200));
+    await S.ctx.close();
     // without Easy read, the week's short day name stays
     S = await open("sophie", "2026-12-30", false); t = await text(S.p, "checkin");
     ok("without Easy read the check-in still says Friday", /Bills share to Ethan\nFriday\n/.test(t), t.slice(t.indexOf("The week ahead"), t.indexOf("The week ahead") + 80));
+    t = await text(S.p, "ahead");
+    ok("without Easy read the year ahead keeps its breakdown", /bills £[\d,.]+ · budgets £/.test(t), t.slice(t.indexOf("Pay month by pay month"), t.indexOf("Pay month by pay month") + 200));
     await S.ctx.close();
     // big text: Larger in Budgie, and the phone's own text a third bigger
     for (const k of [1, 1.3, 2]) {

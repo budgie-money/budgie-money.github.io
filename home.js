@@ -243,7 +243,8 @@
           (easy() ? '<p class="small muted" style="margin:2px 0 0">From ' + E(MONTHS_FULL[+rows[0].start.slice(5, 7) - 1] + " " + rows[0].start.slice(0, 4)) + " to " + E(MONTHS_FULL[+rows[rows.length - 1].start.slice(5, 7) - 1] + " " + rows[rows.length - 1].start.slice(0, 4)) + "</p>" :
           '<div class="h-axis" aria-hidden="true">' + rows.map(function (r) { return "<span>" + E(B.nice(r.start).split(" ").slice(-1)[0]) + "</span>"; }).join("") + "</div>"));
         html += card("<h2>Pay month by pay month</h2>" + '<div class="list">' + rows.map(function (r) {
-          return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), "In " + M(r.in) + (r.carry > 0.004 ? " · from last month " + M(r.carry) : "") + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
+          // (Easy read keeps to one number a month, what's left over: five figures on one line was a wall of numbers)
+          return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), easy() ? "" : "In " + M(r.in) + (r.carry > 0.004 ? " · from last month " + M(r.carry) : "") + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
         }).join("") + '</div><p class="h-note">' + (spent ? "Left over is what\'s spare once everything is paid and put by. It goes to " + E(to) + "." : "Left to save is what\'s over once everything is paid and put by.") + " Change a budget or a bill and this changes with it.</p>");
         return html;
       };
