@@ -1473,6 +1473,39 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // (and it was the last one: what's been paid back, this one included, comes to all of it)
       return D.loanPaid(db, l) >= (+l.amount || 0) - 0.004;
     };
+    // a repayment to someone outside Budgie (a car loan from Dad, say): the standing order is that repayment, by its
+    // amount (within 3 days of the day it's due), and by name when the bank's payee name has their name or the loan's in
+    // it. It's kept as the repayment (a settlement on the loan), never spending. Nothing else is looked for: they aren't
+    // in Budgie, so there's no other side to match
+    var outsideRepay = function (t, mine, acc) {
+      if (t.card || t.pending || bankTrue_(D.setting(db, p, "bank.undo." + t.id, ""))) return false;
+      var amt = Math.round(t.amount * 100) / 100, tag = p + ":" + t.id, sid = "bk-" + provider + "-" + t.id;
+      var outLoan = function (id) { var l = db.byId[String(id || "")]; return l && db.loans.indexOf(l) >= 0 && l.borrower === p && D.outsider(db, l.lender) ? l : null; };
+      // (this repayment already, from an earlier read; one you took off is an ordinary payment again)
+      var had = setAll().filter(function (s) { return s.from === p && (s.id === sid || setTags(s).indexOf(tag) >= 0); })[0];
+      if (had) return !bankTrue_(had.deleted) && !!outLoan(had.loan);
+      // (a payment an earlier read brought in, before this release, becomes the repayment; one you gave a budget stays yours)
+      if (mine && (mine.person !== p || bankTrue_(mine.deleted) || !/^bk-/.test(String(mine.id)) || mine.budget || mine.split || mine.billId || mine.refundOf || mine.loanItem || mine.planId)) return false;
+      // ("I've paid it" ticked on the phone, for this much, within 3 days: it's this payment)
+      var logged = setAll().filter(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === p && outLoan(s.loan) && s.to === outLoan(s.loan).lender && !setTags(s).length && (near(+s.amount, amt) || lastLogged(s, amt)) && d && Math.abs(D.diff(d, t.date)) <= 3; })[0];
+      if (logged) {
+        var lf = {bankId: tag}; if (!near(+logged.amount, amt)) lf.amount = amt; if (acc && acc !== main && !logged.fromAccount) lf.fromAccount = acc;
+        update("settlements", logged.id, lf); setTaken[logged.id] = true; if (mine) update("transactions", mine.id, {deleted: true}); return true;
+      }
+      var words = bankMerchantKey_(t.name).split(" ").filter(function (w) { return w.length > 2; }), best = null;
+      D.loans(db, p, t.date).forEach(function (l) {
+        if (!outLoan(l.id)) return;
+        var names = bankMerchantKey_(D.person(db, l.lender).name + " " + (l.name || "")).split(" "), hit = words.some(function (w) { return names.indexOf(w) >= 0; });
+        (l.plan || []).forEach(function (r) {
+          var dd = Math.abs(D.diff(r.date, t.date)); if (r.paid || dd > 3 || !(near(r.left, amt) || near(r.amount, amt) || lastOfIou(l, r, amt))) return;
+          var score = (hit ? 0 : 10) + dd; if (!best || score < best.score) best = {l: l, r: r, score: score};
+        });
+      });
+      if (!best) return false;
+      if (mine) update("transactions", mine.id, {deleted: true});
+      create("settlements", {id: sid, date: t.date, from: p, to: best.l.lender, amount: amt, fromAccount: acc && acc !== main ? acc : "", toAccount: "", loan: best.l.id, key: best.r.key, note: best.l.name || "Repayment", bankId: tag});
+      setTaken[sid] = true; return true;
+    };
     var loanDueFor = function (from, to, amt, date) {
       var hit = null;
       D.loans(db, p, date).forEach(function (l) { if (hit || l.lender !== to || l.borrower !== from) return; (l.plan || []).forEach(function (r) { if (!hit && !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && (near(r.left, amt) || near(r.amount, amt) || lastOfIou(l, r, amt))) hit = {tier: 1, l: l, r: r}; }); });
@@ -1841,6 +1874,8 @@ function bankApply_(p, data, windowFrom, payCarry) {
         if (isMove) return;
         {
           var po = mine ? null : plannedOut(t);
+          // (a repayment to someone outside Budgie, unless a bill of the same amount has its name too)
+          if (!(po && po.score < 10) && outsideRepay(t, mine, acc)) return;
           if (po) {
             usedOcc[po.occ.key] = true;
             if (po.kind === "bill" && (!same(t.amount, po.occ.amount) || byId_("exceptions", "x-" + po.item.id + "-" + po.occ.orig + "-bank-" + p))) exception(po.item.id, po.occ.orig, t.amount, "from " + label, t.id);

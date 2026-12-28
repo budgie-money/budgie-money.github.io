@@ -2960,5 +2960,39 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   const G = bankEnv(); readE(G, [{id: "tx_ref2", date: "2026-12-19", amount: -9.5, name: "Book Shop"}, {id: "tx_buy2", date: "2026-12-19", amount: 12, name: "Book Shop"}]);
   ok("REFUND1ST: a part refund isn't taken for the whole payment's", !tx(G, "tx_ref2").refundOf);
 }
+
+// ================= round 3 sweep 1: a loan from someone outside Budgie (a car loan from Dad) =================
+// The standing order is the repayment, by its amount on the day (3 days either way), and better still by name: it's kept
+// as a repayment on the loan, never spending, whatever an earlier read or "I've paid it" on the phone already said.
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const sets = G => grow(G, "settlements").filter(live), liveTx = G => grow(G, "transactions").filter(live).filter(r => r.bankId);
+  const car = t => { t.loans.push({id: "carloan", lender: "out:Dad", borrower: "ethan", name: "Car", amount: 3600, date: "2026-11-20", repay: 300, repayFrom: "2026-12-01", repayDay: "1"}); };
+  const loanOf = (G, day) => B.loans(B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "loanItems", "goals", "valuations", "amounts", "exceptions", "settings"].map(t => [t, grow(G, t)])), day), "ethan", day).find(l => l.id === "carloan");
+  NOW = RealDate.parse("2026-12-03T12:00:00Z");
+  let G = bankEnv(car);
+  readE(G, [{id: "tx_dad1", date: "2026-12-01", amount: 300, name: "MR J EXAMPLE"}]);
+  let st = sets(G).filter(x => x.loan === "carloan"), l = loanOf(G, "2026-12-03");
+  ok("OUTLOAN: the standing order to Dad is December's repayment, not spending", st.length === 1 && st[0].to === "out:Dad" && st[0].from === "ethan" && st[0].key === "loan:carloan:2026-12-01" && Math.abs(st[0].amount - 300) < 0.001 && !liveTx(G).some(r => r.bankId === "tx_dad1"), {st, tx: liveTx(G).map(r => [r.bankId, r.amount])});
+  ok("OUTLOAN: the loan shows it paid", l && Math.abs(l.paid - 300) < 0.001 && Math.abs(l.left - 3300) < 0.001, l && [l.paid, l.left]);
+  readE(G, [{id: "tx_dad1", date: "2026-12-01", amount: 300, name: "MR J EXAMPLE"}]);
+  ok("OUTLOAN: read again, it's still one repayment", sets(G).filter(x => x.loan === "carloan").length === 1 && !liveTx(G).some(r => r.bankId === "tx_dad1"));
+  // (a payment of another amount to the same person isn't a repayment: it's a payment, as any other)
+  readE(G, [{id: "tx_dad2", date: "2026-12-02", amount: 45, name: "MR J EXAMPLE"}]);
+  ok("OUTLOAN: another amount is an ordinary payment", liveTx(G).some(r => r.bankId === "tx_dad2") && sets(G).filter(x => x.loan === "carloan").length === 1);
+  // (ticked "I've paid it" on the phone first: the bank's payment is that one, not a second repayment)
+  NOW = RealDate.parse("2027-01-02T12:00:00Z");
+  G = bankEnv(t => { car(t); t.settlements.push({id: "set-phone", date: "2027-01-01", from: "ethan", to: "out:Dad", amount: 300, loan: "carloan", key: "loan:carloan:2027-01-01"}); });
+  readE(G, [{id: "tx_dad3", date: "2027-01-01", amount: 300, name: "MR J EXAMPLE"}]);
+  st = sets(G).filter(x => x.loan === "carloan");
+  ok("OUTLOAN: ticked on the phone, the bank's payment is that repayment", st.length === 1 && st[0].id === "set-phone" && st[0].bankId === "ethan:tx_dad3" && !liveTx(G).some(r => r.bankId === "tx_dad3"), {st, tx: liveTx(G).map(r => [r.bankId, r.amount])});
+  // (taken off by you, it's an ordinary payment the next time the bank is read)
+  NOW = RealDate.parse("2026-12-03T12:00:00Z");
+  G = bankEnv(car); readE(G, [{id: "tx_dad1", date: "2026-12-01", amount: 300, name: "MR J EXAMPLE"}]);
+  const sid = sets(G).find(x => x.loan === "carloan").id; G.call({key: G.kE, ops: [{op: "put", table: "settlements", row: {id: sid, deleted: true}}]});
+  readE(G, [{id: "tx_dad1", date: "2026-12-01", amount: 300, name: "MR J EXAMPLE"}]);
+  ok("OUTLOAN: a repayment you took off is a payment again", !sets(G).some(x => x.loan === "carloan") && liveTx(G).some(r => r.bankId === "tx_dad1"), {sets: sets(G), tx: liveTx(G).map(r => r.bankId)});
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
