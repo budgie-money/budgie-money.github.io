@@ -325,7 +325,7 @@
       // never says "it comes out of savings" when there's nothing there
       function fromSavings(pc, d, p, amount) {
         var fb = B.fallbackOf(d, p), r = pc.accounts.filter(function (x) { return x.id === fb; })[0];
-        if (!r) return "If not, it's short.";
+        if (!r) return "No savings " + pw() + " is set to cover it.";   // (no fallback: never the empty "If not, it's short.")
         var free = B.round(Math.max(0, r.after !== undefined ? r.after : r.has)), name = nameOf(d, fb);
         if (free >= amount - 0.004) return "If not, it comes out of " + name + ".";
         if (free > 0.004) return name + " has " + M(free) + ", which covers only part of it.";
@@ -657,8 +657,27 @@
       };
 
       // ---------- Home ----------
+      // a new sheet with no pay on it yet: Home can't say how you're doing, so it says what to set up instead
+      // (each step says when it's done, and pay opens already marked as your pay)
+      function setupCard(d, p) {
+        var accs = d.accounts.filter(function (a) { return a.owner === p; }).length, bills = d.bills.filter(function (b) { return b.person === p; }).length, buds = d.budgets.filter(function (b) { return b.person === p; }).length;
+        var step = function (n, what, done, why, act, v) { return A.li(n + ". " + E(what), done ? "Done: " + E(done) : E(why), "", act, v); };
+        return A.card('<h2 style="font-size:20px">Let\'s set up Budgie</h2><p class="muted">Budgie works everything out from your pay, bills and budgets. Add these and Home fills itself in.</p><div class="list">' +
+          step(1, "Your account and " + pw(true), accs ? accs + (accs === 1 ? " account" : " accounts and " + pw(true)) : "", "Your main account, and the " + pw(true) + " you keep money in", "go", "list:accounts") +
+          step(2, "Your pay", hasPay(d, p) ? "Budgie knows your payday" : "", "How much and when it lands", hasPay(d, p) ? "go" : "nSetupPay", hasPay(d, p) ? "list:income" : "") +
+          step(3, "Your bills", bills ? bills + (bills === 1 ? " bill" : " bills") : "", "Rent, phone, subscriptions", "go", "bills") +
+          step(4, "Your budgets", buds ? buds + (buds === 1 ? " budget" : " budgets") : "", "Food, fuel, fun and the rest", "go", "list:budgets") +
+          step(5, "What's in them now", hasBalances(d, p) ? "Budgie starts from it" : "", "Tap each " + pw() + " on " + potsWord() + " to say", "go", "pots") + "</div>");
+      }
+      // (a balance checked, or read by the bank: without one Budgie can only guess that every account starts at £0)
+      var hasBalances = function (d, p) { return d.valuations.some(function (v) { var a = d.byId[v.account]; return a && a.owner === p; }); };
+      // until there's pay, a budget and a balance to work from, Home is the setup card
+      var hasPay = function (d, p) { return d.income.some(function (x) { return x.person === p && (x.isPay === true || /^true$/i.test(String(x.isPay))); }); };
+      var needsSetup = function (d, p) { return !hasPay(d, p) || !d.budgets.some(function (b) { return b.person === p; }) || !hasBalances(d, p); };
+      ACT.nSetupPay = function () { S.ui.preset = {table: "income", row: {name: "Pay", isPay: true}}; ACT["new"]("income"); };
       V.today = function () {
         var d = db(), p = me(); if (!d || !p) return oldToday();
+        if (needsSetup(d, p)) return setupCard(d, p);
         var pc, ar;
         try { pc = check(); ar = areas(d, p); } catch (e) { console.error(e); return oldToday(); }
         var parts = [okStatus(pc, d, p, ar)], said = /Waiting for your pay/.test(parts[0]);
@@ -721,6 +740,8 @@
           '<div class="n-bar ' + cls + '"><i style="width:' + (Math.max(0, Math.min(1, has / top)) * 100).toFixed(1) + '%"></i>' + (need > 0 ? '<b style="left:calc(' + (Math.min(1, need / top) * 100).toFixed(1) + '% - 1px)"></b>' : "") + "</div>";
         var needs = r.needs.length ? '<details><summary>' + (need > 0 ? "Needs " + M(need) + " until payday" : "Coming in before payday") + "</summary>" + ledger(r) + "</details>" : "";
         if (r.role === "elsewhere" && V.lisa && r.kind === "lisa") needs += '<div class="two fit" style="margin-top:8px">' + btn("Update it", "go", "lisa", "ghost") + "</div>";
+        // (one the bank doesn't read: what's in it can be said here, as with a new account, or an ISA checked in its app)
+        else if (!(r.bank && r.read) && d.byId[r.id] && ACT.potcheck) needs += '<div class="two fit" style="margin-top:8px">' + btn("Update it", "potcheck", r.id, "ghost") + "</div>";
         return '<div class="n-pot" id="pot-' + E(r.id) + '"><div class="top"><span class="nm">' + E(r.name) + '</span><span class="has">' + M(r.has) + "</span></div>" + bar + (say ? '<div class="say ' + (cls === "short" || cls === "extra" ? cls : "") + '">' + E(say).replace(/^(£[\d,.]+|−£[\d,.]+)/, "$1") + "</div>" : "") + needs + "</div>";
       }
       function ledger(r) {
