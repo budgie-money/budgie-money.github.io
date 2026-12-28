@@ -232,6 +232,7 @@
   function histPush() { try { history.pushState({b: 1}, ""); NAV.depth++; } catch (e) {} }
   function histBack(n) { n = Math.min(n, NAV.depth); if (n <= 0) return; NAV.ignore++; NAV.depth -= n; try { history.go(-n); } catch (e) { NAV.ignore--; } }
   function go(s, p) {
+    if (editGuard(function () { go(s, p); })) return;
     var hadSheet = NAV.sheet; $("#sheets").innerHTML = ""; NAV.sheet = false;
     if (TABS.indexOf(s) >= 0) {
       S.stack = [];
@@ -247,6 +248,7 @@
   function back() { if (sheetOpen() || NAV.sheet) { closeSheet(); return; } leave(); }
   // closes any sheet and goes back a screen, in one step
   function leave() {
+    if (editGuard(leave)) return;
     var n = 0;
     if (NAV.sheet) n++; $("#sheets").innerHTML = ""; NAV.sheet = false;
     if (S.stack.length) { S.view = S.stack.pop(); n++; } else if (S.view.s !== "today") { S.view = {s: "today", p: {}}; n++; }
@@ -256,10 +258,25 @@
     if (NAV.ignore) { NAV.ignore--; return; }
     NAV.depth = Math.max(0, NAV.depth - 1);
     if (sheetOpen() || NAV.sheet) { $("#sheets").innerHTML = ""; NAV.sheet = false; return; }
-    if (S.stack.length) { S.view = S.stack.pop(); render(); window.scrollTo(0, 0); }
+    if (S.view.s === "edit" && editDirty()) { histPush(); editGuard(leave); }   // (the phone's Back, on a form with changes: ask first)
+    else if (S.stack.length) { S.view = S.stack.pop(); render(); window.scrollTo(0, 0); }
     else if (S.view.s !== "today") { S.view = {s: "today", p: {}}; render(); window.scrollTo(0, 0); }
     else { try { history.back(); } catch (e) {} } // nothing left in Budgie: let the phone leave the app
   });
+  // A form with changes that haven't been saved isn't lost to a tap on a tab, the Back button or the phone's Back:
+  // Budgie asks first. (What the form held when it opened is kept, and compared with what it holds now.)
+  function editSnap() {
+    var m = $("#main"); if (!m) return "";
+    return [].map.call(m.querySelectorAll("[data-f],[data-fm],[data-sh]"), function (el) { return (el.dataset.f || el.dataset.fm || el.dataset.sh) + "=" + (el.type === "checkbox" ? el.checked : el.value); }).join("|") + "|" + JSON.stringify(EDIT.items || []) + JSON.stringify(EDIT.removed || []);
+  }
+  function editDirty() { return S.view.s === "edit" && !EDIT.done && EDIT.snap !== undefined && editSnap() !== EDIT.snap; }
+  function editGuard(then) {
+    if (!editDirty()) return false;
+    S.ui.leaveThen = then;
+    openSheet('<h2>Leave without saving?</h2><p class="muted">Your changes here haven\'t been saved.</p><button type="button" class="btn wide" data-a="sheetclose">Keep changing it</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="editleave">Leave without saving</button>');
+    return true;
+  }
+  function leaveSaved() { EDIT.done = true; leave(); }
   document.addEventListener("keydown", function (e) {
     if (!sheetOpen()) return;
     if (e.key === "Escape") { e.preventDefault(); closeSheet(); return; }
@@ -418,6 +435,7 @@
     try { html = fn(S.view.p); } catch (e) { html = card('<h2>Something went wrong</h2><p class="muted small">' + esc(e && e.message) + '</p><button class="btn ghost sm" type="button" data-a="tab" data-v="today">Back to Today</button>'); console.error(e); }
     $("#main").innerHTML = (S.newVersion && !demoOn() ? '<button type="button" class="banner li" data-a="reload" style="padding:10px 14px;border:0"><span class="grow"><span class="what">A new version of Budgie is ready</span><span class="why">Tap to update. It takes a second.</span></span></button>' : "") + (demoOn() ? '<button type="button" class="banner demo li" data-a="demoinfo" style="padding:10px 14px;border:0;color:var(--accent-ink)"><span class="grow"><span class="what">Show and tell is on</span><span class="why" style="color:inherit;opacity:.9">Made-up people and money. Tap to switch person or turn it off.</span></span></button>' : "") + (S.bankSyncing ? '<div class="banner small" role="status">' + esc(S.bankSyncing) + "</div>" : "") + html;
     if (opened.length) [].forEach.call($("#main").querySelectorAll("details > summary"), function (x) { if (opened.indexOf(x.textContent) >= 0) x.parentNode.open = true; });
+    if (S.view.s === "edit" && EDIT.snap === undefined) EDIT.snap = editSnap();
     // the first time on this phone: a short walkthrough (it comes first; the things to check follow)
     if (false && S.view.s === "today" && !S.ui.tourShown && !sheetOpen() && S.lastSync && tourDue()) { S.ui.tourShown = true; setTimeout(function () { if (!sheetOpen() && S.view.s === "today" && tourDue()) { LS.set(tourKey(), true); S.ui.tourI = 0; tourSheet(); } else S.ui.tourShown = false; }, 500); }
     // once a day, until they're all confirmed, pop up the figures Budgie guessed (the old layout only: Budgie 2 never
@@ -1870,13 +1888,13 @@
       var curS = (tables().amounts || []).filter(function (x) { return x.item === r.id && x.shares && !x.deleted && x.start <= now; }).sort(function (a, b) { return a.start < b.start ? 1 : -1; })[0];
       if (newSh === String(EDIT.orig.shares || "") || (!curS && !splitUsed(r.id))) {
         if (newSh === String(EDIT.orig.shares || "")) r.shares = baseS.shares;
-        put(t, r, true); toast("Saved"); leave(); return;
+        put(t, r, true); toast("Saved"); leaveSaved(); return;
       }
       S.ui.amtFinish = function (fromToday) {
         if (fromToday) put("amounts", {id: newId("amt"), item: r.id, start: now, shares: newSh}, true);
         else if (curS) put("amounts", Object.assign({}, curS, {shares: newSh}), true);
         r.shares = fromToday || curS ? baseS.shares : newSh;
-        put(t, r, true); toast("Saved" + (fromToday ? ": the new split counts from today" : "")); leave();
+        put(t, r, true); toast("Saved" + (fromToday ? ": the new split counts from today" : "")); leaveSaved();
       };
       openSheet('<h2>From when?</h2><p class="muted">From today, earlier months keep the split they had. If it was a mistake, it\'s corrected ' + (curS ? "from " + esc(B.nice(curS.start)) : "for every month") + '.</p><button type="button" class="btn wide" data-a="amtwhen" data-v="today">From today</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="amtwhen" data-v="always">It was a mistake</button>');
       return;
@@ -1923,7 +1941,7 @@
         else if (current) put("amounts", Object.assign({}, current, {amount: newAmt}), true);
         else r.amount = newAmt;
       }
-      put(t, r, true); if (t === "loans") loanItemsSave(r.id); markChecked(r.id); toast("Saved" + (fromToday ? ": the new amount counts from today" : "") + savedNote); leave();
+      put(t, r, true); if (t === "loans") loanItemsSave(r.id); markChecked(r.id); toast("Saved" + (fromToday ? ": the new amount counts from today" : "") + savedNote); leaveSaved();
     };
     if (amountChanged) {
       openSheet('<h2>From when?</h2><p class="muted">You changed it from ' + M(was) + " to " + M(r.amount) + ". From today, earlier months keep " + M(was) + ". If " + M(was) + " was a mistake, it\'s corrected " + (current ? "from " + esc(B.nice(current.start)) : "for every month") + '.</p><button type="button" class="btn wide" data-a="amtwhen" data-v="today">From today</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="amtwhen" data-v="always">It was a mistake</button>');
@@ -2201,7 +2219,7 @@
       var stored = (tables()[EDIT.table] || []).filter(function (x) { return x.id === EDIT.id; })[0] || EDIT.orig, end = todayIso();
       // a budget belongs to a whole pay period (its pay was sorted on payday), so it stops once this one ends
       var bud = EDIT.table === "budgets"; if (bud) end = B.addDays(B.periodAt(db(), me(), end).next, -1);
-      put(EDIT.table, Object.assign({}, stored, {end: end}), true); toast(bud ? "Stops at your next payday" : "Stopped from today"); leave();
+      put(EDIT.table, Object.assign({}, stored, {end: end}), true); toast(bud ? "Stops at your next payday" : "Stopped from today"); leaveSaved();
     },
     editdelete: function () {
       var u = deleteUses(EDIT.table, EDIT.id), canStop = /^(bills|income|transfers|budgets)$/.test(EDIT.table), keep = '<button type="button" class="btn ghost wide" style="margin-top:10px" data-a="sheetclose">Keep it</button>';
@@ -2210,7 +2228,8 @@
       openSheet('<h2>Delete this?</h2><p class="muted">' + (canStop ? 'It will stop counting everywhere, including past months. To keep the past, use "' + (EDIT.table === "budgets" ? "Stop at next payday" : "Stop from today") + '" instead.' : EDIT.table === "accounts" ? "Its balance will stop counting everywhere." : "It will stop counting everywhere.") + "</p>" +
         (u.note ? '<p class="warn small" style="font-weight:600">' + esc(u.note) + "</p>" : "") + '<button type="button" class="btn danger wide" data-a="editdelete2">Delete</button>' + keep);
     },
-    editdelete2: function () { var t = EDIT.table, id = EDIT.id; del(t, id, true); toast("Deleted", {t: t, ids: [id], restore: true}); leave(); },
+    editleave: function () { var then = S.ui.leaveThen; S.ui.leaveThen = null; EDIT.done = true; if (then) then(); },
+    editdelete2: function () { var t = EDIT.table, id = EDIT.id; del(t, id, true); toast("Deleted", {t: t, ids: [id], restore: true}); leaveSaved(); },
     addmode: function (v) { S.ui.add.mode = v; render(); window.scrollTo(0, 0); },
     addbud: function (v) { var a = S.ui.add; if (a.budget !== v) { a.budget = v; a.touched = {}; } closeSheet(); render(); },
     addmorebud: function () {
