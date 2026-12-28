@@ -1092,9 +1092,11 @@ function sync_(me, since, full, snap) {
   var partner = (personRow(me) || {}).partner || "", pr = personRow(partner);
   if (!partner || partner === me || !pr || pr.partner !== me) partner = "";
   var sharing = partner ? sharingOf(partner) : {};
-  var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), loanCredits = Object.create(null);
+  var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), key = dataKey_(tables);
+  // (the tabs worked out by the engine at most once per sync, and only when something it's needed for isn't already kept)
+  var loaded = null, loadDb = function () { return loaded || (loaded = Budgie.load(tables, today)); };
   // Both phones see the same itemised liability without disclosing the lender's private purchases/refunds.
-  Budgie.load(tables, today).loanItems.forEach(function (item) { loanCredits[item.id] = Budgie.round((+item.originalShare || 0) - (+item.share || 0)); });
+  var loanCredits = loanCredits_(tables, today, key, loadDb);
   full = full || !since;
   // the list of rows to drop was trimmed past this phone's last sync: send everything instead
   if (!full && (+PropertiesService.getScriptProperties().getProperty("HIDDEN_ROWS_DROPPED") || 0) > +since - 5000) full = true;
@@ -1148,21 +1150,38 @@ function sync_(me, since, full, snap) {
   rows.budgets = rows.budgets.filter(function (r) { return !(r.deleted && needStub[r.id]); });
   tables.budgets.forEach(function (b) { if (needStub[b.id] && !sent[b.id]) rows.budgets.push({id: b.id, person: b.person, name: b.name, hidden: true, updated: b.updated, deleted: b.deleted}); });
   Object.keys(rows).forEach(function (t) { count += rows[t].length; });
-  var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), summary = null;
-  if (partner) summary = partnerSummary_(tables, partner, today);
+  var summary = null;
+  if (partner) summary = partnerSummary_(tables, partner, today, key, loadDb);
   // (your own bank's accounts that aren't matched in Budgie, so Home's Needs you knows without the Bank screen: yours only)
   var loose; try { loose = typeof bankLoose_ === "function" ? bankLoose_(me, tables.settings) : undefined; } catch (e) { loose = undefined; }
   return {ok: true, person: me, keyType: "full", now: at, today: today, full: full, rows: rows, count: count, partnerSummary: summary, bankLoose: loose, engine: Budgie.VERSION, schema: SCHEMA_VERSION};
 }
+// what the tabs hold, in a few characters: the newest change to any row and how many rows each tab has (so a row deleted
+// by hand in the sheet, which changes no row's time, still counts as a change)
+function dataKey_(tables) {
+  var latest = 0, counts = [];
+  Object.keys(tables).sort().forEach(function (t) { counts.push(tables[t].length); tables[t].forEach(function (r) { var u = +r.updated || 0; if (u > latest) latest = u; }); });
+  return latest + ":" + counts.join(".");
+}
 // worked out once per change and day, then kept for a few hours (each phone asks every minute)
-function partnerSummary_(tables, partner, today) {
-  var latest = 0; Object.keys(tables).forEach(function (t) { tables[t].forEach(function (r) { var u = +r.updated || 0; if (u > latest) latest = u; }); });
-  var key = "sum:" + Budgie.VERSION + ":" + partner + ":" + today + ":" + latest, cache = null;
+function partnerSummary_(tables, partner, today, key, loadDb) {
+  key = "sum:" + Budgie.VERSION + ":" + partner + ":" + today + ":" + (key || dataKey_(tables));
+  var cache = null;
   try { cache = typeof CacheService !== "undefined" ? CacheService.getScriptCache() : null; var hit = cache && cache.get(key); if (hit) return JSON.parse(hit); } catch (x) { cache = null; }
   var summary;
-  try { summary = Budgie.summary(Budgie.load(tables, today), partner, today); summary.asOf = today; } catch (x) { return {error: String(x)}; }
+  try { summary = Budgie.summary(loadDb ? loadDb() : Budgie.load(tables, today), partner, today); summary.asOf = today; } catch (x) { return {error: String(x)}; }
   try { if (cache) cache.put(key, JSON.stringify(summary), 21600); } catch (x) {}
   return summary;
+}
+// what each IOU item's refunds have taken off it (refundCredit), the same way: worked out once per change and day
+function loanCredits_(tables, today, key, loadDb) {
+  var out = Object.create(null);
+  if (!(tables.loanItems || []).length) return out;
+  var ck = "lc:" + Budgie.VERSION + ":" + today + ":" + (key || dataKey_(tables)), cache = null;
+  try { cache = typeof CacheService !== "undefined" ? CacheService.getScriptCache() : null; var hit = cache && cache.get(ck); if (hit) { var o = JSON.parse(hit); Object.keys(o).forEach(function (k) { out[k] = o[k]; }); return out; } } catch (x) { cache = null; }
+  (loadDb ? loadDb() : Budgie.load(tables, today)).loanItems.forEach(function (item) { out[item.id] = Budgie.round((+item.originalShare || 0) - (+item.share || 0)); });
+  try { if (cache) cache.put(ck, JSON.stringify(out), 21600); } catch (x) {}
+  return out;
 }
 
 // edits typed straight into the sheet get a new "updated" time, so phones pick them up on their next sync

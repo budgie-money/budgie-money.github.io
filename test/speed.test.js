@@ -57,5 +57,37 @@ const syncAs = (env, who, body) => { env.ctx.CACHE_ = {}; return JSON.parse(env.
   ok("dates: read the same as before", j.rows.transactions.every(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date)) && j.rows.valuations.some(v => v.date === "2026-12-28"), j.rows.transactions[0]);
 }
 
+// 4. A sync works the tabs out with the engine at most once (the partner summary and the IOU items' refunds share it),
+// and not at all when nothing has changed since it was last worked out. What's kept is thrown away when any row changes,
+// is added, or is deleted by hand in the sheet (which changes no row's time)
+{
+  const env = makeEnv(), c = env.ctx; c.setup();
+  const fx = fixture(), day = "2026-12-28";
+  fx.transactions.push({id: "sp-buy", person: "ethan", date: "2026-12-01", amount: 80, account: "e-main", budget: "e-fun", loanItem: "sp-item", iouShare: 40, updated: 1000, by: "ethan"});
+  fx.transactions.push({id: "sp-refund", person: "ethan", date: "2026-12-05", amount: -20, account: "e-main", budget: "e-fun", refundOf: "sp-buy", updated: 1001, by: "ethan"});
+  fx.loans.push({id: "sp-iou", lender: "ethan", borrower: "sophie", name: "Shared things", amount: 40, date: "2026-12-01", updated: 1000});
+  fx.loanItems = [{id: "sp-item", loan: "sp-iou", name: "A made-up lamp", cost: 80, share: 40, updated: 1000}];
+  fx.transactions.push({id: "sp-s1", person: "sophie", date: "2026-12-27", amount: 31.5, account: "s-main", budget: "s-food", note: "Market", updated: 1002, by: "sophie"});
+  fx.transactions.push({id: "sp-s2", person: "sophie", date: "2026-12-27", amount: 2, account: "s-main", budget: "s-food", note: "Later", updated: 5000, by: "sophie"});
+  Object.keys(fx).forEach(t => { const sh = env.sheets[t]; if (!sh) return; const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]; fx[t].forEach(r => sh.appendRow(head.map(h => r[h] === undefined ? "" : r[h]))); });
+  c.CACHE_ = {}; c.setup();
+  const lf = c.Budgie.load; let loads = 0; c.Budgie.load = function () { loads++; return lf.apply(this, arguments); };
+  const fresh = () => { c.CACHE_ = {}; const db = lf(c.allTables_(), c.Utilities.formatDate(new Date(), "Europe/London", "yyyy-MM-dd")); return db.loanItems[0].originalShare - db.loanItems[0].share; };
+  loads = 0; let j = syncAs(env, "ethan", {since: 0, full: true});
+  ok("once: a full sync works the tabs out once", j.ok && loads === 1, {loads, error: j.error});
+  const credit = (j.rows.loanItems.find(x => x.id === "sp-item") || {}).refundCredit, spent = JSON.stringify(j.partnerSummary);
+  ok("once: the IOU item's refund is the engine's", credit === 10 && Math.abs(credit - fresh()) < 0.001, {credit, fresh: fresh()});
+  loads = 0; j = syncAs(env, "ethan", {since: j.now});
+  ok("once: nothing changed, nothing worked out", j.ok && loads === 0, loads);
+  ok("once: the kept refund and summary are the same", (j.rows.loanItems.find(x => x.id === "sp-item") || {}).refundCredit === 10 && JSON.stringify(j.partnerSummary) === spent);
+  loads = 0; j = syncAs(env, "ethan", {since: j.now, ops: [{op: "put", table: "transactions", row: {id: "sp-e1", date: "2026-12-27", person: "ethan", amount: 4.5, budget: "e-fun", account: "e-main", note: "Made up"}}]});
+  ok("once: a change is worked out once, for both", j.ok && j.applied.length === 1 && loads === 1, {loads, rej: j.rejected});
+  // a row of Sophie's deleted by hand in the sheet (not the newest row): Ethan's view of her month follows
+  const sh = env.sheets.transactions._s, idc = sh.cells[0].indexOf("id"), at = sh.cells.findIndex(r => r[idc] === "sp-s1");
+  sh.cells.splice(at, 1);
+  loads = 0; const j2 = syncAs(env, "ethan", {since: j.now});
+  ok("once: a row deleted by hand changes the partner summary", j2.ok && loads === 1 && JSON.stringify(j2.partnerSummary) !== JSON.stringify(j.partnerSummary), {loads, before: j.partnerSummary && j.partnerSummary.tiles, after: j2.partnerSummary && j2.partnerSummary.tiles});
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
