@@ -564,7 +564,10 @@
         var groups = [["Day to day", ["main", "spend", "bills"]], ["Savings", ["saving"]], ["Cards", ["credit"]], ["Elsewhere", ["elsewhere"]]];
         var read = pc.accounts.filter(function (r) { return r.bank && r.read; }).map(function (r) { return r.read; }).sort().pop();
         var head = '<p class="n-quiet" style="margin:4px 4px 0">' + (read ? "Balances from your bank, read " + (read === today() ? "today" : day(read)) + ". " : "") + "What each " + E(pw()) + " has, and what it needs until payday on " + day(pc.period.next) + ".</p>";
-        var html = head + (pc.waiting ? "" : '<div class="n-facts" style="margin:12px 0 0"><button type="button" class="n-fact" data-a="nSpare"><span>Spare after everything</span><b>' + M(pc.spare) + '</b></button><button type="button" class="n-fact" data-a="nMoves"><span>Moves to make</span><b>' + pc.moves.length + "</b></button></div>");
+        // (no "Spare £0.00" and no "Moves to make 0": each fact is only there when it has something to say)
+        var facts = (pc.spare > 0.004 ? '<button type="button" class="n-fact" data-a="nSpare"><span>Spare after everything</span><b>' + M(pc.spare) + "</b></button>" : "") +
+          (pc.moves.length ? '<button type="button" class="n-fact" data-a="nMoves"><span>Moves to make</span><b>' + pc.moves.length + "</b></button>" : "");
+        var html = head + (pc.waiting || !facts ? "" : '<div class="n-facts" style="margin:12px 0 0">' + facts + "</div>");
         groups.forEach(function (g) {
           var rows = pc.accounts.filter(function (r) { return g[1].indexOf(r.role) >= 0 && (r.role !== "elsewhere" || r.has) && (r.role !== "saving" || r.has || r.need); });
           if (!rows.length) return;
