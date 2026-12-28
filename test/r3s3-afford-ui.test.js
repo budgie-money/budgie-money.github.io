@@ -30,8 +30,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
       ok(w + ": a new amount keeps Food", /From Food/.test(c) && /£370\.00 after/.test(c) && (await p.$eval("#main #nAffordB", s => s.value)) === "e-food-b", c);
       // More's sheet still has its own, with the same answer
       await p.evaluate(() => BudgieApp.go("more")); await p.click("#main [data-a=nAffordOpen]"); await p.waitForTimeout(300);
-      await p.fill("#sheets #nAffordAmt", "25"); await p.selectOption("#sheets #nAffordB", "e-food-b"); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(300);
-      ok(w + ": More's Can I afford it? gives the same answer", /From Food/.test(await p.evaluate(() => document.querySelector("#sheets #nAffordAns").innerText)));
+      await p.fill("#sheets #nAffordAmt-m", "25"); await p.selectOption("#sheets #nAffordB-m", "e-food-b"); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(300);
+      ok(w + ": More's Can I afford it? gives the same answer", /From Food/.test(await p.evaluate(() => document.querySelector("#sheets #nAffordAns-m").innerText)));
       await p.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click())); await p.waitForTimeout(300);
       await p.evaluate(() => BudgieApp.go("today"));
       ok(w + ": nothing on Home runs past the edge", await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));

@@ -212,8 +212,8 @@
         var list = areas(d, p).tiles, f = S.ui.afford = S.ui.afford || {};
         if ((!f.budget || !list.some(function (x) { return x.id === f.budget; })) && list.length) f.budget = defaultArea(list).id;
         var opts = list.map(function (b) { return '<option value="' + E(b.id) + '"' + (f.budget === b.id ? " selected" : "") + ">" + E(b.name) + "</option>"; }).join("");
-        return '<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div>' +
-          (list.length > 1 ? '<label class="n-from"><span>Out of</span><select id="nAffordB" aria-label="Out of which budget">' + opts + "</select></label>" : "") + '<div id="nAffordAns">' + (f.answer || "") + "</div>" +
+        return '<h2>Can I afford it?</h2><div class="n-afford"><input id="nAffordAmt-m" inputmode="decimal" placeholder="£0.00" aria-label="How much" value="' + E(f.amount || "") + '">' + btn("Check", "nAfford", "", "") + '</div>' +
+          (list.length > 1 ? '<label class="n-from"><span>Out of</span><select id="nAffordB-m" aria-label="Out of which budget">' + opts + "</select></label>" : "") + '<div id="nAffordAns-m">' + (f.answer || "") + "</div>" +
           '<div class="two fit" style="margin-top:14px">' + btn("Close", "sheetclose", "", "ghost") + "</div>";
       }
       // ---------- needs you: everything else that wants a decision ----------
@@ -850,13 +850,14 @@
       // ---------- actions ----------
       ACT.nPot = function (id) { go("pots"); setTimeout(function () { var el = document.getElementById("pot-" + id); if (el) { el.scrollIntoView({block: "center"}); var dt = el.querySelector("details"); if (dt) dt.open = true; } }, 60); };
       ACT.nBudget = function (id) { ACT.nArea(id); };
-      document.addEventListener("change", function (e) { if (e.target && e.target.id === "nAffordB") ACT.nAffordB(e.target.value, !e.target.closest("#sheets")); });
-      // (Home's card and More's sheet each have their own question: an area chosen in one isn't chosen in the other)
+      document.addEventListener("change", function (e) { if (e.target && /^nAffordB(-m)?$/.test(e.target.id)) ACT.nAffordB(e.target.value, e.target.id === "nAffordB"); });
+      // (Home's card and More's sheet each have their own question: an area chosen in one isn't chosen in the other. The
+      // sheet's boxes have ids of their own, ending "-m", so no id is on the page twice when it opens over Home)
       var affordOf = function (home) { return home ? (S.ui.affordH = S.ui.affordH || {}) : (S.ui.afford = S.ui.afford || {}); };
-      var affordIn = function (home, id) { return document.querySelector((home ? "#main #" : "#sheets #") + id); };
+      var affordIn = function (home, id) { return document.getElementById(home ? id : id + "-m"); };
       ACT.nAffordB = function (id, home) { var f = affordOf(home); f.budget = id; var el = affordIn(home, "nAffordAmt"); f.amount = el ? el.value : f.amount; if (f.amount) { f.answer = affordAny(parseFloat(String(f.amount).replace(/[£,\s]/g, "")), id); var ans = affordIn(home, "nAffordAns"); if (ans) ans.innerHTML = f.answer; } };
       ACT.nAfford = function () {
-        var home = !document.querySelector("#sheets #nAffordAns"), f = affordOf(home), el = affordIn(home, "nAffordAmt"), sel = affordIn(home, "nAffordB"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
+        var home = !document.querySelector("#sheets #nAffordAns-m"), f = affordOf(home), el = affordIn(home, "nAffordAmt"), sel = affordIn(home, "nAffordB"); f.amount = el ? el.value : ""; var amt = parseFloat(String(f.amount).replace(/[£,\s]/g, ""));
         if (!(amt > 0)) { A.toast("Type how much it costs"); return; }
         f.budget = sel ? sel.value : ""; f.answer = affordAny(amt, f.budget); var ans = affordIn(home, "nAffordAns");
         // (on Home, its card is drawn again so the area it's out of can be changed beside the answer; only the card, so
@@ -866,7 +867,7 @@
         else if (cardEl) { var box = document.createElement("div"); box.innerHTML = affordCard(areas(db(), me())); if (box.firstElementChild) cardEl.replaceWith(box.firstElementChild); else render(); }
         else render();
       };
-      ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; f.budget = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt"); if (el) el.focus(); }, 60); };
+      ACT.nAffordOpen = function () { var f = S.ui.afford = S.ui.afford || {}; f.answer = ""; f.amount = ""; f.budget = ""; A.openSheet(affordForm(check(), db(), me())); setTimeout(function () { var el = document.getElementById("nAffordAmt-m"); if (el) el.focus(); }, 60); };
       ACT.nSpare = function () {
         var d = db(), p = me(), pc = check(), main = B.mainOf(d, p), r = pc.accounts.filter(function (x) { return x.id === main; })[0]; if (!r) return;
         var outs = pc.moves.filter(function (m) { return m.from === main; }), ins = pc.moves.filter(function (m) { return m.to === main; });

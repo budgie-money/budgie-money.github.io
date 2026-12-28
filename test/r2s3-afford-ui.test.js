@@ -24,11 +24,11 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
       await go("today"); await p.fill("#main #nAffordAmt", amt); await p.click("#main [data-a=nAfford]"); await p.waitForTimeout(100);
       const home = (await p.locator("#main .n-answer b").innerText()).trim();
       await go("more"); await p.click('#main [data-a="nAffordOpen"]'); await p.waitForTimeout(150);
-      await p.fill("#sheets #nAffordAmt", amt); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
+      await p.fill("#sheets #nAffordAmt-m", amt); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
       const sheet = (await p.locator("#sheets .n-answer b").innerText()).trim();
-      const funId = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].find(o => /Fun/.test(o.text)).value);
-      const foodId = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].find(o => /Food/.test(o.text)).value);
-      await p.selectOption("#sheets #nAffordB", foodId); await p.waitForTimeout(100);
+      const funId = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].find(o => /Fun/.test(o.text)).value);
+      const foodId = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].find(o => /Food/.test(o.text)).value);
+      await p.selectOption("#sheets #nAffordB-m", foodId); await p.waitForTimeout(100);
       const sheetFood = (await p.locator("#sheets .n-answer b").innerText()).trim();
       await p.evaluate(() => document.querySelector("#sheets [data-a=sheetclose]").click()); await p.waitForTimeout(300);
       await go("purchase"); await p.fill("#flowBuyAmount", amt); await p.selectOption("#flowBuyBudget", funId); await p.click("[data-a=flowBuyCheck]"); await p.waitForTimeout(150);
@@ -40,8 +40,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     }
     // the chosen area is tried first: Food chosen, a price Food has room for, the answer starts from Food
     await go("more"); await p.click('#main [data-a="nAffordOpen"]'); await p.waitForTimeout(150);
-    await p.selectOption("#sheets #nAffordB", await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].find(o => /Food/.test(o.text)).value));
-    await p.fill("#sheets #nAffordAmt", "5"); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
+    await p.selectOption("#sheets #nAffordB-m", await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].find(o => /Food/.test(o.text)).value));
+    await p.fill("#sheets #nAffordAmt-m", "5"); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
     ok("the sheet's Check goes by the area chosen", /^Yes\s*From Food/.test(await p.locator("#sheets .n-answer").innerText()), await p.locator("#sheets .n-answer").innerText());
     ok("no errors", errors.length === 0, errors);
     await ctx.close();

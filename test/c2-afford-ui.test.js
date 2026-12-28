@@ -30,11 +30,11 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     ok("past spare: savings or not before payday, and the other areas' money is said as kept", /^(Only with savings|Not before payday)/.test(r3) && /kept for what they're for/.test(r3), r3);
     // the More sheet: the same areas as Home, Fun first chosen; choosing Food uses Food
     await go("more"); await p.click('#main [data-a="nAffordOpen"]'); await p.waitForTimeout(150);
-    const opts = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].map(o => ({t: o.text, s: o.selected})));
+    const opts = await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].map(o => ({t: o.text, s: o.selected})));
     ok("the sheet offers the areas Home shows, with Fun chosen", Object.keys(areas).every(n => opts.some(o => o.t === n)) && opts.find(o => o.t === "Fun").s, opts);
-    await p.fill("#sheets #nAffordAmt", String(Math.round((areas.Fun + 30) * 100) / 100)); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
+    await p.fill("#sheets #nAffordAmt-m", String(Math.round((areas.Fun + 30) * 100) / 100)); await p.click("#sheets [data-a=nAfford]"); await p.waitForTimeout(100);
     ok("the sheet with Fun chosen says what Home says", (await p.locator("#sheets .n-answer").innerText()).trim() === r1, await p.locator("#sheets .n-answer").innerText());
-    await p.selectOption("#sheets #nAffordB", await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].find(o => o.text === "Food").value)); await p.waitForTimeout(100);
+    await p.selectOption("#sheets #nAffordB-m", await p.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].find(o => o.text === "Food").value)); await p.waitForTimeout(100);
     const rf = (await p.locator("#sheets .n-answer").innerText()).trim();
     ok("Food chosen: it comes from Food, as asked", /^Yes\s*From Food/.test(rf), rf);
     await p.evaluate(() => document.querySelector("#sheets [data-a=sheetclose]").click()); await p.waitForTimeout(200);
@@ -46,7 +46,7 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     await q.goto(links.sophie); await q.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
     await q.evaluate(() => document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()));
     await q.evaluate(() => BudgieApp.go("more")); await q.waitForTimeout(200); await q.click('#main [data-a="nAffordOpen"]'); await q.waitForTimeout(150);
-    const so = await q.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB option")].map(o => ({t: o.text, s: o.selected})));
+    const so = await q.evaluate(() => [...document.querySelectorAll("#sheets #nAffordB-m option")].map(o => ({t: o.text, s: o.selected})));
     ok("Sophie's sheet has her Fun (whatever is left), chosen", so.some(o => o.t === "Fun" && o.s), so);
     await c2.close();
   } finally { await browser.close(); }
