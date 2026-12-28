@@ -60,7 +60,8 @@
   var dirty = function () { DB = null; };
   var savePrefs = function () { LS.set("budgie.prefs", S.prefs); };
   var persist = function () { if (!demoOn()) store.set("data", S.data); };
-  var person = function (id) { return B.person(db(), id || me()); };
+  // (with no argument it's you; an empty id, from partner() when no partner is linked, is nobody, never you)
+  var person = function (id) { return B.person(db(), id === undefined || id === null ? me() : id); };
   var partner = function () { return B.partnerOf(db(), me()); };
   var potWord = function (plural) { var w = person().potWord || "pot"; return plural ? w + "s" : w; };
 
