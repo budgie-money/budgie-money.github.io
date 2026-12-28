@@ -468,6 +468,7 @@ function monzoPotCards_(p, pots, out, wide) {
     } catch (e) {
       if (e && e.bank === "backoff") throw e;
       (out.potErrors = out.potErrors || []).push((x.name || "Pot") + ": " + String(e && e.message || e));
+      (out.potFailed = out.potFailed || []).push(x.id);
     }
   });
 }
@@ -746,7 +747,7 @@ function bankRun_(p) {
     if (data.cut) {
       var recent = read(false, true), have = {};
       recent.txns.forEach(function (t) { have[t.id] = true; });
-      note = cutNote(data); data = {provider: data.provider, accounts: recent.accounts, txns: data.txns.filter(function (t) { return !have[t.id]; }).concat(recent.txns), potLedgers: recent.potLedgers, potErrors: recent.potErrors};
+      note = cutNote(data); data = {provider: data.provider, accounts: recent.accounts, txns: data.txns.filter(function (t) { return !have[t.id]; }).concat(recent.txns), potLedgers: recent.potLedgers, potErrors: recent.potErrors, potFailed: recent.potFailed};
     }
     // how much this run read, in case it's cut off while saving it
     if (full && data.pages) { var s8 = bankStatus_(p); if (s8.runStart) { s8.runPages = data.pages; bankSaveStatus_(p, s8); } }
@@ -929,7 +930,11 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // anything your partner wrote, so nothing they log can tell them about your payments.
     // (a payment you logged that's linked to a hold this read shows was dropped is free to link to the real charge)
     var inRead = {}; (data.txns || []).forEach(function (t) { if (t && t.id) inRead[t.id] = true; });
-    var dropped = function (id) { var x = pending[id]; return !!x && !inRead[id] && !!x.date && !(windowFrom && x.date < windowFrom) && D.diff(x.date, today) > BANK_PENDING_DROP_DAYS_; };
+    // (a hold on a pot's card, when that pot's own feed couldn't be read this time, wasn't looked for, so it isn't gone: a
+    // hold from before Budgie noted where each one was is kept too while any pot's feed couldn't be read)
+    var unread = {}; (data.potFailed || []).forEach(function (id) { unread[id] = true; });
+    var unseen = function (x) { return x.acc ? !!unread[x.acc] : (data.potFailed || []).length > 0; };
+    var dropped = function (id) { var x = pending[id]; return !!x && !inRead[id] && !!x.date && !(windowFrom && x.date < windowFrom) && !unseen(x) && D.diff(x.date, today) > BANK_PENDING_DROP_DAYS_; };
     var linked = function (r) { return r.bankId && !dropped(String(r.bankId)); };
     var candDays = {};
     rawTx.forEach(function (r, i) {
@@ -1802,7 +1807,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
       }
       if (!t.amount) return;
       // only recent holds are watched (a later read only looks back 35 days, and the status has to stay small)
-      if (t.pending && D.diff(t.date, today) < BANK_RECENT_DAYS_) pending[t.id] = {date: t.date}; else delete pending[t.id];
+      if (t.pending && D.diff(t.date, today) < BANK_RECENT_DAYS_) pending[t.id] = {date: t.date, acc: t.acc}; else delete pending[t.id];
       var ext = t.acc;
       // one bank payment is a payment or a move, never both. One read as a payment before it could be a move (a
       // Moneybox payment before there was a LISA to put it in) becomes the move if nobody has checked it yet; one
@@ -2021,6 +2026,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
     Object.keys(pending).forEach(function (id) {
       var x = pending[id]; if (seen[id] || !x || !x.date) return;
       if (windowFrom && x.date < windowFrom) return;   // older than this read: can't tell
+      if (unseen(x)) return;   // its pot's feed couldn't be read this time: can't tell
       if (D.diff(x.date, today) <= BANK_PENDING_DROP_DAYS_) return;
       var row = byBank[id] || byIdRow["bk-" + provider + "-" + id];
       if (row && row.person === p && /^bk-/.test(row.id) && !bankTrue_(row.deleted)) { update("transactions", row.id, {deleted: true}); updates[updates.length - 1].pend = {id: id, x: x}; }

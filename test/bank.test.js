@@ -2295,6 +2295,19 @@ ok("secrets only under BANK_TOKEN_ / BANK_CLIENT_ / BANK_OAUTH_ in the owner's U
   G.c.bankPoll();
   const st2 = JSON.parse(G.env.props.BANK_STATUS_ethan);
   ok("PC: a pot feed that can't be read doesn't stop the read", live(tx().find(r => r.id === "bk-monzo-tx_pc_main2")) && !st2.needsReconnect && Array.isArray(st2.potErrors), st2);
+  // a hold on the pot's card (a hotel, say), and then a read more than a week later when the pot's feed can't be read: the
+  // hold wasn't looked for, so it isn't taken off as dropped (that took a real payment off until the feed came back)
+  monzo.ledgers.acc_00009potbills = true; NOW += 20 * 60000;
+  monzo.txns.push(mtx("tx_pc_hold", "2026-12-20", -12000, Object.assign({scheme: "mastercard", category: "holidays", merchant: merchant("Seaside Hotel", "holidays"), time: "19:40:00", pending: true}, led)));
+  G.c.bankPoll();
+  ok("PC: a hold on the pot's card comes in", live(tx().find(r => r.id === "bk-monzo-tx_pc_hold")) && JSON.parse(G.env.props.BANK_STATUS_ethan).pending.tx_pc_hold);
+  delete monzo.ledgers.acc_00009potbills; NOW = RealDate.parse("2026-12-29T20:00:00Z");
+  G.c.bankPoll();
+  ok("PC: a pot feed that can't be read doesn't take its hold off as dropped", live(tx().find(r => r.id === "bk-monzo-tx_pc_hold")) && JSON.parse(G.env.props.BANK_STATUS_ethan).pending.tx_pc_hold, tx().find(r => r.id === "bk-monzo-tx_pc_hold"));
+  // read again, the hold really gone from the pot's feed: then it is
+  monzo.ledgers.acc_00009potbills = true; monzo.txns = monzo.txns.filter(t => t.id !== "tx_pc_hold"); NOW += 20 * 60000;
+  G.c.bankPoll();
+  ok("PC: once the pot's feed is read and the hold isn't there, it's taken off", !live(tx().find(r => r.id === "bk-monzo-tx_pc_hold")));
   monzo.pots = pots0; monzo.ledgers = {};
 }
 {
