@@ -272,7 +272,9 @@ function exSundayModel_(db, p, today, easy) {
     subject: "Your week in money: " + exMoney_(spendLeft) + " left to spend until payday",
     preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " to do." : "Nothing to do."),
     hello: "Hi " + me.name + ",", intro: easy ? "Here is your money on " + exDate_(today, true) + "." : "Here's how your money's looking this " + Budgie.nice(today).replace(/^Sun /, "Sunday, ") + ".",
-    hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." + backLine : ".") + (fastLine ? " " + fastLine : "")},
+    // (only a move Home asks for counts: a tidy one, money spent from Main that can go back from its pot when you like,
+    // isn't in Things to do or on Home, so "once you make the moves" would sit above nothing to move)
+    hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.some(function (m) { return !m.tidy; }) ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." + backLine : ".") + (fastLine ? " " + fastLine : "")},
     sections: sections,
     why: "You get this every Sunday because you turned on the Sunday email in Budgie. You can turn it off there in Settings."
   };
