@@ -988,7 +988,9 @@ function sync_(me, since, full, snap) {
   Object.keys(rows).forEach(function (t) { count += rows[t].length; });
   var today = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd"), summary = null;
   if (partner) summary = partnerSummary_(tables, partner, today);
-  return {ok: true, person: me, keyType: "full", now: at, today: today, full: full, rows: rows, count: count, partnerSummary: summary, engine: Budgie.VERSION, schema: SCHEMA_VERSION};
+  // (your own bank's accounts that aren't matched in Budgie, so Home's Needs you knows without the Bank screen: yours only)
+  var loose; try { loose = typeof bankLoose_ === "function" ? bankLoose_(me, tables.settings) : undefined; } catch (e) { loose = undefined; }
+  return {ok: true, person: me, keyType: "full", now: at, today: today, full: full, rows: rows, count: count, partnerSummary: summary, bankLoose: loose, engine: Budgie.VERSION, schema: SCHEMA_VERSION};
 }
 // worked out once per change and day, then kept for a few hours (each phone asks every minute)
 function partnerSummary_(tables, partner, today) {

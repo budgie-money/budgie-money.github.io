@@ -213,6 +213,18 @@ function bankStatusFor_(p) {
     review: review, maintenance: maintenance
   };
 }
+// The accounts at your bank with money in them that aren't matched to one in Budgie, for the normal sync, so Home can
+// say so without the Bank screen being opened first (their money, and moves in and out of them, are counted nowhere).
+// Cheap: the saved status (no secrets, no call to the bank) and the settings already read. The bank's first current
+// account stands for Main until it's matched, as the feed reads it, so it's never one; nor is one set to be left out
+// (mapped to ""). Only ever the caller's own bank: nothing here goes to the partner.
+function bankLoose_(p, settingsRows) {
+  var s = bankStatus_(p); if (!s || s.needsReconnect || !s.provider || !(s.accounts || []).length) return [];
+  var maps = {}; (settingsRows || []).forEach(function (r) { if (r.person === p && !bankTrue_(r.deleted) && /^bank\.map\./.test(String(r.key))) maps[String(r.key).slice(9)] = true; });
+  var primary = ((s.accounts || []).filter(function (a) { return a.kind === "main"; })[0] || {}).extId;
+  return s.accounts.filter(function (a) { return a && a.extId && a.extId !== primary && !bankHas_(maps, a.extId) && Math.abs(+a.balance || 0) >= 1; })
+    .map(function (a) { return {extId: a.extId, name: String(a.name || "An account"), kind: a.kind, balance: Math.round((+a.balance || 0) * 100) / 100}; });
+}
 // (a setting called bank.map.hasOwnProperty, say, can't break the reads)
 function bankHas_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function bankTrue_(v) { return v === true || /^(true|yes|1)$/i.test(String(v === undefined || v === null ? "" : v)); }

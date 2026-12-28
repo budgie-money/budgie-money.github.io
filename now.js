@@ -238,8 +238,13 @@
         // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out
         // of it are counted nowhere, so the moves and the Monthly check are out by that much until it's matched)
         // (the bank's first current account stands for Main until it's matched, as the bank feed reads it, so it isn't one)
-        var bankAccs = (S.bank && S.bank.connected && S.bank.accounts) || [], primary = (bankAccs.filter(function (x) { return x.kind === "main"; })[0] || {}).extId;
-        bankAccs.forEach(function (x) { if ((x.mappedTo === null || x.mappedTo === undefined) && x.extId !== primary && Math.abs(+x.balance || 0) >= 1) items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
+        // (the Bank screen's fresh status when it's been read, else what the sheet sent with the sync: Home knows either way)
+        var loose;
+        if (S.bank && !S.bank.err && S.bank.accounts) {
+          var bankAccs = S.bank.connected ? S.bank.accounts : [], primary = (bankAccs.filter(function (x) { return x.kind === "main"; })[0] || {}).extId;
+          loose = bankAccs.filter(function (x) { return (x.mappedTo === null || x.mappedTo === undefined) && x.extId !== primary && Math.abs(+x.balance || 0) >= 1; });
+        } else loose = (S.data && Array.isArray(S.data.bankLoose) && S.data.bankLoose) || [];
+        if (!S.prefs.demo) loose.forEach(function (x) { items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
         // (an IOU paid back a few pennies over, the last standing order at the usual amount say: what's to give back, once,
         // with a tap for when it's done, as Money owed says)
         (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) {

@@ -168,6 +168,8 @@
       // all out again after every minute's sync took a slow phone about a third of a second each time)
       var brought = merge(j.rows, j.full);
       S.data.since = rej.length && !j.full ? 0 : j.now; S.data.me = j.person; S.data.summary = j.partnerSummary;
+      // (your bank's accounts not matched in Budgie, from the sheet's saved bank status, so Home can say so straight away)
+      if (Array.isArray(j.bankLoose)) S.data.bankLoose = j.bankLoose; else delete S.data.bankLoose;
       S.newVersion = j.engine && newer(j.engine, B.VERSION) ? j.engine : null; // only when the sheet is ahead of this phone
       // when the sheet's code is updated, fetch everything once: it may now send things it didn't before (new tabs, say)
       var upgraded = !!(j.engine && S.data.serverEngine !== j.engine && !j.full); if (j.engine) S.data.serverEngine = j.engine;
