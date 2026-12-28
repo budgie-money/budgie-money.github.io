@@ -1829,8 +1829,11 @@
       if (rule && buds.some(function (b) { return b.id === rule; })) return rule;
       return (/tesco|aldi|lidl|sainsbury|asda|morrisons|co-?op|waitrose|iceland|m&s|greggs|deliveroo|just eat|uber ?eats|mcdonald|domino|kfc|nando|burger king|pizza|takeaway/.test(n) && pick(/food|grocer/i)) ||
         (/shell|bp |esso|texaco|fuel|petrol/.test(n) && pick(/fuel|car/i)) || (/uber|trainline|bus|rail|tfl/.test(n) && pick(/travel/i)) ||
-        (/boots|superdrug|cinema|netflix/.test(n) && pick(/fun|entertain/i)) || (buds[0] || {}).id;
+        (/boots|superdrug|cinema|netflix/.test(n) && pick(/fun|entertain/i)) || everyday || (buds[0] || {}).id;
     };
+    // (a shop nothing knows goes to your everyday spending, as the bank feed files it: your choice in settings, or the
+    // budget called fun or spending)
+    var dflt = String(getSetting("bank.default", "") || ""), everyday = (buds.filter(function (b) { return b.id === dflt; })[0] || buds.filter(function (b) { return /fun|spend/i.test(b.name) && b.mode !== "oneoff"; })[0] || {}).id;
     rows.forEach(function (r) {
       var date = B.parseDate(r[cD]), amt = +String(r[cA]).replace(/[£,\s]/g, ""); if (!date || !(amt < 0)) return;
       amt = B.round(-amt); var name = cN >= 0 ? r[cN] : "Payment";

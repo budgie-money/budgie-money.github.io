@@ -2135,6 +2135,8 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   const got = {}; ctx.readStatement(csv, "e-main").rows.forEach(r => { got[r.name] = r.budget; });
   ok("CSV: Uber Eats and McDonald's are food", got["UBER EATS"] === "e-food-b" && got["McDonald's"] === "e-food-b", got);
   ok("CSV: Boots is fun, a learned shop goes where you said, and an Uber trip is still travel", got.Boots === "e-fun" && got.Argos === "e-house" && got["Uber trip"] === "e-travel", got);
+  { const more = {}; ctx.readStatement("Date,Amount,Name\n2026-11-13,-15.00,Somewhere New", "e-main").rows.forEach(r => { more[r.name] = r.budget; });
+    ok("CSV: a shop nothing knows goes to everyday spending (fun), not the first budget (food)", more["Somewhere New"] === "e-fun", more); }
 }
 
 {
