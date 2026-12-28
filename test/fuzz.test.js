@@ -243,6 +243,8 @@ function extras(spec, ids, st, pick0, int0) {
     if (ch(0.2)) { T.loanItems.push({id: "it9", loan: "iou", name: "Their half of a takeaway", date: add(spec.start, int(0, 20)), cost: 40, share: -20}); sum -= 20; }
     iou.amount = round(sum);
   }
+  // (the old layout: its To do's moves are the ones made, as its "Done" saves them)
+  spec.todo = ch(0.7);
 }
 
 // ---------- living it, and the checks ----------
@@ -524,8 +526,26 @@ function run(spec, opt) {
         return {owed: B.between(d, p, day).net, per: per.start + ">" + per.next, bal: T.accounts.filter(a => a.owner === p).map(a => round(bl[a.id] || 0)), budgets: Object.keys(st).sort().map(k => [k, st[k].spent, st[k].left]), tiles: Td.tiles.map(x => [x.name, x.left, x.notThere || 0]), loans: B.loans(d, p, day).map(l => [l.id, l.left, l.plan.length]), moves: !pc || pc.waiting ? "waiting" : pc.moves.map(x => [x.from, x.to, x.amount]), short: pc ? pc.short || 0 : 0}; };
       const a = f(v), b = f(db); Object.keys(b).forEach(k => ok("two phones: the phone says what the whole sheet says: " + k, JSON.stringify(a[k]) === JSON.stringify(b[k]), {day, p, phone: a[k], sheet: b[k]}));
     });
+    // ---- the old layout: the To do's moves, ticked as its "Done" does (each part under its own key; with a bank feed, made
+    // in the bank and taking the item's key, as the feed does), then To do again: nothing ticked is asked for again
+    if (!spec.byBalance && spec.todo) people.forEach(p => {
+      if (day < stOf(p) || stop) return; const per = B.periodAt(db, p, day); if (!(spec.moveDays[day] || (per.pay && per.start === day))) return;
+      let items; try { items = B.todo(db, p, day); } catch (e) { ok("todo: works", false, {day, p, error: String(e && e.stack || e).slice(0, 300)}); return; }
+      const bal = B.balances(db, day), mvs = items.filter(it => it.type === "move"), ticked = {};
+      mvs.forEach(it => {
+        ok("todo: a move is for something", it.amount > 0.004 && it.from !== it.to && (it.keys || []).length > 0, {day, p, it: [it.from, it.to, it.amount, it.key]});
+        ok("todo: no move is for less than £1", it.amount >= 1 - 0.005, {day, p, it: [it.from, it.to, it.amount, it.key, it.what]});
+        if (it.short || it.waiting || (bal[it.from] || 0) < it.amount - 0.004) return;
+        it.keys.forEach((k, i) => { const id = "td-" + p + "-" + day + "-" + T.moves.length, from = k.from || it.from, to = k.to || it.to; T.moves.push(Object.assign({id: bankOn(p) && !gap(p, day) ? "bk-" + id : id, date: day, person: p, from, to, amount: k.amount, key: k.key, updated: ++tick}, bankOn(p) ? {} : {batch: "tb-" + day + "-" + it.key})); book(from, day, -k.amount); book(to, day, k.amount); if ((T.accounts.find(a => a.id === to) || {}).kind === "lisa") lisaIn[to + "|" + day] = round((lisaIn[to + "|" + day] || 0) + k.amount); ticked[k.key] = true; });
+      });
+      readBank(day, p);
+      if (!Object.keys(ticked).length) return;
+      const again = B.todo(B.load(T, day), p, day).filter(it => it.type === "move" && (it.keys || []).some(k => ticked[k.key]));
+      ok("todo: nothing ticked is asked for again", !again.length, {day, p, ticked: Object.keys(ticked), again: again.map(it => [it.from, it.to, it.amount, it.key, it.what])});
+    });
     // ---- the moves Pots asks for, made (on paydays always, else some days), then checked again
     people.forEach(p => {
+      if (!spec.byBalance && spec.todo) return;
       const pc = pcs[p]; if (!pc || pc.waiting || !pc.moves.length || stop) return;
       const per = B.periodAt(db, p, day); if (!(spec.moveDays[day] || (per.pay && per.start === day))) return;
       const some = spec.moveDays[day] === "some" && !(per.pay && per.start === day), list = some ? pc.moves.slice(0, Math.max(1, pc.moves.length - 1)) : pc.moves;
