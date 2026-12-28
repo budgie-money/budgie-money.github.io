@@ -34,8 +34,8 @@ const page = async (browser, who, width) => {
       const left = await p.evaluate(() => { const r = [...document.querySelectorAll("#c-partner .li")].find(x => /Left to spend/.test(x.innerText)); return r ? (r.querySelector(".num") || r).innerText.trim().split("\n").pop() : ""; });
       ok(tag + "Ethan's left to spend is the same figure his Home shows", left === hisHome, {left, hisHome});
       ok(tag + "not the old built-up figure beside it", !/Built up to spend|Grows by/.test(tab), tab.slice(0, 400));
-      ok(tag + "each shared bill says whose share the figure is, and hers", /Rent\s*Ethan’s share of £1,200\.00\. Yours is £500\.00\.\s*£700\.00/.test(tab) && /Ethan’s share of £420\.00\. Yours is £140\.00\./.test(tab), tab.slice(tab.indexOf("Shared bills"), tab.indexOf("Shared bills") + 200));
-      ok(tag + "the month's shared bills, named and in sentences", /So far in December, the shared bills came to £[\d,]+\.\d\d\. Your share is £[\d,]+\.\d\d, and you’ve paid £[\d,]+\.\d\d\./.test(tab), tab.slice(tab.indexOf("Between"), tab.indexOf("Between") + 300));
+      ok(tag + "each shared bill says whose share the figure is (hers, as Ethan pays it), and his", /Rent\s*Your share of £1,200\.00\. Ethan’s is £700\.00\.\s*£500\.00/.test(tab) && /Your share of £420\.00\. Ethan’s is £280\.00\./.test(tab), tab.slice(tab.indexOf("Shared bills"), tab.indexOf("Shared bills") + 300));
+      ok(tag + "the month's shared bills, named and in sentences", /Your share of the shared bills in December is £[\d,]+\.\d\d\. You’ve paid it all\./.test(tab), tab.slice(tab.indexOf("Shared bills"), tab.indexOf("Shared bills") + 300));
       ok(tag + "no dots between bits of a line, and her payday line is a sentence", !/ · /.test(tab) && /Next payday: /.test(tab), (tab.match(/.{0,30} · .{0,30}/) || [""])[0]);
       if (on) {
         const shortDate = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d|\d (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/;
