@@ -190,12 +190,13 @@
   var FULL_DAY = {Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday"};
   var FULL_MONTH = {Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Sept: "September", Oct: "October", Nov: "November", Dec: "December"};
   var EASY_DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?= \d)|(\d )(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b|\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?= \d{4}\b)/g;
+  // It also reads a dot between two bits of a line ("Every 4 weeks · next Friday") as the comma it stands for.
   function easyDates(root) {
     if (!root || !isEasy()) return;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, t;
     while ((n = w.nextNode())) {
-      t = n.nodeValue; if (!/(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(t)) continue;
-      var u = t.replace(EASY_DATE, function (all, dd, pre, mm, my) { return dd ? FULL_DAY[dd] : mm ? pre + FULL_MONTH[mm] : FULL_MONTH[my]; });
+      t = n.nodeValue; if (!/(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec| \u00b7 )/.test(t)) continue;
+      var u = t.replace(EASY_DATE, function (all, dd, pre, mm, my) { return dd ? FULL_DAY[dd] : mm ? pre + FULL_MONTH[mm] : FULL_MONTH[my]; }).replace(/ \u00b7 /g, ", ");
       if (u !== t) n.nodeValue = u;
     }
   }
@@ -352,7 +353,7 @@
     checks: function () { return ["Things to check", fromTitle()]; },
     edit: function () { return [S.view.p.title || "Edit", fromTitle()]; }, list: function () { return [S.view.p.title || ({budgets:"Budgets",accounts:"Accounts",income:"Money coming in",splits:"Splits",transfers:"Regular payments"})[S.view.p.table] || "Rules", fromTitle()]; }, themes: function () { return ["Themes", "How Budgie looks"]; },
     pool: function () { return ["Bills month", fromTitle()]; },
-    payments: function () { var d = db(), pp = S.view.p, b = pp.budget ? d.byId[pp.budget] : null, per = B.periodAt(d, me(), pp.start || todayIso()); return ["Payments", (b ? b.name.replace(/ \(what's left\)/, "") + " · " : "") + per.name]; },
+    payments: function () { var d = db(), pp = S.view.p, b = pp.budget ? d.byId[pp.budget] : null, per = B.periodAt(d, me(), pp.start || todayIso()); return ["Payments", (b ? b.name.replace(/ \(what's left\)/, "") + " · " : "") + (isEasy() ? "Pay month from " + B.nice(per.start) : per.name)]; },   // (Easy read: a pay month by when it starts, so December's is never called January)
     emailset: function () { return ["Emails", "Settings"]; }, linked: function () { return ["Linked apps", "Settings"]; },
     bank: function () { return ["Bank connection", "Settings"]; }, review: function () { return ["New payments", "From " + bankName()]; },
     sharing: function () { return ["Partner and sharing", "What " + (person(partner()).name || "your partner") + " sees"]; }, sync: function () { return ["Google Sheet", "Sync and backup"]; }, importcsv: function () { return ["Import", "Bank statement"]; },
@@ -1133,7 +1134,7 @@
         (a.owner === me() && (L.paidBefore || !Mo.flows.length) ? '<button type="button" class="btn ghost sm" style="margin-top:8px" data-a="lisapaid" data-v="' + esc(a.id) + '">' + (L.paidBefore ? "Earlier contributions" : "Add what's already paid in") + "</button>" : "") + "</div>");
     });
     if (mineFirst.length > 1) html += card('<div class="row"><span style="font-weight:700">Together</span>' + num(M0(together)) + "</div>");
-    html += '<div class="banner small"><b>The rules Budgie keeps an eye on.</b> Up to £4,000 a year, plus a 25% government bonus (up to £1,000). For a first home up to £450,000. Taking money out for anything else costs 25%. The government plans to replace the LISA with a new first-time-buyer account from April 2028; existing LISAs carry on for now.</div>';
+    html += '<div class="banner small"><b>The rules Budgie keeps an eye on.</b> Up to £4,000 a year, plus a 25% government bonus (up to £1,000). For a first home up to £450,000. Taking money out for anything else costs 25%. The government plans to replace the Lifetime ISA with a new first-time-buyer account from April 2028. Lifetime ISAs people already have carry on for now.</div>';
     return html;
   };
 
@@ -1151,13 +1152,13 @@
     var html = card('<div class="small muted">Your first home' + (g.parts.length > 1 ? ", together" : "") + '</div><div style="font-size:24px;font-weight:800;font-family:var(--head)">' + (ready ? "Ready around " + esc(ready) : M0(g.saved) + " saved") + "</div>" +
       '<div style="margin:10px 0 6px">' + bar(need ? g.saved / need * 100 : 0, null, "var(--k-save)") + '</div><div class="small">' + M0(g.saved) + " saved of " + M0(need) + " needed</div>" +
       (g.parts.length ? '<div class="small muted">' + g.parts.map(function (x) { return esc(x.owner === me() ? "Your " : person(x.owner).name + "'s ") + esc(x.name) + " " + M0(x.amount); }).join(" · ") + "</div>" : "") +
-      (monthlyIn ? '<div class="small muted">Going in each month: about ' + M0(monthlyIn) + " including the LISA bonus</div>" : ""));
-    html += card("<h2>Try the numbers</h2>" + '<div class="small muted" style="margin-top:8px">House price</div>' + chips([200000, 250000, 300000, 350000], price, "hprice", function (v) { return "£" + v / 1000 + "k"; }) +
+      (monthlyIn ? '<div class="small muted">Going in each month: about ' + M0(monthlyIn) + " including the Lifetime ISA bonus</div>" : ""));
+    html += card("<h2>Try the numbers</h2>" + '<div class="small muted" style="margin-top:8px">House price</div>' + chips([200000, 250000, 300000, 350000], price, "hprice", function (v) { return isEasy() ? M0(v) : "£" + v / 1000 + "k"; }) +
       '<div class="small muted" style="margin-top:12px">Deposit</div>' + chips([0, 10, 15, 25, 40], depPct, "hdep", function (v) { return v ? v + "%" : "Your goal"; }, true) +
       '<div class="two"><label class="f">Interest rate %<input type="number" step="0.1" inputmode="decimal" data-c="hrate" value="' + rate + '"></label><label class="f">Years<input type="number" inputmode="numeric" data-c="hterm" value="' + term + '"></label></div>' +
       '<div class="list" style="margin-top:10px">' + li("Deposit", Math.round(deposit / price * 100) + "% of the price", num(M0(deposit))) + li("Fees and moving", "Survey, solicitor, moving van", num(M0(fees))) + li("You need", "", num(M0(need))) +
-      li("You borrow", ltv + "% loan to value" + (ltv <= 60 ? ": the cheapest rates" : ltv <= 75 ? ": good rates" : ltv <= 85 ? "" : ": fewer, pricier deals"), num(M0(borrow))) + li("Mortgage each month", rate + "% over " + term + " years", num(M0(monthly))) +
-      li("Can you use your LISA?", price <= 450000 ? "Yes: the home is under £450,000" : "No: LISAs only work for homes up to £450,000", num(price <= 450000 ? "Yes" : "No", price <= 450000 ? "good" : "bad")) + "</div>" +
+      li("You borrow", ltv + (isEasy() ? "% of the price" : "% loan to value") + (ltv <= 60 ? ": the cheapest rates" : ltv <= 75 ? ": good rates" : ltv <= 85 ? "" : ": fewer, pricier deals"), num(M0(borrow))) + li("Mortgage each month", rate + "% over " + term + " years", num(M0(monthly))) +
+      li("Can you use a Lifetime ISA?", price <= 450000 ? "Yes: the home is under £450,000" : "No: a Lifetime ISA only works for homes up to £450,000", num(price <= 450000 ? "Yes" : "No", price <= 450000 ? "good" : "bad")) + "</div>" +
       '<p class="tiny muted" style="margin:10px 0 0">Estimates only. A mortgage broker will give you the real figures.</p>');
     return html;
   };
@@ -1298,11 +1299,11 @@
   // ----- Settings
   SCREENS.settings = function () {
     var w = cap(potWord(true)), todo = checkList(), groups = [
-      ["You", [["list:income", "Pay and money coming in", "Paydays, pay rises, one-offs"], ["account", "Your account", (person().name || "") + " · " + (person().bank || "")], ["bank", "Bank connection", bankLabel()], ["emailset", "Emails", /^true$/i.test(String(getSetting("email.sunday", ""))) ? "Sunday email on: to " + getSetting("email.to", "") : "Sunday round-up and To do reminders"]]],
+      ["You", [["list:income", "Pay and money coming in", "Paydays, pay rises, one-offs"], ["account", "Your account", (person().name || "") + " · " + (person().bank || "")], ["bank", "Bank connection", bankLabel()], ["emailset", "Emails", /^true$/i.test(String(getSetting("email.sunday", ""))) ? "Sunday email on: to " + getSetting("email.to", "") : (CLASSIC ? "Sunday round-up and To do reminders" : "The Sunday email, and moves to make")]]],
       ["Your money", [["bills", "Bills and subscriptions", "Add, change or stop a bill"], ["list:budgets", "Budgets", "Food, fun and the rest"], ["list:accounts", w, "What each one is for"], ["goals", "Goals", "House, car, holidays"], ["gifts", "Gifts", "Ideas and spending"]]],
-      ["Together", [["sharing", "Partner and sharing", "What " + (person(partner()).name || "your partner") + " can see"], ["list:splits", "How you split things", "For example 2 parts to 1"], ["list:transfers", "Regular payments to " + (person(partner()).name || "partner"), "Like your rent share"], ["debts", "Money owed between you", "Furniture and the like"]]],
-      ["Linked apps", [["linked", "Peckish and Caledonite", "Food shops both ways; paydays and bills in your calendar"]]],
-      ["App", [["themes", "Themes", themeLabel()], ].concat(CLASSIC || openChallenges() ? [["challenges", "Questions about moves", challengeLabel()]] : []).concat([["toggle:easy", "Easy read", isEasy() ? "On: simpler screens in an easy-to-read font" : "Simpler screens in an easy-to-read font"], ["toggle:lock", "Fingerprint lock", lockOn() ? "On: Budgie checks it's you when you open it" : "Check it's you before showing anything"], ["toggle:hide", "Hide amounts", S.prefs.hide ? "On: tap the eye to peek" : "Cover numbers with £••••"], ["toggle:demo", "Show and tell", demoOn() ? "On: sample data" : "Show the app off with made-up money"], ["sync", "Google Sheet and sync", demoOn() ? "Not used in Show and tell" : syncLabel()], ["importcsv", "Import a bank statement", "Add payments from a CSV file"]])]
+      ["Together", [["sharing", "Partner and sharing", "What " + (person(partner()).name || "your partner") + " can see"], ["list:splits", "How you split things", "For example 2 parts to 1"], ["list:transfers", "Regular payments to " + (person(partner()).name || "partner"), "Like your rent share"], ["debts", "Money owed between you", "Things one of you paid for, paid back"]]],
+      ["Linked apps", [["linked", "Peckish and Caledonite", "Food shops from Peckish, and paydays and bills in your calendar"]]],
+      ["App", [["themes", "Themes", themeLabel()], ].concat(CLASSIC || openChallenges() ? [["challenges", "Questions about moves", challengeLabel()]] : []).concat([["toggle:easy", "Easy read", isEasy() ? "On: simpler screens in an easy-to-read font" : "Simpler screens in an easy-to-read font"], ["toggle:lock", "Fingerprint lock", lockOn() ? "On: Budgie checks it's you when you open it" : "Check it's you before showing anything"], ["toggle:hide", "Hide amounts", S.prefs.hide ? "On: tap the eye to peek" : "Cover numbers with £••••"], ["toggle:demo", "Show and tell", demoOn() ? "On: sample data" : "Show Budgie to someone, with made-up money"], ["sync", "Google Sheet and sync", demoOn() ? "Not used in Show and tell" : syncLabel()], ["importcsv", "Import a bank statement", "Add payments from a CSV file"]])]
     ];
     if (todo.length) groups.unshift(["To check", [["checks", todo.length + " thing" + (todo.length === 1 ? "" : "s") + " Budgie guessed", "Confirm or change them"]]]);
     // (questioning a move's workings is in the old layout's To do: in the new one the row is only there while something waits)
@@ -1312,7 +1313,7 @@
         if (/^toggle:/.test(it[0])) { var k = it[0].slice(7), on = k === "easy" ? isEasy() : k === "hide" ? S.prefs.hide : k === "lock" ? lockOn() : demoOn(); return '<label class="li check" style="padding:12px 0"><span class="grow"><span class="what">' + esc(it[1]) + '</span><span class="why">' + esc(it[2]) + '</span></span><input type="checkbox" data-c="toggle" data-v="' + k + '"' + (on ? " checked" : "") + "></label>"; }
         return li(esc(it[1]), esc(it[2]), "", "go", it[0]);
       }).join("") + "</div>", "flush");
-    }).join("") + '<p class="tiny muted" style="text-align:center;margin:18px 0">Budgie ' + APP_VERSION + " · engine " + B.VERSION + " · Google Calendar coming soon</p>";
+    }).join("") + '<p class="tiny muted" style="text-align:center;margin:18px 0">Budgie ' + APP_VERSION + " · engine " + B.VERSION + "</p>";
   };
   function openChallenges() { return (db().challenges || []).filter(function (c) { return c.person === me() && c.status !== "done"; }).length; }
   function challengeLabel() { var n = openChallenges(); return n ? n + " waiting for a look" : "Moves you said don't look right"; }
@@ -1469,7 +1470,7 @@
       card('<label class="li check"><span class="grow"><span class="what">Send me the Sunday email</span></span><input type="checkbox" data-c="emailon"' + (on ? " checked" : "") + '></label><label class="li check"><span class="grow"><span class="what">' + (CLASSIC ? "To do reminders" : "Move reminders") + '</span><span class="why">' + (CLASSIC ? "An email when something new is in To do" : "An email when there\'s a new move to make, or money to pay back") + '</span></span><input type="checkbox" data-c="emailpots"' + (!/^(off|false|no|0)$/i.test(String(getSetting("email.pots", ""))) ? " checked" : "") + '></label><label class="f">Your email address<input type="email" id="emailTo" inputmode="email" autocomplete="email" value="' + esc(to) + '" placeholder="you@example.com"></label><button type="button" class="btn wide" style="margin-top:12px" data-a="emailsave">Save</button>');
   };
   SCREENS.sharing = function () {
-    var keys = [["balance", "Current-account balance", "Share your last checked balance without sharing individual payments"], ["bills", "Bill breakdown", "Names, dates and planned amounts for this pay period"], ["totals", "How much is left", "Your can-spend-today and what you're saving"], ["cats", "Your budgets", "Food, fun and the rest, against plan"], ["goals", "Your own goals", "Progress on goals that are just yours"], ["payments", "Each payment", "Every payment you log with its note, plus your pay, bills, budgets and balances"]];
+    var keys = [["balance", "Your Main account balance", "The last balance, without your payments"], ["bills", "Your bills, one by one", "Each bill's name, date and amount this pay month"], ["totals", "Your totals", "What you're saving, and your spending money each day"], ["cats", "Your budgets", "Food, fun and the rest: what's spent and what's left"], ["goals", "Your own goals", "Progress on goals that are just yours"], ["payments", "Each payment", "Every payment you log with its note, plus your pay, bills, budgets and balances"]];
     return '<p class="small muted" style="margin:0 4px 10px">Shared bills, split payments, money between you and joint goals are always shared. Gift lists never are.</p>' + card('<div class="list">' + keys.map(function (k) {
       var on = /^(true|yes|on|1)$/i.test(String(getSetting("share." + k[0], /^(payments|balance|bills)$/.test(k[0]) ? "false" : "true")));
       return '<label class="li check"><span class="grow"><span class="what">' + k[1] + '</span><span class="why">' + k[2] + '</span></span><input type="checkbox" data-c="share" data-v="' + k[0] + '"' + (on ? " checked" : "") + "></label>";

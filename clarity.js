@@ -58,7 +58,8 @@
           '<div class="c-period">' +
           button("‹", "month", "-1", "ghost sm") +
           "<div><strong>" +
-          E(per.name) +
+          // (Easy read: the pay month is its dates, under a plain name, so December's is never called January)
+          E(document.body.classList.contains("easy") ? "Pay month" : per.name) +
           "</strong><small>" +
           E(B.nice(per.start)) +
           "<br>to " +
@@ -416,7 +417,7 @@
           card(
             '<div class="c-quick">' +
               button("Activity", "cTab", "activity", "ghost") +
-              button("Pots", "cTab", "pots", "ghost") +
+              button((A.potWord ? A.potWord(true).charAt(0).toUpperCase() + A.potWord(true).slice(1) : "Pots"), "cTab", "pots", "ghost") +
               "</div>",
           )
         );
@@ -427,7 +428,8 @@
           [
             ["budget", "Budget"],
             ["activity", "Activity"],
-            ["pots", "Pots"],
+            // (the person's own word: Spaces, at Starling)
+            ["pots", (A.potWord ? A.potWord(true).charAt(0).toUpperCase() + A.potWord(true).slice(1) : "Pots")],
           ]
             .map(function (t) {
               return (

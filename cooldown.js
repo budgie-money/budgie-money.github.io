@@ -40,7 +40,7 @@
   if(by.ready.length)html+='<h2 class="h2">Ready to buy</h2>'+by.ready.map(itemCard).join('');
   if(by.cooling.length)html+='<h2 class="h2">Cooling</h2>'+by.cooling.map(itemCard).join('');
   if(by.waiting.length)html+='<h2 class="h2">Cooled, waiting for money</h2>'+by.waiting.map(itemCard).join('');
-  if(!by.ready.length&&!by.cooling.length&&!by.waiting.length)html+='<p class="empty">Nothing cooling. Next time something grabs you, park it here first.</p>';
+  if(!by.ready.length&&!by.cooling.length&&!by.waiting.length)html+='<p class="empty">Nothing cooling. Next time you want to buy something, add it here first and wait a few days.</p>';
   if(by.done.length)html+='<h2 class="h2">History</h2>'+card('<div class="list cool-hist">'+by.done.map(function(x){var r=x.row,go=x.state==='letgo';return A.li(E(r.name),E((go?'Let go':'Bought')+(r.end?' '+B.nice(r.end):'')+(r.rehype?' · excitement '+(r.hype||'?')+' → '+r.rehype:'')),'<span class="num'+(go?' saved':'')+'">'+(go?'+':'')+M(x.price)+'</span>');}).join('')+'</div>');
   return html;
  };
