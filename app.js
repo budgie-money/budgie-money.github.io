@@ -1682,6 +1682,33 @@
     }
     go("edit", {title: (id ? "Change " : "New ") + FORMS[table].title.toLowerCase()});
   }
+  // what else uses a row that's about to be deleted. A pot or a split that something still coming round uses can't go
+  // (its money would quietly drop out of every figure): it says what uses it. A budget with payments in it can, and
+  // says they'll show as not counted.
+  function deleteUses(t, id) {
+    var d = db(), now = todayIso(), live = function (x) { return !(B.isIso(x.end) && x.end < now); }, out = {list: []};
+    var name = function (x) { return x.name || ""; }, add = function (x, kind) { out.list.push([name(x), kind]); };
+    if (t === "accounts") {
+      var a = d.byId[id] || {};
+      d.budgets.filter(function (b) { return live(b) && (b.account === id || b.to === id); }).forEach(function (b) { add(b, "Budget"); });
+      d.bills.filter(function (b) { return live(b) && b.account === id; }).forEach(function (b) { add(b, "Bill"); });
+      d.income.filter(function (b) { return live(b) && b.account === id; }).forEach(function (b) { add(b, "Money coming in"); });
+      d.transfers.filter(function (b) { return live(b) && (b.fromAccount === id || b.toAccount === id); }).forEach(function (b) { add(b, "Regular payment"); });
+      d.goals.filter(function (g) { return String(g.accounts || "").split(/[,\s]+/).indexOf(id) >= 0; }).forEach(function (g) { add(g, "Goal"); });
+      if (out.list.length) { out.block = (a.name || "It") + " is still used"; out.fix = "Choose another " + potWord() + " or account for " + (out.list.length === 1 ? "it" : "them") + " first, then delete it."; }
+      else if (a.fallback && B.fallbackOf(d, a.owner || me()) === id) { out.block = (a.name || "It") + " covers going over budget"; out.fix = "Tick that on another " + potWord() + " first, then delete this one."; }
+      else if (a.kind === "main" && B.mainOf(d, a.owner || me()) === id) { out.block = "It's your main account"; out.fix = "Budgie needs a main account. Rename it instead."; }
+      var n = d.transactions.filter(function (x) { return x.account === id; }).length;
+      if (!out.block && n) out.note = n + " payment" + (n === 1 ? " was" : "s were") + " paid from it. They stay, but its balance stops counting.";
+    } else if (t === "splits") {
+      d.bills.filter(function (b) { return live(b) && b.split === id; }).forEach(function (b) { add(b, "Bill"); });
+      if (out.list.length) { out.block = "It's still used"; out.fix = "Choose another way of sharing for " + (out.list.length === 1 ? "it" : "them") + " first, then delete it."; }
+    } else if (t === "budgets") {
+      var pays = d.transactions.filter(function (x) { return x.budget === id; }), tot = B.round(pays.reduce(function (s, x) { return s + (+x.amount || 0); }, 0));
+      if (pays.length) out.note = (pays.length === 1 ? "1 payment (" : pays.length + " payments (") + M(tot) + ") " + (pays.length === 1 ? "is" : "are") + " filed to it. " + (pays.length === 1 ? "It" : "They") + " will show as not counted until you move " + (pays.length === 1 ? "it" : "them") + ".";
+    }
+    return out;
+  }
   SCREENS.edit = function () {
     var F = FORMS[EDIT.table], r = EDIT.row, html = "";
     if (EDIT.table === "goals" && EDIT.id) { var gg = B.goals(db(), me(), todayIso()).filter(function (x) { return x.id === EDIT.id; })[0]; if (gg) html += '<div style="padding-bottom:6px;border-bottom:1px solid var(--line2);margin-bottom:4px">' + goalBody(gg) + "</div>"; }
@@ -2176,8 +2203,14 @@
       var bud = EDIT.table === "budgets"; if (bud) end = B.addDays(B.periodAt(db(), me(), end).next, -1);
       put(EDIT.table, Object.assign({}, stored, {end: end}), true); toast(bud ? "Stops at your next payday" : "Stopped from today"); leave();
     },
-    editdelete: function () { openSheet('<h2>Delete this?</h2><p class="muted">It will stop counting everywhere, including past months. To keep the past, use "' + (EDIT.table === "budgets" ? "Stop at next payday" : "Stop from today") + '" instead.</p><button type="button" class="btn danger wide" data-a="editdelete2">Delete</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="sheetclose">Keep it</button>'); },
-    editdelete2: function () { del(EDIT.table, EDIT.id, true); toast("Deleted"); leave(); },
+    editdelete: function () {
+      var u = deleteUses(EDIT.table, EDIT.id), canStop = /^(bills|income|transfers|budgets)$/.test(EDIT.table), keep = '<button type="button" class="btn ghost wide" style="margin-top:10px" data-a="sheetclose">Keep it</button>';
+      // still in use by something that comes round: deleting it would quietly drop that money from every figure
+      if (u.block) { openSheet("<h2>" + esc(u.block) + '</h2><div class="list">' + u.list.map(function (x) { return li(esc(x[0]), esc(x[1]), ""); }).join("") + '</div><p class="muted">' + esc(u.fix) + "</p>" + keep.replace(' style="margin-top:10px"', "")); return; }
+      openSheet('<h2>Delete this?</h2><p class="muted">' + (canStop ? 'It will stop counting everywhere, including past months. To keep the past, use "' + (EDIT.table === "budgets" ? "Stop at next payday" : "Stop from today") + '" instead.' : EDIT.table === "accounts" ? "Its balance will stop counting everywhere." : "It will stop counting everywhere.") + "</p>" +
+        (u.note ? '<p class="warn small" style="font-weight:600">' + esc(u.note) + "</p>" : "") + '<button type="button" class="btn danger wide" data-a="editdelete2">Delete</button>' + keep);
+    },
+    editdelete2: function () { var t = EDIT.table, id = EDIT.id; del(t, id, true); toast("Deleted", {t: t, ids: [id], restore: true}); leave(); },
     addmode: function (v) { S.ui.add.mode = v; render(); window.scrollTo(0, 0); },
     addbud: function (v) { var a = S.ui.add; if (a.budget !== v) { a.budget = v; a.touched = {}; } closeSheet(); render(); },
     addmorebud: function () {
