@@ -307,5 +307,20 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("O7: one that never arrived is", near(no.difference, -500), no);
 }
 
+// --- a payment logged for a day still to come (before payday): what's left in its budget already has it taken off, but
+// the money hasn't gone, so it waits in the pot it'll be paid from; the pot check never asks for it back
+{
+  const bal = {"e-main": 5000, "e-bills": 2000, "e-food": 0, "e-car": 0, "e-emergency": 400};
+  const base = run(t => bank(t, bal)), food = left(base.db, "e-food-b");
+  const fut = t => { bank(t, Object.assign({}, bal, {"e-food": food})); t.transactions.push({id: "fut1", person: "ethan", date: "2026-12-10", amount: 60, budget: "e-food-b", account: "e-food", note: "Big shop"}); };
+  const {db, pc} = run(fut), f = acc(pc, "e-food");
+  ok("FUT: the budget counts it", near(left(db, "e-food-b"), food - 60), left(db, "e-food-b"));
+  ok("FUT: no move takes it back out of the pot", !move(pc, "e-food", "e-main"), pc.moves);
+  ok("FUT: the pot still needs it, by its day", near(f.need, food) && f.needs.some(n => n.kind === "future" && n.date === "2026-12-10" && near(n.amount, 60)), f);
+  // (one on a card waits with what's owed on it; one dated today or before is in the balance as usual)
+  const {pc: pc2} = run(t => { bank(t, Object.assign({}, bal, {"e-food": food})); t.transactions.push({id: "now1", person: "ethan", date: D, amount: 60, budget: "e-food-b", account: "e-food", note: "Shop"}); });
+  ok("FUT: one dated today is just spent", acc(pc2, "e-food").needs.every(n => n.kind !== "future"), acc(pc2, "e-food").needs);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

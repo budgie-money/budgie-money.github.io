@@ -2507,6 +2507,15 @@
       var s = st[id], b = s.budget; if (!b || !isSpend(db, b) || (s.period && s.period.start !== per.start)) return;
       if (s.left > 0.004) add(b.account || main, b.name + " left to spend", s.left, {kind: "budget", item: b.id});
     });
+    // a payment logged for a day still to come before payday: what's left in its budget already has it taken off, but
+    // the money hasn't gone yet, so it waits where it's paid from (with what's owed on a card, for a card), and the pot
+    // check never asks for it back
+    db.transactions.forEach(function (x) {
+      if (x.person !== p || x.isBillPayment || x.incomeReceipt || !(+x.amount > 0) || !(x.date > date) || x.date >= per.next) return;
+      var acc = x.account || main, ca = db.byId[acc];
+      if (ca && ca.kind === "credit") { var pay0 = db.bills.filter(function (b) { return b.person === p && b.creditAccount === acc; })[0]; acc = pay0 ? pay0.account || main : main; }
+      add(acc, (x.note || "A payment") + " on " + nice(x.date), +x.amount, {kind: "future", date: x.date, item: x.id});
+    });
     // bills, regular payments and repayments still to go before payday (a bill's money kept in another pot until a few
     // days before it goes is needed in that pot until then)
     outgoings(db, p, per, date).forEach(function (r) {
