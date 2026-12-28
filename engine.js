@@ -1311,6 +1311,13 @@
   // ---------- money flows and balances ----------
   // every flow in or out of an account in (after, upTo]: {date, account, amount (+ in / - out), what}
   function flows(db, after, upTo) { return memo(db, "fl|" + after + "|" + upTo, function () { return fl0(db, after, upTo); }); }
+  // the payment logged as a bill's receipt for one date (the first, as the payments are listed), found from one list made
+  // once per load, not by going through every payment for every date of every bill (a few years of bank-fed payments
+  // made that most of the work of a balance)
+  function billReceipt(db, b, orig) {
+    var by = memo(db, "billrc", function () { var m = dict(); db.transactions.forEach(function (x) { if (!x.isBillPayment) return; var k = x.billId + "|" + x.billDate + "|" + x.person; if (!(k in m)) m[k] = x; }); return m; });
+    return by[b.id + "|" + orig + "|" + b.person];
+  }
   function fl0(db, after, upTo) {
     // upd: when a logged row was saved, so a balance checked earlier the same day doesn't swallow it
     // bank: it came from the bank feed (a balance the bank feed checked that day already has it in)
@@ -1321,7 +1328,7 @@
     db.bills.forEach(function (b) {
       // a pooled estimate: only what's not been paid yet (the real payments are the money that goes out)
       var on = poolOn(db, b), acc = b.account || mainOf(db, b.person);
-      occurrences(db, b, from, to).forEach(function (o) { if (o.date >= startOf(db, b.person) && !o.moveId && !(on && pooledOn(db, b, o.sched)) && !(o.via === "bank" && db.today && o.date > db.today)) { var receipt = db.transactions.filter(function (x) { return x.isBillPayment && x.billId === b.id && x.billDate === o.orig && x.person === b.person; })[0]; push(o.date, receipt ? receipt.account || mainOf(db, b.person) : acc, -o.amount, b.name, o.key, receipt && receipt.updated, !!(receipt && receipt.bankId)); if (b.toAccount) push(o.date, b.toAccount, o.amount, b.name, o.key); var credit = db.byId[b.creditAccount]; if (credit && credit.owner === b.person && credit.kind === "credit" && (!db.today || o.date > db.today || o.paid)) push(o.date, credit.id, o.amount, b.name, o.key); } });
+      occurrences(db, b, from, to).forEach(function (o) { if (o.date >= startOf(db, b.person) && !o.moveId && !(on && pooledOn(db, b, o.sched)) && !(o.via === "bank" && db.today && o.date > db.today)) { var receipt = billReceipt(db, b, o.orig); push(o.date, receipt ? receipt.account || mainOf(db, b.person) : acc, -o.amount, b.name, o.key, receipt && receipt.updated, !!(receipt && receipt.bankId)); if (b.toAccount) push(o.date, b.toAccount, o.amount, b.name, o.key); var credit = db.byId[b.creditAccount]; if (credit && credit.owner === b.person && credit.kind === "credit" && (!db.today || o.date > db.today || o.paid)) push(o.date, credit.id, o.amount, b.name, o.key); } });
       if (on) poolFlows(db, b, from, to).forEach(function (f) { push(f.date, acc, -f.amount, b.name, f.key); });
     });
     // (a regular payment between you paid in parts, early or late: the parts carry the money, so only what's still to
