@@ -115,9 +115,13 @@
   function merge(rows, full) {
     var T = S.data.tables, changed = !!full;
     if (full) { T = S.data.tables = {}; }
+    // (each row found by its key from one list made per table, not by going through the whole table for every row that
+    // came: a full refresh of two years of payments took a slow phone several seconds that way. The first row with a
+    // key is the one that's replaced, as before)
     Object.keys(rows || {}).forEach(function (t) {
-      T[t] = T[t] || [];
-      rows[t].forEach(function (r) { var k = rowKey(t, r), i = T[t].findIndex(function (x) { return rowKey(t, x) === k; }); if (i >= 0) { if (!changed && JSON.stringify(T[t][i]) !== JSON.stringify(r)) changed = true; T[t][i] = r; } else { T[t].push(r); changed = true; } });
+      var list = T[t] = T[t] || [], at = Object.create(null);
+      list.forEach(function (x, i) { var k = rowKey(t, x); if (!(k in at)) at[k] = i; });
+      rows[t].forEach(function (r) { var k = rowKey(t, r), i = k in at ? at[k] : -1; if (i >= 0) { if (!changed && JSON.stringify(list[i]) !== JSON.stringify(r)) changed = true; list[i] = r; } else { at[k] = list.push(r) - 1; changed = true; } });
     });
     // changes still waiting to go up stay applied on top
     S.data.queue.forEach(function (op) {
