@@ -2057,10 +2057,15 @@
     pedel: function () { var id = S.ui.payEdit; del("transactions", id, true); closeSheet(); toast("Payment deleted", {t: "transactions", ids: [id], restore: true}); render(); },
     settle: function (v) {
       var bt = B.between(db(), me(), todayIso()), q = person(partner()).name || "your partner", amt = v === "in" ? bt.owedToMe : bt.iOwe;
-      openSheet("<h2>" + (v === "in" ? esc(q) + " has paid you " + M(amt) + "?" : "You've paid " + esc(q) + " " + M(amt) + "?") + '</h2><p class="muted">Only tap yes once the money has actually moved. It resets what you owe each other to nothing.</p><button type="button" class="btn wide" data-a="settle2" data-v="' + v + '">Yes, ' + (v === "in" ? "it's arrived" : "I've sent it") + '</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="sheetclose">Not yet</button>');
+      // (an IOU between you isn't settled by this: said by its name, so "nothing" isn't read as the IOU paid off too)
+      var ious = B.loans(db(), me(), todayIso()).filter(function (l) { return l.left > 0.004 && (l.lender === partner() || l.borrower === partner()); }).map(function (l) { return l.name; });
+      var keep = ious.length ? " What\u2019s left to pay back for " + esc(joinWords(ious)) + " doesn\u2019t change." : "";
+      openSheet("<h2>" + (v === "in" ? esc(q) + " has paid you " + M(amt) + "?" : "You've paid " + esc(q) + " " + M(amt) + "?") + '</h2><p class="muted">Only tap yes once the money has actually moved. ' + (ious.length ? "It sets what you owe each other for shared bills and payments back to nothing." + keep : "It resets what you owe each other to nothing.") + '</p><button type="button" class="btn wide" data-a="settle2" data-v="' + v + "|" + amt + '">Yes, ' + (v === "in" ? "it's arrived" : "I've sent it") + '</button><button type="button" class="btn ghost wide" style="margin-top:10px" data-a="sheetclose">Not yet</button>');
     },
     settle2: function (v) {
-      var bt = B.between(db(), me(), todayIso()), q = partner(), row;
+      // (the amount the sheet asked about is the money that moved, even if a sync since has brought something new)
+      var k = String(v).split("|"), shown = B.round(+k[1] || 0), bt = B.between(db(), me(), todayIso()), q = partner(), row; v = k[0];
+      if (shown > 0.004) { if (v === "in") bt.owedToMe = shown; else bt.iOwe = shown; }
       // (keyed like To do's settling up, so the sheet can tell if you both ticked the same one)
       if (v === "in") row = put("settlements", {id: newId("set"), date: todayIso(), from: q, to: me(), amount: bt.owedToMe, key: "split:" + todayIso(), note: "Settled up"}, true);
       else row = put("settlements", {id: newId("set"), date: todayIso(), from: me(), to: q, amount: bt.iOwe, key: "split:" + todayIso(), note: "Settled up"}, true);
