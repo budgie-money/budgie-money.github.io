@@ -1232,8 +1232,7 @@
     return card(khead("spend", "No-spend days", num(String(n.count))) + '<div class="days k-spend" aria-hidden="true">' + marks + '</div><p class="small muted" style="margin:8px 0 0">' + esc(line) + "</p>");
   }
   // what's saved out of new money in, month by month (the month still going is the lighter bar)
-  // a month under a bar: "Dec", or in Easy read "December" (and only the last three months, so the names fit)
-  var barMonth = function (name) { var m = String(name).slice(0, 3); return isEasy() ? FULL_MONTH[m] || m : m; };
+  // (in Easy read, only the last three months, so their names fit in full: see monthLabel)
   function rateCard(d, p, now) {
     var rs = B.savingRates(d, p, now, 6); if (!rs.length) return "";
     if (isEasy()) rs = rs.slice(-3);
