@@ -555,17 +555,18 @@
         // (waiting for the pay: Home's status line says so, once)
         if (pc.waiting) return said ? "" : A.card('<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">Waiting for your pay to land.</b> Nothing to move until it\u2019s in.</p>');
         var list = openMoves(pc);
-        if (!list.length && !pc.short) return "";
-        return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length ? (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" : M(pc.short) + " short before payday") + '</span><span class="s">' +
+        // (short with no move to make: the top line already says it, and what helps, so it isn't said twice)
+        if (!list.length) return "";
+        return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" + '</span><span class="s">' +
           // (when it's short, the line under says what to do, not the same figure again)
-          (pc.short ? (list.length ? "Make " + (list.length === 1 ? "it" : "them") + " first, then spend less until payday" : "No move can fix it. Spend less until payday") : "So every " + pw() + " has what it needs until payday") + "</span></button>";
+          (pc.short ? "Make " + (list.length === 1 ? "it" : "them") + " first, then spend less until payday" : "So every " + pw() + " has what it needs until payday") + "</span></button>";
       }
       ACT.nSheetFix = function () {
         var fixes = (S.data && Array.isArray(S.data.sheetIssues) && S.data.sheetIssues) || [];
         A.openSheet("<h2>Your Google Sheet</h2>" + (fixes.length ? fixes.map(function (x) { return '<p class="n-quiet">' + E(x.text) + "</p>"; }).join("") : '<p class="n-quiet">Nothing to put right.</p>') +
           '<div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
-      ACT.nMoves = function (v) { var pc = check(), d = db(); var c = movesCard(pc, d, true, v === "all"); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">Every ' + E(pw()) + ' has what it needs.</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
+      ACT.nMoves = function (v) { var pc = check(), d = db(); var c = movesCard(pc, d, true, v === "all"); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">' + (pc && !pc.waiting && pc.short > 0.004 ? "No move can fix the " + E(M(pc.short)) + " short before payday. Spend less until payday." : "Every " + E(pw()) + " has what it needs.") + '</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
       // one area: a chart of spending so far against an even pace and the most there is, and its payments
       ACT.nArea = function (id) {
         var all = S.ui.areaAll === id; S.ui.areaAll = "";
