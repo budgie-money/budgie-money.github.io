@@ -1,0 +1,234 @@
+// Run with: node test/simulation.test.js [seed] [days]
+// A seeded, made-up household lived day by day for over a year: random payments (split, on credit, from the wrong pot),
+// partial refunds, pay that comes early, budget changes from a date, money between the two of you, an IOU paid back
+// monthly, Monzo Flex paid off each month and the pot moves Budgie 2 asks for (done straight away, or days later).
+// Every day it checks what must always hold, against a ledger kept here, outside the engine:
+//  - money is conserved: each account's balance in Budgie equals the ledger (every payment, bill and move counted once)
+//  - each budget's spent is the sum of its payments (your share), and left = amount + carried in - spent (+ covered)
+//  - what carries on is never more than the cap, and is what the next pay period carries in
+//  - Unplanned covers going over elsewhere only as far as it has money
+//  - a move never takes more out of a pot than it has, and after the moves are made no more are asked for
+//  - after the moves every pot covers what it needs, or the shortfall is said
+//  - the Flex pot holds exactly what's owed on Flex
+//  - an IOU's paid and left add up to what it's for
+// Every name and amount is invented.
+const B = require("../engine.js");
+const SEED = +(process.argv[2] || 20261226), DAYS = +(process.argv[3] || 430);
+let rnd = (function (a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(SEED);
+const pick = a => a[Math.floor(rnd() * a.length)], chance = p => rnd() < p, cash = (lo, hi) => B.round(lo + rnd() * (hi - lo));
+const START = "2026-10-26";
+const t = {
+  people: [{id: "ethan", name: "Ethan", partner: "sophie"}, {id: "sophie", name: "Sophie", partner: "ethan"}],
+  accounts: [
+    {id: "e-main", owner: "ethan", name: "Main account", kind: "main", order: 1},
+    {id: "e-bills", owner: "ethan", name: "Bills pot", kind: "pot", order: 2},
+    {id: "e-food", owner: "ethan", name: "Food pot", kind: "pot", order: 3},
+    {id: "e-car", owner: "ethan", name: "Car pot", kind: "pot", order: 4},
+    {id: "e-ents", owner: "ethan", name: "Ents pot", kind: "pot", order: 5},
+    {id: "e-gifts", owner: "ethan", name: "Gifts pot", kind: "pot", order: 6},
+    {id: "e-flexpot", owner: "ethan", name: "Flex pot", kind: "pot", order: 7},
+    {id: "e-flex", owner: "ethan", name: "Flex", kind: "credit", order: 8},
+    {id: "e-save", owner: "ethan", name: "Savings pot", kind: "saving", fallback: true, order: 9},
+    {id: "e-lisa", owner: "ethan", name: "Lifetime ISA", kind: "lisa", order: 10},
+    {id: "e-billsave", owner: "ethan", name: "Bills saver", kind: "saving", order: 11},
+    {id: "e-chal", owner: "ethan", name: "Saving challenge", kind: "saving", order: 12},
+    {id: "s-main", owner: "sophie", name: "Main account", kind: "main", order: 1},
+    {id: "s-rent", owner: "sophie", name: "Rent Space", kind: "pot", order: 2},
+    {id: "s-save", owner: "sophie", name: "Savings Space", kind: "saving", fallback: true, order: 3}
+  ],
+  income: [
+    {id: "e-pay", person: "ethan", name: "Pay", amount: 2300, account: "e-main", isPay: true, unit: "month", on: "last thursday", start: "2026-10-01"},
+    {id: "s-pay", person: "sophie", name: "Pay", amount: 1900, account: "s-main", isPay: true, unit: "month", on: "28", shift: "previous working day", start: "2026-10-01"}
+  ],
+  bills: [
+    {id: "e-rent", person: "ethan", name: "Rent", amount: 900, account: "e-bills", unit: "month", on: "1", shift: "next working day", start: "2026-11-01"},
+    {id: "e-phone", person: "ethan", name: "Phone", amount: 18, account: "e-bills", unit: "month", on: "12", start: "2026-11-01"},
+    {id: "e-flexpay", person: "ethan", name: "Flex repayment", amount: 0, variable: true, account: "e-flexpot", creditAccount: "e-flex", unit: "month", on: "20", start: "2026-11-01"},
+    {id: "e-flat", person: "ethan", name: "Flat bills", amount: 220, variable: true, account: "e-bills", unit: "month", on: "1", start: "2026-11-01", split: "half", pool: "2026-10-16"},
+    {id: "e-chal-b", person: "ethan", name: "1p saving challenge", amount: 0.01, dailyIncrease: 0.01, account: "e-main", toAccount: "e-chal", unit: "day", start: "2027-01-01", end: "2027-12-31"},
+    {id: "s-gym", person: "sophie", name: "Gym", amount: 30, account: "s-main", unit: "month", on: "3", start: "2026-11-01"}
+  ],
+  budgets: [
+    {id: "e-food-b", person: "ethan", name: "Food", amount: 260, mode: "weekly", account: "e-food", carry: true},
+    {id: "e-fuel", person: "ethan", name: "Fuel", amount: 90, mode: "daily", account: "e-car", carry: true},
+    {id: "e-fun", person: "ethan", name: "Fun", amount: 180, mode: "daily", account: "e-main", carry: true},
+    {id: "e-house", person: "ethan", name: "Household", amount: 40, mode: "oneoff", account: "e-main"},
+    {id: "e-gift-b", person: "ethan", name: "Gifts", amount: 30, mode: "oneoff", account: "e-gifts", carry: "6"},
+    {id: "e-unpl", person: "ethan", name: "Unplanned", amount: 60, mode: "oneoff", account: "e-ents", carry: "3"},
+    {id: "e-lisa-b", person: "ethan", name: "Lifetime ISA", amount: +(process.env.LISA || 250), mode: "saving", account: "e-lisa"},
+    {id: "e-carup", person: "ethan", name: "Car upkeep", amount: 25, mode: "saving", account: "e-car", start: "2027-01-28"},
+    {id: "e-rest", person: "ethan", name: "Savings", mode: "remainder", account: "e-save"},
+    {id: "s-food", person: "sophie", name: "Food", amount: 140, mode: "weekly", account: "s-main", carry: true},
+    {id: "s-fun", person: "sophie", name: "Fun", mode: "remainder", account: "s-main"}
+  ],
+  splits: [{id: "half", name: "Half each", shares: "ethan:1, sophie:1"}],
+  transfers: [{id: "s-rent-share", from: "sophie", to: "ethan", name: "Rent share", amount: 450, fromAccount: "s-rent", toAccount: "e-bills", unit: "month", on: "29", start: "2026-11-01"}],
+  transactions: [], moves: [], settlements: [],
+  loans: [{id: "iou", lender: "ethan", borrower: "sophie", name: "Phone and chair", amount: 960, date: "2026-10-20", repay: 80, repayFrom: "2026-12-28", repayDay: "28"}],
+  goals: [], valuations: [], amounts: [{id: "rise", item: "e-pay", start: "2027-02-01", amount: 2500}], exceptions: [],
+  settings: [{person: "ethan", key: "start", value: START}, {person: "sophie", key: "start", value: START}, {person: "ethan", key: "hold.e-bills", value: "e-billsave"}],
+  meta: []
+};
+const opening = {"e-billsave": 300, "e-chal": 0, "e-main": 400, "e-bills": 120, "e-food": 50, "e-car": 20, "e-ents": 0, "e-gifts": 10, "e-flexpot": 0, "e-flex": 0, "e-save": 900, "e-lisa": 3000, "s-main": 300, "s-rent": 450, "s-save": 500};
+const ledger = Object.assign({}, opening);
+Object.keys(opening).forEach((a, i) => t.valuations.push({id: "v" + i, account: a, date: B.addDays(START, -1), amount: opening[a]}));
+
+const own = {ethan: t.accounts.filter(a => a.owner === "ethan").map(a => a.id), sophie: t.accounts.filter(a => a.owner === "sophie").map(a => a.id)};
+let ids = 0; const id = p => p + "-" + (++ids);
+const fails = {}, examples = {}; let checks = 0;
+const ok = (name, cond, info) => { checks++; if (cond) return; fails[name] = (fails[name] || 0) + 1; if (!examples[name]) examples[name] = info; };
+const near = (a, b, tol) => Math.abs(a - b) < (tol || 0.011);
+const spendBudgets = p => t.budgets.filter(b => b.person === p && b.mode !== "saving" && b.mode !== "remainder");
+const flexOwed = () => B.round(Math.max(0, -ledger["e-flex"]));
+const cashMove = (from, to, amount) => { ledger[from] = B.round(ledger[from] - amount); ledger[to] = B.round(ledger[to] + amount); };
+
+// the share of a payment that counts for p (half each, the payer has the odd penny)
+const shareFor = (x, p) => { const a = +x.amount; if (!x.split) return x.person === p ? a : 0; const other = B.round(a / 2); return x.person === p ? B.round(a - other) : other; };
+// independent budget state: walking pay periods from the start, as the spec says
+function myBudgets(db, p, per) {
+  const st = B.startOf(db, p), list = B.periods(db, p, st, B.addDays(per.next, 0)).filter(pk => pk.start <= per.start);
+  let prev = {}, out = {};
+  list.forEach(pk => {
+    out = {};
+    const mid = B.addDays(pk.start, Math.floor(B.diff(pk.start, pk.next) / 2));
+    B.budgetsOf(db, p, pk).forEach(b => {
+      if (b.mode === "saving" || b.mode === "remainder") return;
+      const amountOn = (pp) => { let best = null; t.amounts.forEach(a => { if (a.item === b.id && a.start <= B.addDays(pp.start, Math.floor(B.diff(pp.start, pp.next) / 2)) && (!best || a.start >= best.start)) best = a; }); return best ? best.amount : b.amount; };
+      let amt = amountOn(pk);
+      if (pk.start <= st && st < pk.next) { const len = B.diff(pk.start, pk.next); amt = B.round(amt * B.diff(st, pk.next) / (pk.pay ? len : Math.max(28, len))); }
+      const carries = b.carry === true && (b.mode !== "oneoff" || b.carryMonths > 0), months = b.carryMonths || 1;
+      const carryIn = carries ? ((prev[b.id] || {}).carryOut || 0) : 0;
+      let spent = 0;
+      t.transactions.forEach(x => { if (x.billId) return; const orig = x.refundOf ? t.transactions.find(o => o.id === x.refundOf) : null; const bud = orig ? orig.budget : x.budget; const day = orig ? orig.date : x.date; if (bud === b.id && day >= B.addDays(pk.start, 0) && day >= st && day < pk.next) spent += shareFor(orig ? Object.assign({}, x, {split: orig.split}) : x, p); });
+      // a partner's split payment under their budget of the same name counts too
+      t.transactions.forEach(x => { if (x.person === p) return; const o = x.refundOf ? t.transactions.find(z => z.id === x.refundOf) : x; if (!o.split) return; const xb = t.budgets.find(z => z.id === o.budget); if (!xb || xb.name.toLowerCase() !== b.name.toLowerCase() || xb.id === b.id) return; if (o.date >= pk.start && o.date >= st && o.date < pk.next) spent += shareFor(Object.assign({}, x, {split: o.split}), p); });
+      spent = B.round(spent);
+      const avail = B.round(amt + carryIn), nextAmt = amountOn({start: pk.next, next: B.addDays(pk.next, 30)});
+      out[b.id] = {amount: amt, carryIn: B.round(carryIn), spent, avail, left: B.round(avail - spent), over: B.round(Math.max(0, spent - avail)), carryOut: carries ? B.round(Math.min(Math.max(0, avail - spent), Math.max(amt, nextAmt) * months)) : 0, budget: b};
+    });
+    const cov = Object.keys(out).find(k => out[k].budget.mode === "oneoff" && /^unplanned/i.test(out[k].budget.name));
+    if (cov) {
+      const c = out[cov];
+      Object.keys(out).filter(k => k !== cov && out[k].over > 0.004).sort((a, b) => out[b].over - out[a].over).forEach(k => { const take = B.round(Math.min(out[k].over, Math.max(0, c.left))); if (take > 0.004) { out[k].over = B.round(out[k].over - take); out[k].left = B.round(out[k].left + take); out[k].covered = take; c.left = B.round(c.left - take); c.absorbed = B.round((c.absorbed || 0) + take); } });
+      if (c.absorbed) c.carryOut = B.round(Math.min(c.carryOut, Math.max(0, c.left)));
+    }
+    prev = out;
+  });
+  return out;
+}
+
+// a payment: mostly from the budget's own pot, sometimes from Main or on Flex (Ethan), sometimes split half each
+function spend(p, day) {
+  const b = pick(spendBudgets(p)), size = b.mode === "weekly" ? cash(4, 70) : b.mode === "oneoff" ? cash(5, 45) : cash(2, 25);
+  let acc = b.account || (p === "ethan" ? "e-main" : "s-main"), r = rnd();
+  if (p === "ethan" && r < 0.12) acc = "e-flex"; else if (r < 0.2) acc = p === "ethan" ? "e-main" : "s-main";
+  const x = {id: id("tx"), date: day, person: p, amount: size, budget: b.id, account: acc, split: b.name === "Food" && chance(0.3) ? "half" : "", updated: ids};
+  t.transactions.push(x); ledger[acc] = B.round(ledger[acc] - size);
+  return x;
+}
+function refund(p, day) {
+  const mine = t.transactions.filter(x => x.person === p && +x.amount > 0 && !x.refundOf && x.date < day && B.diff(x.date, day) < 40 && !t.transactions.some(r => r.refundOf === x.id));
+  if (!mine.length) return;
+  const o = pick(mine), part = chance(0.5) ? o.amount : B.round(o.amount * (0.2 + rnd() * 0.6));
+  // (a refund lands where the money went out from)
+  const r = {id: id("rf"), date: day, person: p, amount: -part, budget: o.budget, account: o.account, refundOf: o.id, updated: ids};
+  t.transactions.push(r); ledger[o.account] = B.round(ledger[o.account] + part);
+}
+
+let report = {payDays: 0, moveDays: 0, moves: 0, txns: 0, short: 0, flexOwed: 0, covered: 0, fallbackMoves: 0};
+let lastPc = {};
+for (let k = 0; k < DAYS; k++) {
+  const day = B.addDays(START, k);
+  // plans made ahead: a budget change from a date, pay that comes a few days early
+  if (chance(0.02)) { const b = pick(spendBudgets("ethan")); t.amounts.push({id: id("am"), item: b.id, start: B.addDays(day, 1 + Math.floor(rnd() * 20)), amount: B.round(b.amount * (0.7 + rnd() * 0.7))}); }
+  if (chance(0.03)) {
+    const db0 = B.load(t, day), next = B.occurrences(db0, db0.byId["e-pay"], B.addDays(day, 5), B.addDays(day, 12))[0];
+    if (next && !t.exceptions.some(x => x.item === "e-pay" && x.date === next.orig)) t.exceptions.push({id: id("x"), item: "e-pay", date: next.orig, action: "move", newDate: B.addDays(next.date, -(1 + Math.floor(rnd() * 3)))});
+  }
+  // the day's scheduled money, from the schedules (dates from the engine, money in the ledger here)
+  let db = B.load(t, day);
+  db.income.forEach(i => B.occurrences(db, i, day, B.addDays(day, 1)).forEach(o => { ledger[i.account] = B.round(ledger[i.account] + o.amount); if (i.isPay && i.person === "ethan") report.payDays++; }));
+  db.transfers.forEach(tr => B.occurrences(db, tr, day, B.addDays(day, 1)).forEach(o => cashMove(tr.fromAccount, tr.toAccount, o.amount)));
+  db.bills.forEach(b => B.occurrences(db, b, day, B.addDays(day, 1)).forEach(o => {
+    if (b.id === "e-flexpay") {
+      // the statement is everything owed the day before: paid from the Flex pot, it lowers what's owed
+      const owed = flexOwed(); t.exceptions.push({id: id("x"), item: b.id, date: o.orig, action: "amount", amount: owed}, {id: id("x"), item: b.id, date: o.orig, action: "paid"});
+      ledger["e-flexpot"] = B.round(ledger["e-flexpot"] - owed); ledger["e-flex"] = B.round(ledger["e-flex"] + owed); return;
+    }
+    if (b.pool) return;   // a pooled bill's estimate isn't money: its real bills are
+    if (b.toAccount) { if (!o.moveId) cashMove(b.account, b.toAccount, o.amount); return; }
+    ledger[b.account] = B.round(ledger[b.account] - o.amount);
+  }));
+  // the real flat bills, paid from the bills pot (now and then from Main)
+  if (chance(0.1)) { const acc = chance(0.8) ? "e-bills" : "e-main", amt = cash(25, 120); t.transactions.push({id: id("fb"), date: day, person: "ethan", amount: amt, budget: "e-flat", account: acc, note: pick(["Octopus", "Water", "Council tax"]), updated: ids}); ledger[acc] = B.round(ledger[acc] - amt); }
+  // what the two of you spend
+  ["ethan", "sophie"].forEach(p => { const n = Math.floor(rnd() * (p === "ethan" ? 4 : 2)); for (let j = 0; j < n; j++) { spend(p, day); report.txns++; } if (chance(0.04)) refund(p, day); });
+  // the IOU repayment, on its day (sometimes a few days late)
+  db = B.load(t, day);
+  B.loans(db, "sophie", day).forEach(l => l.plan.forEach(r => { if (r.date <= day && (r.date === day ? chance(0.7) : chance(0.5))) { const amt = r.amount; t.settlements.push({id: id("st"), date: day, from: "sophie", to: "ethan", amount: amt, loan: l.id, key: r.key}); cashMove("s-main", "e-main", amt); } }));
+  // settling up split payments once a week
+  if (new Date(day + "T00:00:00Z").getUTCDay() === 0) {
+    db = B.load(t, day); const bt = B.between(db, "ethan", day);
+    if (bt.owedToMe > 0.004) { t.settlements.push({id: id("st"), date: day, from: "sophie", to: "ethan", amount: bt.owedToMe}); cashMove("s-main", "e-main", bt.owedToMe); }
+    if (bt.iOwe > 0.004) { t.settlements.push({id: id("st"), date: day, from: "ethan", to: "sophie", amount: bt.iOwe}); cashMove("e-main", "s-main", bt.iOwe); }
+  }
+
+  db = B.load(t, day);
+  // the sheet records each bills month once it's over
+  B.poolToFreeze(db, "ethan", day).forEach(f => t.settings.push({id: id("set"), person: "ethan", key: f.key, value: f.value}));
+  db = B.load(t, day);
+  // --- the Lifetime ISA: what's gone in this tax year
+  { const ty = B.taxYearStart(day), mine = B.round(t.moves.filter(m => m.to === "e-lisa" && m.date >= ty && m.date <= day).reduce((n, m) => n + m.amount, 0)), L = B.lisa(db, "e-lisa", day);
+    ok("LISA paid this tax year is what went in", near(L.paidThisYear, mine), {day, engine: L.paidThisYear, mine});
+    ok("LISA bonus is 25% of what went in, up to £1,000", near(L.bonusThisYear, B.round(Math.min(1000, mine * 0.25))), {day, bonus: L.bonusThisYear, mine});
+    ok("no more than £4,000 goes into the LISA in a tax year", mine <= 4000.005, {day, mine, ty});
+    ok("LISA allowance left", near(L.allowanceLeft, B.round(Math.max(0, 4000 - mine))), {day, left: L.allowanceLeft, mine}); }
+  // --- money is conserved: Budgie's balances are the ledger
+  const bal = B.balances(db, day);
+  Object.keys(ledger).forEach(a => ok("balance matches the ledger: " + a, near(bal[a], ledger[a]), {day, account: a, budgie: bal[a], ledger: ledger[a]}));
+  // --- budgets
+  ["ethan", "sophie"].forEach(p => {
+    const per = B.periodAt(db, p, day), st = B.budgetState(db, p, per), mine = myBudgets(db, p, per);
+    Object.keys(mine).forEach(bid => {
+      const s = st[bid], m = mine[bid];
+      if (!s) { ok("budget state exists", false, {day, bid}); return; }
+      if (s.covered) report.covered++;
+      ok("spent is the sum of its payments", near(s.spent, m.spent), {day, p, bid, engine: s.spent, mine: m.spent});
+      ok("amount for the pay period", near(s.amount, m.amount), {day, p, bid, per: per.start, engine: s.amount, mine: m.amount});
+      ok("carried in is what the last period carried on", near(s.carryIn, m.carryIn), {day, p, bid, per: per.start, engine: s.carryIn, mine: m.carryIn});
+      ok("left = amount + carried in - spent (+ covered)", near(s.left, B.round(s.amount + s.carryIn - s.spent + (s.covered || 0) - (s.absorbed || 0))) && near(s.left, m.left), {day, p, bid, s: [s.amount, s.carryIn, s.spent, s.covered, s.left], mine: m.left});
+      ok("carry on within the cap", near(s.carryOut, m.carryOut), {day, p, bid, per: per.start, engine: s.carryOut, mine: m.carryOut, s: [s.amount, s.carryIn, s.spent, s.left], m: [m.amount, m.carryIn, m.spent, m.left], am: t.amounts.filter(a => a.item === bid)});
+    });
+  });
+  // --- the IOU
+  B.loans(db, "ethan", day).forEach(l => ok("IOU paid + left = total", near(l.paid + l.left, l.amount) && l.left > -0.005, {day, l: [l.paid, l.left, l.amount]}));
+  // --- the pot check and its moves, for each of you
+  ["ethan", "sophie"].forEach(p => {
+    const per = B.periodAt(db, p, day), pc = B.potCheck(db, p, day);
+    if (pc.waiting) return;
+    const main = B.mainOf(db, p), has = {}; pc.accounts.forEach(r => has[r.id] = r.has);
+    // a move from a pot never takes more than it has; Main never pays out more than it has and gets
+    let mainAfter = has[main];
+    pc.moves.forEach(m => { if (m.from !== main) ok("a move from a pot never takes more than it has", m.amount <= has[m.from] + 0.005, {day, p, m, has: has[m.from]}); mainAfter += m.from === main ? -m.amount : m.amount; });
+    ok("moves never overdraw Main", mainAfter > -0.005, {day, p, mainAfter: B.round(mainAfter), short: pc.short, moves: pc.moves.map(m => [m.from, m.to, m.amount])});
+    // do them: always on payday, some days straight away, else later
+    const doIt = (per.pay && per.start === day) || chance(0.35);
+    if (!doIt || !pc.moves.length) return;
+    report.moveDays++;
+    pc.moves.forEach((m, i) => { t.moves.push({id: id("mv"), date: day, person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to, batch: "b" + ids}); cashMove(m.from, m.to, m.amount); report.moves++; });
+    const db2 = B.load(t, day), pc2 = B.potCheck(db2, p, day);
+    ok("after the moves, no more moves are asked for", pc2.moves.length === 0, {day, p, before: pc.moves.map(m => [m.from, m.to, m.amount]), after: pc2.moves.map(m => [m.from, m.to, m.amount, m.why.map(w => w.what).join("; ")])});
+    pc2.accounts.forEach(r => { if (r.role === "spend" || r.role === "bills" || r.payer) ok("after the moves every pot covers what it needs, or the shortfall is said", r.status !== "short" || pc2.short > 0, {day, p, id: r.id, has: r.has, need: r.need, short: pc2.short}); });
+    if (pc2.short) report.short++;
+    if (pc.moves.some(m => m.from === B.fallbackOf(db, p))) report.fallbackMoves++;
+    if (p === "ethan" && flexOwed() > 0) report.flexOwed++;
+    if (p === "ethan" && !pc2.short) { const fp = pc2.accounts.find(r => r.id === "e-flexpot"); ok("the Flex pot holds what's owed on Flex", near(fp.has, flexOwed(), 1.001), {day, flexPot: fp.has, owed: flexOwed(), needs: fp.needs}); }
+  });
+  if (k % 60 === 0) process.stderr.write(day + " ");
+}
+process.stderr.write("\n");
+const names = Object.keys(fails);
+console.log(JSON.stringify(report));
+console.log("seed " + SEED + ", " + DAYS + " days, " + report.txns + " payments, " + report.moves + " moves on " + report.moveDays + " days, " + checks + " checks");
+names.forEach(n => console.log("FAIL x" + fails[n] + ": " + n + "\n   first: " + JSON.stringify(examples[n]).slice(0, 1500)));
+if (names.length) process.exit(1); else console.log("All simulation invariants held.");
