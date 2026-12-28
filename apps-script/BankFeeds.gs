@@ -801,7 +801,11 @@ var BANK_CATS_ = {
   groceries: [/food|grocer/i], eating_out: [/food|grocer/i, /eat|takeaway|restaurant|dining/i, /fun/i], transport: [/fuel|petrol/i, /car|transport|travel/i],
   fuel: [/fuel|petrol/i, /car/i], entertainment: [/fun|entertain|going out/i], shopping: [/household|home|shopping/i, /fun/i], lifestyle: [/fun|personal/i],
   personal_care: [/personal/i, /fun/i], holidays: [/holiday|travel/i], gifts: [/gift|christmas|birthday/i], family: [/family/i, /gift/i], home: [/household|home/i],
-  bills: [/bill/i], bills_and_services: [/bill/i], charity: [/charity/i, /gift/i], pets: [/pet/i]
+  bills: [/bill/i], bills_and_services: [/bill/i], charity: [/charity/i, /gift/i], pets: [/pet/i],
+  // (Starling's own words for some of them: a takeaway or a coffee out is eating out, so food, as Monzo's eating_out is;
+  // a chemist is fun, as a pharmacy is)
+  takeaway: [/food|grocer/i, /eat|takeaway|restaurant|dining/i, /fun/i], coffee: [/food|grocer/i, /eat|takeaway|restaurant|dining/i, /fun/i],
+  taxi: [/travel|transport/i], car: [/car/i, /fuel|petrol/i], medical: [/personal|health/i, /fun/i], clothes: [/clothes/i, /fun/i]
 };
 // card: a card payment at a shop (only those fall back to your everyday budget when nothing else knows the shop)
 // acc: the Budgie account it was paid from (a shop's history only counts from the same kind of account: a payment from a

@@ -2167,6 +2167,16 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("ONEMAP: the app never suggests a Budgie account already matched or suggested", /var taken = \{\}; \(b\.accounts \|\| \[\]\)\.forEach\(function \(x\) \{ if \(x\.mappedTo\) taken\[x\.mappedTo\] = true; \}\);/.test(app) && /if \(hit\) taken\[hit\.id\] = true;/.test(app));
 }
 
+{
+  // STARCAT: Starling's own categories: a takeaway (or a coffee out) is eating out, so Sophie's food, as Monzo's eating_out
+  // is Ethan's; not her everyday fun
+  const G = bankEnv();
+  const db = B.load(Object.fromEntries(["people", "accounts", "income", "bills", "budgets", "splits", "transfers", "transactions", "moves", "settlements", "loans", "goals", "valuations", "amounts", "exceptions", "settings", "meta"].map(t => [t, grow(G, t)])), "2026-11-17");
+  const take = G.c.bankGuess_(db, "sophie", "Pizza Palace", "takeaway", "2026-11-16", true, "s-main"), cafe = G.c.bankGuess_(db, "sophie", "Bean There", "coffee", "2026-11-16", true, "s-main");
+  ok("STARCAT: a Starling takeaway is food, not fun", take.budget === "s-food" && !take.fallback, take);
+  ok("STARCAT: a coffee out is food too, as Monzo's eating out is", cafe.budget === "s-food" && !cafe.fallback, cafe);
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));
