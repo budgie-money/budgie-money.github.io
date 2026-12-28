@@ -1187,6 +1187,7 @@
     var focus = buds.filter(function (b) { return /food/i.test(b.name); })[0] || buds[0];
     if (focus) {
       // (the month still going is the lighter bar)
+      if (isEasy()) pers = pers.slice(-3);
       var vals = pers.map(function (pk) { var s = B.budgetState(d, p, pk)[focus.id]; return s ? s.spent : 0; }), max = Math.max.apply(null, vals.concat([1]));
       html += card(khead("spend", esc(budName(focus)) + " each month") + '<div class="bars k-spend" style="height:150px">' + vals.map(function (v, i) { return '<div><span class="num" style="font-size:11px">' + M0(v) + '</span><i class="' + (i === vals.length - 1 ? "plan" : "") + '" style="height:' + Math.max(2, Math.round(v / max * 100)) + 'px"></i><span>' + esc(monthLabel(pers[i].name)) + "</span></div>"; }).join("") + "</div>");
     }
@@ -1230,8 +1231,11 @@
     return card(khead("spend", "No-spend days", num(String(n.count))) + '<div class="days k-spend" aria-hidden="true">' + marks + '</div><p class="small muted" style="margin:8px 0 0">' + esc(line) + "</p>");
   }
   // what's saved out of new money in, month by month (the month still going is the lighter bar)
+  // a month under a bar: "Dec", or in Easy read "December" (and only the last three months, so the names fit)
+  var barMonth = function (name) { var m = String(name).slice(0, 3); return isEasy() ? FULL_MONTH[m] || m : m; };
   function rateCard(d, p, now) {
     var rs = B.savingRates(d, p, now, 6); if (!rs.length) return "";
+    if (isEasy()) rs = rs.slice(-3);
     var cur = rs[rs.length - 1], pc = function (r) { return r.pct === null ? "–" : r.pct + "%"; }, max = Math.max.apply(null, rs.map(function (r) { return r.pct || 0; }).concat([1]));
     return card(khead("save", "Recorded saving rate", num(pc(cur))) + '<div class="bars k-save" style="height:150px">' + rs.map(function (r) { return '<div><span class="num" style="font-size:11px">' + pc(r) + '</span><i class="' + (r.current ? "plan" : "") + '" style="height:' + Math.max(2, Math.round((r.pct || 0) / max * 100)) + 'px"></i><span>' + esc(monthLabel(r.period.name)) + "</span></div>"; }).join("") + "</div>");
   }
