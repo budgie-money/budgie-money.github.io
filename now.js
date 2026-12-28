@@ -582,8 +582,10 @@
         var ar = areas(d, p), cur = x.budget || "";
         var picks = ar.tiles.map(function (t0) { return '<button type="button" class="n-pick" data-a="nPick" data-v="' + E(id + "|" + t0.id) + '" aria-pressed="' + (cur === t0.id) + '"><span>' + E(t0.name) + "</span><span>" + (t0.left < -0.004 ? M(-t0.left) + " over" : M(t0.left) + " left") + "</span></button>"; }).join("");
         A.openSheet("<h2>" + E(x.note || "Payment") + '</h2><p class="n-quiet" style="margin-top:0">' + M(x.amount) + " " + E(when(x.date)) + (x.account ? ", from " + E(B.accName(d, x.account)) : "") + '</p><p class="n-quiet">Counted in</p><div class="n-picks">' + picks + "</div>" +
-          '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+          // (one you added by hand can go in one tap, with Undo; one from the bank really happened, so it's in More options)
+          '<div class="two fit" style="margin-top:12px">' + btn("More options", "payedit1", id, "ghost") + (x.bankId || /^bk-/.test(String(x.id)) ? "" : btn("Delete", "nPayDel", id, "danger")) + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
+      ACT.nPayDel = function (id) { A.del("transactions", id, true); A.closeSheet(); A.toast("Payment deleted", {t: "transactions", ids: [id], restore: true}); render(); };
       ACT.nPick = function (v) {
         var i = v.indexOf("|"), id = v.slice(0, i), bid = v.slice(i + 1), d = db(), b = d.byId[bid], x = d.transactions.filter(function (t0) { return t0.id === id; })[0]; if (!b || !x) return;
         // (what it was, so Undo can put it all back: the payment, the others moved with it, and what Budgie knew of the shop)
