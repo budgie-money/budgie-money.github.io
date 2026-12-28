@@ -501,7 +501,10 @@ function run(spec, opt) {
     }
     // the bank reads the balances at the end of the day; the sheet records each pooled bills month once it's over
     readBank(day);
-    if (T.bills.some(b => b.pool)) { const dbF = B.load(T, day); people.forEach(p => { if (day >= stOf(p)) B.poolToFreeze(dbF, p, day).forEach(f => T.settings.push({id: "pf-" + p + "-" + f.key, person: p, key: f.key, value: f.value, updated: ++tick})); }); }
+    // (a month is recorded from 2 to 10 days after it ends, so only those days need looking at)
+    // (its bills months run from the pooling date's day of the month)
+    const sinceOn = b => { const pd = String(b.pool).slice(8, 10), on = Math.min(+pd, dim(+day.slice(0, 4), +day.slice(5, 7) - 1)), dd = +day.slice(8, 10); return dd >= on ? dd - on : days(monthDay(+day.slice(5, 7) - 2 < 0 ? +day.slice(0, 4) - 1 : +day.slice(0, 4), (+day.slice(5, 7) + 10) % 12, pd), day); };
+    if (T.bills.some(b => b.pool && sinceOn(b) >= 2 && sinceOn(b) <= 10)) { const dbF = B.load(T, day); people.forEach(p => { if (day >= stOf(p)) B.poolToFreeze(dbF, p, day).forEach(f => T.settings.push({id: "pf-" + p + "-" + f.key, person: p, key: f.key, value: f.value, updated: ++tick})); }); }
     if (!checkSet.has(day)) continue;
     // ---- the checks
     const db = B.load(T, day), bal = B.balances(db, day);
