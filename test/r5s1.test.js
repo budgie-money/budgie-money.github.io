@@ -165,5 +165,24 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   B.byBalance(true);
 }
 
+// TODOFUND. The old layout's To do fills a spending pot that's below nothing (a payment with no budget took it under, and
+// money due into it later only covers part of that) to what its budgets still have left, in one go. Before, it counted
+// the pot as having nothing, so once its moves were ticked the pot was still short by what it was under, and To do asked
+// for that again.
+{
+  B.byBalance(false);
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 3000}, {id: "a-fun", name: "Fun pot", kind: "pot", open: 0}], {
+    income: [pay(13), {id: "side", person: "a", name: "Side money", amount: 150, account: "a-fun", unit: "month", on: "31", start: "2027-01-01"}],
+    budgets: [{id: "food", person: "a", name: "Food", amount: 300, mode: "daily", account: "a-fun"}]}, "2027-02-01");
+  t.transactions.push({id: "big", date: "2027-03-15", person: "a", amount: 250, account: "a-fun", note: "Something"});
+  const day = "2027-03-16", show = its => its.filter(i => i.type === "move").map(i => [i.from, i.to, i.amount, i.key]);
+  const first = B.todo(B.load(t, day), "a", day).filter(i => i.type === "move");
+  first.forEach((i, n) => i.keys.forEach(k => t.moves.push({id: "td" + n + k.key, date: day, person: "a", from: k.from || i.from, to: k.to || i.to, amount: k.amount, key: k.key, batch: "b" + n})));
+  const again = B.todo(B.load(t, day), "a", day).filter(i => i.type === "move");
+  ok("TODOFUND: once To do's moves are ticked, nothing more is asked", !again.length, [show(first), show(again)]);
+  ok("TODOFUND: and the Fun pot has what Food has left", (() => { const db = B.load(t, day), left = B.budgetState(db, "a", B.periodAt(db, "a", day)).food.left; return Math.abs(B.balances(db, day)["a-fun"] - left) < 0.011; })(), B.balances(B.load(t, day), day));
+  B.byBalance(true);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

@@ -1937,7 +1937,9 @@
       Object.keys(stF).forEach(function (id) { var sb = stF[id], ac = sb.budget.account; if (!ac || ac === main || !isSpend(db, sb.budget) || (db.byId[ac] || {}).owner !== p || sb.left <= 0.004) return; wantF[ac] = (wantF[ac] || 0) + sb.left; });
       Object.keys(wantF).forEach(function (ac) {
         var outA = 0; ahead.forEach(function (f) { if (f.account === ac && f.amount < 0) outA -= f.amount; });
-        var gap = round(wantF[ac] + outA - Math.max(0, avail(ac)) - Math.max(0, avail(holdOf(db, ac) || "") || 0)), amt = round(Math.min(gap, Math.max(0, mainFree)));
+        // (a pot that's below nothing even after the other moves To do asks for needs that much more: counted as nothing, it
+        // was filled short, and the rest was asked for again once that was ticked)
+        var gap = round(wantF[ac] + outA - avail(ac) - Math.max(0, avail(holdOf(db, ac) || "") || 0)), amt = round(Math.min(gap, Math.max(0, mainFree)));
         if (amt > 0.004) { plan("fund:" + ac + ":" + per.start, main, ac, amt, "Move " + money(amt) + " from " + accName(db, main) + " to " + accName(db, ac), accName(db, ac) + " has " + money(gap) + " less than its budgets still have left.", {fill: true}); mainFree -= amt; }
       });
     }
