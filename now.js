@@ -123,7 +123,7 @@
         ".n-steps .btn{margin-top:10px}.n-steps .n-wk{margin-top:4px;font-size:14px}.n-steps .n-wk td{color:var(--muted);padding:5px 0}",
         ".n-quiet{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}",
         ".n-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;background:var(--card)}",
-        ".n-group .card{padding:4px 16px}.n-group .n-h{margin-top:22px}.n-group:first-child .n-h{margin-top:8px}",
+        "#main > .n-h:first-child{margin-top:8px}.n-group .card{padding:4px 16px}.n-group .n-h{margin-top:22px}.n-group:first-child .n-h{margin-top:8px}",
         ".n-link{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:14px;align-items:center;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line2);background:none;text-align:left;color:var(--ink);font:inherit}",
         ".n-link:first-child{border-top:0}.n-link .what{display:block;font-weight:700;font-size:15.5px;line-height:1.3}.n-link .why{display:block;font-size:13.5px;color:var(--muted);line-height:1.35;margin-top:1px}",
         ".n-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--gc);background:color-mix(in srgb,var(--gc) 15%,var(--card))}.n-link .cv{color:var(--muted);display:flex}",
@@ -693,6 +693,9 @@
         var d = db(), p = me(), pc = check(), per = pc.period, nx = pc.waiting ? per : B.nextPeriod(d, p, per), pl = B.planFor(d, p, nx), html = "";
         // payday: where the next pay goes
         // (what comes in first, your partner's shares and repayments as well as pay, so it adds up to what goes out)
+        // (soonest first: what goes out and comes in over the next two weeks, then the next payday, then goals, so "what's
+        // coming out this week?" is the top of the tab)
+        html += '<h2 class="n-h">The next two weeks</h2>' + weekCard(d, p, 15, true);
         var groups = {}, order = [];
         pl.lines.forEach(function (l) {
           if (!(l.amount > 0.004)) return;
@@ -712,8 +715,6 @@
             return '<div class="n-pot"><div class="top"><span class="nm">' + E(g.name) + '</span><span class="has">' + M(g.saved) + '</span></div><div class="n-bar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div><div class="say">' + M(g.target) + (g.due ? " by " + day(g.due) : "") + ", " + Math.round(pct * 100) + "% of the way</div></div>";
           }).join("") + '<div class="two fit" style="margin-top:8px">' + btn("Goal details", "go", "goals", "ghost") + "</div>");
         }
-        // the next two weeks: what goes out and what comes in (Sophie's shares and repayments too)
-        html += '<h2 class="n-h">The next two weeks</h2>' + weekCard(d, p, 15, true);
         html += '<div class="two fit" style="margin:16px 0">' + btn("The year ahead", "go", "ahead", "ghost") + btn("Bills calendar", "go", "bills", "ghost") + "</div>";
         return html;
       };
