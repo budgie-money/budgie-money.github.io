@@ -16,6 +16,8 @@
       css.textContent = ".h-moves{margin:4px 0 0;padding:0;list-style:none;counter-reset:hm}.h-moves li{counter-increment:hm;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line2)}.h-moves li:last-child{border-bottom:0}.h-moves li::before{content:counter(hm);font-weight:800;color:var(--muted)}.h-moves .num{font-weight:800}.h-moves span{min-width:0;overflow-wrap:anywhere}" +
         ".h-note{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.5}.h-ok{display:flex;gap:10px;align-items:center}.h-ok b{font-size:17px}" +
         ".h-bars{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;align-items:end;height:110px;margin:14px 0 4px}.h-bars i{display:block;background:var(--k-save,var(--accent));border-radius:4px 4px 0 0;min-height:2px}.h-bars i.now{opacity:.55}.h-bars i.neg{background:var(--bad,#b3261e)}.h-axis{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;font-size:10px;color:var(--muted);text-align:center}" +
+        // (Easy read: no shortened month names under the bars; each pay month is written in full in the list below)
+        "body.easy .h-axis{display:none}" +
         ".h-ask textarea{width:100%;min-height:96px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;box-sizing:border-box}.h-reply{white-space:pre-wrap;border-left:3px solid var(--accent);padding-left:10px;margin-top:6px}";
       document.head.appendChild(css);
       var fmtDate = function (iso) { return B.nice(iso); };
