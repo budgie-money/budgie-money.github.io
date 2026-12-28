@@ -721,8 +721,11 @@
           if (other) say += " Together they have " + B.money(B.round(r.has + other.has)) + (g >= -PC_MIN0 ? ", enough for every bill until payday." : ", " + B.money(-g) + " short of the bills until payday.");
         }
         else if (r.role === "main" && !pc.short && pc.moves.length && Math.abs(r.after - r.has) > 0.004) say = M(r.after) + " once the moves are made" + (r.after > r.keep + PC_MIN0 ? ", " + M(B.round(r.after - r.keep)) + " more than it needs" : ", which is what it needs");
-        else if (r.status === "short" && !pc.short && pc.moves.some(function (m) { return m.to === r.id; })) { say = M(-r.diff) + " to come from the moves"; cls = "due"; }
-        else if (r.status === "short") say = M(-r.diff) + " short of what it needs";
+        // (a pot the moves fill is "to come from the moves", even when something else is short: the shortfall is said where
+        // it is, as what's missing once the moves are made, never "−£68.20 short" for a Main that has more than it needs
+        // until it pays for the moves)
+        else if (r.status === "short" && pc.moves.some(function (m) { return m.to === r.id; }) && !(r.after < r.keep - PC_MIN0)) { say = M(-r.diff) + " to come from the moves"; cls = "due"; }
+        else if (r.status === "short") { var by0 = r.after !== undefined && r.keep !== undefined && r.after < r.keep ? B.round(r.keep - r.after) : -r.diff; say = M(by0) + " short of what it needs" + (by0 > -r.diff + 0.004 ? " once the moves are made" : ""); }
         else if (r.status === "extra") say = M(r.diff) + " more than it needs";
         else if (r.need > 0) say = "Has what it needs";
         else if (r.role === "main") say = "Nothing it has to cover";
