@@ -3046,16 +3046,19 @@
   }
   function addMonthsDay(day,n){var y=+day.slice(0,4),m=+day.slice(5,7)-1+n;return dayInMonth(y+Math.floor(m/12),((m%12)+12)%12,+day.slice(8));}
   function reconcile(db,p,date,per) {
-    per=per||periodAt(db,p,date);var end=minS(date,addDays(per.next,-1)),issues=[],accounts=[],facts=dict(),paid=dict();
+    per=per||periodAt(db,p,date);var end=minS(date,addDays(per.next,-1)),issues=[],accounts=[],facts=dict(),paid=dict(),theirs=dict();
     db.transactions.forEach(function(x){if(x.person!==p||x.date> end)return;facts[x.id]=true;if(x.date>=per.start&&x.review&&!x.budget&&+x.amount>0)issues.push({text:(x.note||'Payment')+' needs checking',kind:'receipt'});});
     db.moves.forEach(function(m){if(m.person===p&&!m.dup)facts[m.id]=true;});db.settlements.forEach(function(s){if(s.from===p||s.to===p)facts[s.id]=true;});db.loans.forEach(function(l){if(l.lender===p)facts[l.id]=true;});
-    db.income.concat(db.bills).concat(db.transfers).forEach(function(it){if(it.person!==p&&it.from!==p&&it.to!==p)return;occurrences(db,it,addDays(per.start,-400),addDays(end,1)).forEach(function(o){if(o.paid)paid[o.key]=true;});});
+    db.income.concat(db.bills).concat(db.transfers).forEach(function(it){if(it.person!==p&&it.from!==p&&it.to!==p)return;occurrences(db,it,addDays(per.start,-400),addDays(end,1)).forEach(function(o){if(o.paid)paid[o.key]=true;else if(db.transfers.indexOf(it)>=0&&it.to===p&&it.from!==p)theirs[o.key]=true;});});
+    // (a regular payment from your partner, a rent share say, into an account the bank reads: the bank feed takes it as
+    // that payment, already in the plan, and records nothing more, so the bank's balance is what says it came. Counted
+    // as expected there, it only shows as a difference when it didn't arrive.)
     accountsOf(db,p).forEach(function(a){
       var vals=db.valuations.filter(function(v){return v.account===a.id&&v.date<=end;}).sort(function(x,y){return x.date.localeCompare(y.date)||(+x.updated||0)-(+y.updated||0);}),close=vals[vals.length-1],open=close&&vals.filter(function(v){return v.date<=addDays(per.start,-1)&&v.date<close.date;}).pop(),row={id:a.id,name:a.name,kind:a.kind,close:close?{date:close.date,amount:close.amount,id:close.id,updated:close.updated||0}:null};
       if(!close||close.date<per.start){row.status='Needs a balance';issues.push({text:a.name+' needs a balance for this period',kind:'balance',account:a.id});}
       else if(a.kind==='lisa'||a.kind==='pension'||a.kind==='credit'){row.status='Provider balance confirmed';row.investment=a.kind!=='credit';}
       else if(!open){row.status='Opening balance needed';issues.push({text:a.name+' has no earlier opening balance to compare',kind:'opening',account:a.id});}
-      else{row.open={date:open.date,amount:open.amount,id:open.id,updated:open.updated||0};var expected=open.amount;flows(db,open.date,close.date).forEach(function(f){if(f.account===a.id&&(facts[f.src]||paid[f.src]))expected+=f.amount;});row.expected=round(expected);row.difference=round(close.amount-row.expected);row.status=Math.abs(row.difference)<.005?'Balances agree':'Difference to investigate';if(Math.abs(row.difference)>.004)issues.push({text:a.name+' differs by '+money(row.difference),kind:'difference',account:a.id});}
+      else{row.open={date:open.date,amount:open.amount,id:open.id,updated:open.updated||0};var expected=open.amount,bankClose=/^bk-/.test(String(close.id||''));flows(db,open.date,close.date).forEach(function(f){if(f.account===a.id&&(facts[f.src]||paid[f.src]||(bankClose&&theirs[f.src])))expected+=f.amount;});row.expected=round(expected);row.difference=round(close.amount-row.expected);row.status=Math.abs(row.difference)<.005?'Balances agree':'Difference to investigate';if(Math.abs(row.difference)>.004)issues.push({text:a.name+' differs by '+money(row.difference),kind:'difference',account:a.id});}
       if(close&&close.date>=per.start&&close.date<end){row.stale=true;issues.push({text:a.name+' needs a closing balance through '+nice(end)+' (last checked '+nice(close.date)+')',kind:'stale',account:a.id});}
       accounts.push(row);
     });

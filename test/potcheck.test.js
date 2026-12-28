@@ -291,5 +291,21 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("O3: and the status isn't 'Short'", T.status !== "Short" && !(T.short > 0.004), [T.status, T.short]);
 }
 
+// --- O7: the monthly check for a pot the bank reads: a regular payment from your partner (the rent share) that the bank
+// shows arriving is expected there, not a difference; one that never came is
+{
+  const mk = arrived => { const t = fixture(); t.loans = [];
+    // the bills pot read by the bank the day before payday and on 20 December; between them the bills (paid, as the feed
+    // marks them) and the partner's two shares, £140 on 1 December and £500 on 13 December (the bank only shows those in
+    // the balance)
+    t.valuations.push({id: "bk-e-bills-2026-11-25", account: "e-bills", date: "2026-11-25", amount: 1000, updated: 1});
+    [["e-flat", "2026-12-01"], ["e-phone", "2026-12-05"], ["e-rent", "2026-12-15"]].forEach(([b, d]) => t.exceptions.push({id: "x-" + b + "-" + d + "-bankpaid-ethan", item: b, date: d, action: "paid"}));
+    t.valuations.push({id: "bk-e-bills-2026-12-20", account: "e-bills", date: "2026-12-20", amount: B.round(1000 - 420 + 140 - 20 - 1200 + (arrived ? 500 : 0)), updated: 2});
+    const db = B.load(t, "2026-12-20"); return B.reconcile(db, "ethan", "2026-12-20").accounts.find(a => a.id === "e-bills"); };
+  const yes = mk(true), no = mk(false);
+  ok("O7: the rent share the bank shows arriving isn't a difference", yes.status === "Balances agree" && near(yes.difference, 0), yes);
+  ok("O7: one that never arrived is", near(no.difference, -500), no);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

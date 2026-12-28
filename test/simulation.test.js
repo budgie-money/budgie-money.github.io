@@ -13,6 +13,7 @@
 //  - an IOU's paid and left add up to what it's for, and the payments still to come add up to what's left
 //  - what's owed between you is what the split payments, shared bills, bills months and settling up say, on both phones
 //  - the Lifetime ISA's paid in, bonus and allowance left this tax year, and no more than £4,000 asked for
+//  - with a bank feed, the monthly check finds no difference in an account the bank reads
 // With "bank", Ethan's accounts are read by a bank feed each day and his pay sometimes lands a day late.
 // Every name and amount is invented.
 const B = require("../engine.js");
@@ -243,6 +244,9 @@ for (let k = 0; k < DAYS; k++) {
     const rest = B.round(l.plan.reduce((n, r) => n + r.amount, 0));
     ok("IOU: the payments still to come add up to what's left", near(rest, l.left), {day, rest, left: l.left, plan: l.plan});
   });
+  // --- the monthly check: with the bank reading Ethan's accounts, the pay month just ended has no difference to look into
+  // in any of them (everything the ledger moved is something Budgie knows about, the rent share from Sophie included)
+  if (BANK) { const perE = B.periodAt(db, "ethan", day); if (perE.pay && perE.start === day) { const pv = B.prevPeriod(db, "ethan", perE); if (pv.start > START) B.reconcile(db, "ethan", B.addDays(pv.next, -1), pv).accounts.forEach(a => { if (bankRead(a.id) && a.difference !== undefined) ok("the monthly check finds no difference in an account the bank reads", Math.abs(a.difference) < 0.011, {day, account: a.id, period: pv.start, difference: a.difference, expected: a.expected, open: a.open, close: a.close}); }); } }
   // --- the pot check and its moves, for each of you
   ["ethan", "sophie"].forEach(p => {
     const per = B.periodAt(db, p, day), pc = B.potCheck(db, p, day);
