@@ -20,6 +20,7 @@
       document.head.appendChild(css);
       var fmtDate = function (iso) { return B.nice(iso); };
       var easy = function () { return document.body.classList.contains("easy"); };
+      var MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
       // (with the year when it isn't this year's)
       var fmtDateY = function (iso) { return B.nice(iso) + (String(iso).slice(0, 4) !== String(now()).slice(0, 4) ? " " + String(iso).slice(0, 4) : ""); };
 
@@ -230,7 +231,9 @@
         var total = B.round(sv.savings + Math.max(0, rows[0].left) + year);
         var html = card('<div class="small muted">The next 12 pay months</div><div class="big" style="font:800 34px/1.2 var(--head)">' + M(year) + '</div><p class="small muted">Left to save after every bill, budget and planned saving. With what\'s in savings now, about ' + M(total) + " by " + E(fmtDateY(rows[Math.min(12, rows.length - 1)].next)) + ".</p>" +
           '<div class="h-bars" aria-hidden="true">' + rows.map(function (r) { return '<i class="' + (r.current ? "now" : "") + (r.left < 0 ? " neg" : "") + '" style="height:' + Math.max(2, Math.round(Math.abs(r.left) / max * 100)) + '%"></i>'; }).join("") + "</div>" +
-          '<div class="h-axis" aria-hidden="true">' + rows.map(function (r) { return "<span>" + E(B.nice(r.start).split(" ").slice(-1)[0]) + "</span>"; }).join("") + "</div>");
+          // (thirteen months is too many to write out under the bars, so Easy read says where they start and end)
+          (easy() ? '<p class="small muted" style="margin:2px 0 0">From ' + E(MONTHS_FULL[+rows[0].start.slice(5, 7) - 1] + " " + rows[0].start.slice(0, 4)) + " to " + E(MONTHS_FULL[+rows[rows.length - 1].start.slice(5, 7) - 1] + " " + rows[rows.length - 1].start.slice(0, 4)) + "</p>" :
+          '<div class="h-axis" aria-hidden="true">' + rows.map(function (r) { return "<span>" + E(B.nice(r.start).split(" ").slice(-1)[0]) + "</span>"; }).join("") + "</div>"));
         html += card("<h2>Pay month by pay month</h2>" + '<div class="list">' + rows.map(function (r) {
           return row(E((r.current ? "This pay month · " : "") + fmtDateY(r.start)), "In " + M(r.in) + " · bills " + M(r.bill) + " · budgets " + M(r.spend) + " · saving " + M(r.save), A.num(M(r.left), r.left < 0 ? "bad" : "good"));
         }).join("") + '</div><p class="h-note">Left to save is what\'s over once everything is paid and put by. Change a budget or a bill and this changes with it.</p>');

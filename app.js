@@ -1188,7 +1188,7 @@
     if (focus) {
       // (the month still going is the lighter bar)
       var vals = pers.map(function (pk) { var s = B.budgetState(d, p, pk)[focus.id]; return s ? s.spent : 0; }), max = Math.max.apply(null, vals.concat([1]));
-      html += card(khead("spend", esc(budName(focus)) + " each month") + '<div class="bars k-spend" style="height:150px">' + vals.map(function (v, i) { return '<div><span class="num" style="font-size:11px">' + M0(v) + '</span><i class="' + (i === vals.length - 1 ? "plan" : "") + '" style="height:' + Math.max(2, Math.round(v / max * 100)) + 'px"></i><span>' + esc(pers[i].name.slice(0, 3)) + "</span></div>"; }).join("") + "</div>");
+      html += card(khead("spend", esc(budName(focus)) + " each month") + '<div class="bars k-spend" style="height:150px">' + vals.map(function (v, i) { return '<div><span class="num" style="font-size:11px">' + M0(v) + '</span><i class="' + (i === vals.length - 1 ? "plan" : "") + '" style="height:' + Math.max(2, Math.round(v / max * 100)) + 'px"></i><span>' + esc(monthLabel(pers[i].name)) + "</span></div>"; }).join("") + "</div>");
     }
     html += rateCard(d, p, now);
     var subs = 0, subNames = []; d.bills.forEach(function (b) { if (b.person === p && /sub/i.test(b.category || "")) { var y = 0; B.occurrences(d, b, now, B.addDays(now, 365)).forEach(function (o) { y += o.amount; }); subs += y; subNames.push([b.name, y]); } });
@@ -1233,18 +1233,21 @@
   function rateCard(d, p, now) {
     var rs = B.savingRates(d, p, now, 6); if (!rs.length) return "";
     var cur = rs[rs.length - 1], pc = function (r) { return r.pct === null ? "–" : r.pct + "%"; }, max = Math.max.apply(null, rs.map(function (r) { return r.pct || 0; }).concat([1]));
-    return card(khead("save", "Recorded saving rate", num(pc(cur))) + '<div class="bars k-save" style="height:150px">' + rs.map(function (r) { return '<div><span class="num" style="font-size:11px">' + pc(r) + '</span><i class="' + (r.current ? "plan" : "") + '" style="height:' + Math.max(2, Math.round((r.pct || 0) / max * 100)) + 'px"></i><span>' + esc(r.period.name.slice(0, 3)) + "</span></div>"; }).join("") + "</div>");
+    return card(khead("save", "Recorded saving rate", num(pc(cur))) + '<div class="bars k-save" style="height:150px">' + rs.map(function (r) { return '<div><span class="num" style="font-size:11px">' + pc(r) + '</span><i class="' + (r.current ? "plan" : "") + '" style="height:' + Math.max(2, Math.round((r.pct || 0) / max * 100)) + 'px"></i><span>' + esc(monthLabel(r.period.name)) + "</span></div>"; }).join("") + "</div>");
   }
+  // a pay month's name under a bar ("Dec 2026"): its month, in full for Easy read
+  function monthLabel(name) { var m = String(name || "").slice(0, 3); return isEasy() ? FULL_MONTH[m] || m : m; }
   function taxYearStart(iso) { var y = +iso.slice(0, 4); return (iso.slice(5) >= "04-06" ? y : y - 1) + "-04-06"; }
   // the tax year in money: in Insights all year ("so far"), and on Today for the first weeks after 6 April
   function yearCard(start, soFar) {
     if (!B.yearReview) return "";
     var r; try { r = B.yearReview(db(), me(), start); } catch (e) { return ""; }
     if (!r || !(r.in > 0)) return ""; // nothing to show until a payday has happened in the year
-    var y = +start.slice(0, 4), label = y + "/" + String(y + 1).slice(2);
+    // ("2026/27" is shorthand: Easy read says which April to which April)
+    var y = +start.slice(0, 4), label = isEasy() ? "tax year, April " + y + " to April " + (y + 1) : y + "/" + String(y + 1).slice(2);
     var top = (r.spent || []).slice().sort(function (a, b) { return b.amount - a.amount; }).slice(0, 3);
     return '<h2 class="h2">' + (soFar ? "This tax year so far" : "Your " + label + " in money") + "</h2>" + card('<div class="list">' +
-      li("Money in", soFar ? esc(label) + ", from " + esc(B.nice(r.from)) : "", num(M0(r.in))) +
+      li("Money in", soFar ? (isEasy() ? "From " + esc(B.nice(r.from)) + " " + esc(r.from.slice(0, 4)) : esc(label) + ", from " + esc(B.nice(r.from))) : "", num(M0(r.in))) +
       (r.saved >= 0 ? li("Saved", r.savedPct !== undefined ? r.savedPct + "% of what came in" : "", num(M0(r.saved))) : li("Took out of savings", "More came out of savings than went in", num(M0(-r.saved), "warn"))) +
       (top.length ? li("Where most of it went", top.map(function (x) { return esc(x.name) + " " + M0(x.amount); }).join(" · "), "") : "") +
       (r.lisa && (r.lisa.paidIn || r.lisa.bonus) ? li("Lifetime ISA", "Paid in " + M0(r.lisa.paidIn) + " · bonus " + M0(r.lisa.bonus), "") : "") +
