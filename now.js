@@ -348,7 +348,9 @@
         // (pay due and not in yet: nothing's been checked against it, so nothing is promised; the moves come when it lands)
         if (pc.waiting) bills = "Waiting for your pay to land. Nothing to move until it\u2019s in.";
         var coverLine = covers.length ? (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it." : "";
-        var fastLine = fast ? "About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day on " + fast.name + " from now keeps it on track." : "";
+        // (how much from now keeps it on track: a weekly area says it a week, as its own line does, not a day)
+        var rate = function (x) { var wk = x.mode === "weekly" && days > 7; return M(Math.max(0, x.left) / Math.max(1, days) * (wk ? 7 : 1)) + (wk ? " a week" : " a day"); };
+        var fastLine = fast ? "About " + rate(fast) + " on " + fast.name + " from now keeps it on track." : "";
         // (an area with nothing left isn't "a bit fast": it's used up, or Unplanned covered it, and "£0.00 a day" helps no one)
         // well ahead of an even pace (more than a quarter of the month's money): that's worth the headline
         var veryFast = fast && -fast.pace > 0.25 * Math.max(1, fast.amount);
@@ -366,14 +368,14 @@
           if (overs.length > 1) sub += " " + (overs.length - 1 === 1 ? "One other area is" : (overs.length - 1) + " other areas are") + " over too.";
         } else if (veryFast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
-          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track." + (coverLine ? " " + coverLine : "");
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + rate(fast) + " from now keeps it on track." + (coverLine ? " " + coverLine : "");
         } else if (covers.length) {
           // gone over somewhere, and Unplanned covered it: that's what it's for, so you're OK
           head = "You're OK"; cls = "n-ok";
           sub = coverLine + (fast ? " " + fastLine : " " + bills);
         } else if (fast) {
           head = "A bit fast on " + fast.name; cls = "n-act";
-          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day from now keeps it on track.";
+          sub = "You've spent " + M(fast.spent) + " of " + M(fast.amount) + ". About " + rate(fast) + " from now keeps it on track.";
         } else {
           head = "You're on track"; cls = "n-ok"; sub = bills;
         }

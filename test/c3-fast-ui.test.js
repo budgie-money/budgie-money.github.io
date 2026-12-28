@@ -29,6 +29,13 @@ const idle = p => p.waitForFunction(() => !BudgieApp.S.syncing && !(BudgieApp.S.
     ok("drift: Home says 'A bit fast on Fun'", /A bit fast on Fun/.test(head), head);
     ok("drift: Fun's line says so in words", /A bit fast\./.test(fun) && /fast/.test(await p.locator(".n-ar", {hasText: "Fun"}).getAttribute("class")), fun);
     ok("drift: Fuel's one tank still isn't", !/A bit fast/.test(await p.locator(".n-ar", {hasText: "Fuel"}).innerText()));
+    // a weekly area spending fast says what keeps it on track a week, as its own line does, not "a day"
+    await p.evaluate(() => { for (let i = 0; i < 4; i++) BudgieApp.put("transactions", {id: "c3f-fun" + i, deleted: true}); for (let i = 0; i < 8; i++) BudgieApp.put("transactions", {id: "c3f-food" + i, date: Budgie.addDays("2026-12-24", i % 4), person: "ethan", amount: 24, note: "Corner shop", budget: "e-food-b", account: "e-food"}); BudgieApp.go("today"); });
+    await idle(p); await p.waitForTimeout(300);
+    head = await p.locator(".n-status h2").innerText();
+    const sub = await p.locator(".n-status p").first().innerText();
+    ok("weekly: Home says 'A bit fast on Food'", /A bit fast on Food/.test(head), head);
+    ok("weekly: and what keeps it on track a week", /a week from now keeps it on track/.test(sub) && !/a day/.test(sub), sub);
     ok("no errors", errors.length === 0, errors);
     await ctx.close();
   } finally { await browser.close(); }
