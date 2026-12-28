@@ -940,7 +940,7 @@
     for (var dd = 1; dd <= dim; dd++) {
       var iso = Y + "-" + String(Mo + 1).padStart(2, "0") + "-" + String(dd).padStart(2, "0"), items = cal[iso] || [];
       var cls = (iso === now ? "today " : "") + (items.length ? "has " : "") + (items.length && items.every(function (x) { return x.sign > 0; }) ? "in" : "");
-      cells += '<button type="button" class="' + cls + '" data-a="calday" data-v="' + iso + '" aria-label="' + esc(B.nice(iso) + (items.length ? ", " + items.length + " things" : "")) + '">' + dd + (items.length ? "<i></i>" : "") + "</button>";
+      cells += '<button type="button" class="' + cls + '" data-a="calday" data-v="' + iso + '" aria-label="' + esc(new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"}) + (items.length ? ", " + (items.length === 1 ? "1 thing" : items.length + " things") : "")) + '">' + dd + (items.length ? "<i></i>" : "") + "</button>";
     }
     var monthName = first.toLocaleDateString("en-GB", {month: "long", year: "numeric"});
     var html = card('<div class="row" style="align-items:center"><button type="button" class="round" data-a="cal" data-v="-1" aria-label="Earlier month">' + icon("back", 18) + '</button><b>' + esc(monthName) + '</b><button type="button" class="round" data-a="cal" data-v="1" aria-label="Later month" style="transform:scaleX(-1)">' + icon("back", 18) + "</button></div>" +

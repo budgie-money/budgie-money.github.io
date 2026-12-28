@@ -141,7 +141,7 @@
         ".n-pay .n-w{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--ink);font-weight:600;font-size:12.5px}.n-pay .n-w.g{background:transparent;border:1px dashed var(--line)}",
         ".n-pay.none .n-w{background:color-mix(in srgb,var(--warn) 18%,var(--card));border:0}",
         ".n-picks{display:flex;flex-direction:column;gap:8px;margin-top:6px}.n-pick{display:flex;justify-content:space-between;gap:12px;width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:left}",
-        ".n-pick span:last-child{color:var(--muted);font-weight:500}.n-pick[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft)}",
+        ".n-pick span:last-child{color:var(--muted);font-weight:500}.n-pick[aria-pressed=true]{border:2px solid var(--accent);background:var(--soft)}.n-pick[aria-pressed=true] span:first-child:before{content:'\\2713\\00a0' / '';color:var(--accent);font-weight:800}",
         // an IOU in plain words
         ".n-fact small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--muted)}",
         ".n-sub{margin:2px 0 4px;color:var(--muted);font-size:13.5px;line-height:1.4}",
@@ -374,6 +374,8 @@
         var mark = (x.mode === "daily" || x.mode === "weekly" || x.mode === "remainder") ? x.paceMark : null;
         var state = x.left < -0.004 ? "over" : (mark !== null && pct > mark + 4) ? "fast" : "ok";
         var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " used to cover other areas" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? ((x.weekLeft || 0) > 0.004 ? M(x.weekLeft) + " left this week" : x.nextWeek ? M(0) + " left this week. More on " + day(x.nextWeek) : M(0) + " left this week") : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
+        // (spending fast is said in words too, not only by the bar's colour)
+        if (state === "fast" && !(x.covered > 0.004)) sub = "A bit fast. " + sub;
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
           // (Easy read keeps to fewer numbers: what's left and the line under it say it all, so not "£60.35 of £300.00" too)
