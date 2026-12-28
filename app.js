@@ -1819,7 +1819,16 @@
     // money moving between your own pots, or to your partner, isn't spending: show it but leave it unticked
     var mine = B.accountsOf(d, p).map(function (a) { return a.name.toLowerCase(); }), q = (person(partner()).name || "").toLowerCase();
     var notSpend = function (name, type) { var n = String(name || "").toLowerCase(), t = String(type || "").toLowerCase(); return /pot transfer|space transfer|savings? transfer|flex|round.?up/.test(t + " " + n) || mine.some(function (m) { return m && n === m; }) || (q && (n === q || n.indexOf(q + " ") === 0)); };
-    var guess = function (name) { var n = name.toLowerCase(), pick = function (re) { var b = buds.filter(function (x) { return re.test(x.name); })[0]; return b && b.id; }; return (/tesco|aldi|lidl|sainsbury|asda|morrisons|co-?op|waitrose|iceland|m&s|greggs/.test(n) && pick(/food/i)) || (/shell|bp |esso|texaco|fuel|petrol/.test(n) && pick(/fuel|car/i)) || (/uber|trainline|bus|rail|tfl/.test(n) && pick(/travel/i)) || (/deliveroo|just eat|uber eats|cinema|netflix/.test(n) && pick(/fun|entertain/i)) || (buds[0] || {}).id; };
+    // (a shop Budgie has learned, from a payment you moved, goes where you said; eating out and takeaways are food, as
+    // the bank feed files them; a chemist is fun)
+    var guess = function (name) {
+      var n = name.toLowerCase(), pick = function (re) { var b = buds.filter(function (x) { return re.test(x.name); })[0]; return b && b.id; };
+      var key = merchantKey(name), rule = key ? String(getSetting("bank.rule." + key, "") || "").split("|")[0] : "";
+      if (rule && buds.some(function (b) { return b.id === rule; })) return rule;
+      return (/tesco|aldi|lidl|sainsbury|asda|morrisons|co-?op|waitrose|iceland|m&s|greggs|deliveroo|just eat|uber ?eats|mcdonald|domino|kfc|nando|burger king|pizza|takeaway/.test(n) && pick(/food|grocer/i)) ||
+        (/shell|bp |esso|texaco|fuel|petrol/.test(n) && pick(/fuel|car/i)) || (/uber|trainline|bus|rail|tfl/.test(n) && pick(/travel/i)) ||
+        (/boots|superdrug|cinema|netflix/.test(n) && pick(/fun|entertain/i)) || (buds[0] || {}).id;
+    };
     rows.forEach(function (r) {
       var date = B.parseDate(r[cD]), amt = +String(r[cA]).replace(/[£,\s]/g, ""); if (!date || !(amt < 0)) return;
       amt = B.round(-amt); var name = cN >= 0 ? r[cN] : "Payment";

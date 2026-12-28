@@ -2120,6 +2120,23 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("NOKEY: the app only learns a shop from a note with letters in it", /if \(learn && row\.budget && merchantKey\(x\.note\)\)/.test(app) && /poolSwap && isBankTx\(x\) && merchantKey\(x\.note\)/.test(app));
 }
 
+{
+  // CSV: a bank statement read in the app files shops the way the bank feed does: a shop you've taught Budgie goes
+  // where you said, eating out and takeaways (Uber Eats too, not travel) are food, a chemist is fun
+  const app = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  const grab = (start, end) => app.slice(app.indexOf(start), app.indexOf(end));
+  const src = grab("function parseCsv(text) {", "// ----- the occurrence sheet") + "\n" + grab("function merchantKey(name) {", "function reviewSave(");
+  const db0 = B.load(Object.assign(fixture(), {budgets: fixture().budgets.concat([{id: "e-travel", person: "ethan", name: "Travel", amount: 40, mode: "daily", account: "e-main"}, {id: "e-house", person: "ethan", name: "Household", amount: 60, mode: "oneoff", account: "e-main"}]),
+    settings: fixture().settings.concat([{person: "ethan", key: "bank.rule.argos", value: "e-house"}])}), "2026-11-17");
+  const ctx = {B: B, db: () => db0, me: () => "ethan", person: () => ({name: "Ethan"}), partner: () => "sophie", getSetting: (k, d) => B.setting(db0, "ethan", k, d),
+    spendBudgets: () => db0.budgets.filter(b => b.person === "ethan" && b.mode !== "saving" && b.mode !== "remainder")};
+  vm.createContext(ctx); vm.runInContext(src, ctx);
+  const csv = "Date,Amount,Name\n2026-11-10,-12.40,UBER EATS\n2026-11-10,-6.99,McDonald's\n2026-11-11,-4.20,Boots\n2026-11-12,-25.00,Argos\n2026-11-12,-9.00,Uber trip";
+  const got = {}; ctx.readStatement(csv, "e-main").rows.forEach(r => { got[r.name] = r.budget; });
+  ok("CSV: Uber Eats and McDonald's are food", got["UBER EATS"] === "e-food-b" && got["McDonald's"] === "e-food-b", got);
+  ok("CSV: Boots is fun, a learned shop goes where you said, and an Uber trip is still travel", got.Boots === "e-fun" && got.Argos === "e-house" && got["Uber trip"] === "e-travel", got);
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));
