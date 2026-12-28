@@ -58,6 +58,8 @@
       // a payment out, by name; a repayment says what it's for ("Pay Ethan back: Sofa"), so two IOUs never read the same
       // what's still to go of something going out: a repayment part-paid already has only the rest to come (as the pot
       // check and the lender's own Plan have it)
+      // your share of a payment (all of it, unless it's split with your partner or part of an IOU)
+      var share = function (d, p, x) { return B.myShare ? B.round(B.myShare(d, p, x)) : +x.amount || 0; };
       var outLeft = function (r) { return B.round(r.kind === "loan" && r.left !== undefined && r.left !== null && r.left !== "" ? +r.left : +r.amount || 0); };
       var outName = function (r) { return r.kind === "loan" && r.category ? r.name + ": " + r.category : r.name; };
       var check = function () { var d = db(), p = me(); return d && p ? B.potCheck(d, p, today()) : null; };
@@ -430,12 +432,14 @@
         var html = rows.map(function (x) {
           var b = x.budget ? d.byId[x.budget] : null, tile = b ? byId[b.id] : null, bill = x.billId ? d.byId[x.billId] : null;
           var li = x.loanItem ? (d.loanItems || []).filter(function (it) { return it.id === x.loanItem; })[0] : null, ln = li ? d.byId[li.loan] || (d.loans || []).filter(function (l0) { return l0.id === li.loan; })[0] : null;
+          var sh = share(d, p, x), part = Math.abs(sh - (+x.amount || 0)) > 0.004;
           var nParts = 0; try { nParts = x.parts ? (typeof x.parts === "string" ? JSON.parse(x.parts) : x.parts).length || 0 : 0; } catch (e) { nParts = 0; }
           var known = bill || li || x.planId || nParts > 1;
           var where = bill ? "Bill: " + bill.name : li ? "IOU: " + ((ln && ln.name) || li.name || "lent") : x.planId ? "Payment plan" : nParts > 1 ? "Split across " + nParts : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
-          var tail = tile && !known ? (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "";
+          // (a split payment counts your share: that's the amount, and the whole is said)
+          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
           var guessed = x.review === true || /^true$/i.test(String(x.review));
-          return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(x.amount) + "</span>" +
+          return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(sh) + "</span>" +
             '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
         }).join("");
         return A.card('<h2>Latest payments</h2><p class="n-sub">Budgie files them for you. Tap one to move it.</p><div class="n-pays">' + html + '</div><button type="button" class="n-more" data-a="go" data-v="payments">All payments</button>');
@@ -504,8 +508,15 @@
           '<circle class="dot" cx="' + X(upto).toFixed(1) + '" cy="' + Y(pts[pts.length - 1] || 0).toFixed(1) + '" r="4"/>' +
           '<text x="' + (W - R) + '" y="' + (Y(x.amount) - 5) + '" text-anchor="end">' + E(M(x.amount)) + "</text></svg>" +
           '<div class="n-axis"><span>' + E(day(per.start)) + "</span><span>" + E(day(B.addDays(per.next, -1))) + "</span></div>";
-        var pays = d.transactions.filter(function (t0) { return t0.person === p && !t0.deleted && !t0.partOf && t0.budget === id && t0.date >= per.start && t0.date < per.next; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
-        var list = pays.slice(0, 8).map(function (t0) { return '<button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(t0.amount) + '</span><span class="s">' + E(day(t0.date)) + "</span></button>"; }).join("");
+        // (its payments as the area counts them: your share of a split one, and your partner's split payments into it too,
+        // so the list adds up to what's spent)
+        var bud = function (t0) { if (t0.budget === id) return true; var tb = d.byId[t0.budget]; return !!tb && tb.person !== b.person && String(tb.name).toLowerCase() === String(b.name).toLowerCase(); };
+        var pays = d.transactions.filter(function (t0) { return !t0.deleted && !t0.partOf && bud(t0) && t0.date >= per.start && t0.date < per.next && Math.abs(share(d, p, t0)) > 0.004; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
+        var list = pays.slice(0, 8).map(function (t0) {
+          var mine = t0.person === p, sh = share(d, p, t0), part = Math.abs(sh - (+t0.amount || 0)) > 0.004;
+          var sub = day(t0.date) + (!mine ? ", " + (A.person(t0.person).name || "your partner") + " paid" : "") + (part ? ", your share of " + M(t0.amount) : "");
+          return '<' + (mine ? 'button type="button" class="n-pay" data-a="nPay" data-v="' + E(t0.id) + '"' : 'div class="n-pay"') + '><span class="k">' + E(t0.note || "Payment") + '</span><span class="v">' + M(sh) + '</span><span class="s">' + E(sub) + "</span></" + (mine ? "button" : "div") + ">";
+        }).join("");
         var cvs = (B.budgetState(d, p, per)[id] || {}).covers || [];
         var cvLine = cvs.length ? '<p class="n-quiet" style="margin:2px 0 0">' + E(M(x.absorbed) + " of it covered going over in " + cvs.map(function (c0) { return c0.name + " (" + M(c0.amount) + ")"; }).join(" and ") + ".") + "</p>" : x.covered > 0.004 ? '<p class="n-quiet" style="margin:2px 0 0">' + E("It went " + M(x.covered) + " over, and " + x.coverName + " covered it.") + "</p>" : "";
         A.openSheet("<h2>" + E(x.name) + '</h2><div class="row2"><b>' + M(Math.max(0, x.left)) + "</b><span>" + (x.left < -0.004 ? M(-x.left) + " over" : "left of " + M(x.amount)) + "</span></div>" + cvLine + svg +
