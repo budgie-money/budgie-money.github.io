@@ -84,8 +84,12 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
         const second = m ? +left2.replace(/[£,]/g, "") : 0, took = m ? +m[3].replace(/,/g, "") : 0;
         ok(width + ": split across two only says both are empty when they both are", !!m && (/Both would be empty/.test(ans) ? Math.abs(second - took) < 0.01 : /would have £[\d,.]+ left/.test(ans) && second > took), [ans, left2]);
       }
-      await p.fill("#nAffordAmt", "1000"); await tap(p, "nAfford");
-      ok(width + ": a bit more than the areas have is only with savings, from what savings has free", /savings/i.test(await p.locator(".n-answer b").innerText()) && /free after the moves/.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
+      // (past what the areas have, what's spare in Main comes before savings)
+      const haveSpare = await p.evaluate(() => ({have: [...document.querySelectorAll(".n-ar .v")].reduce((t, v) => t + +v.innerText.replace(/[£,]/g, ""), 0), spare: Budgie.potCheck(BudgieApp.db(), "ethan", "2026-12-10").spare}));
+      await p.fill("#nAffordAmt", String(Math.round(haveSpare.have + Math.min(10, haveSpare.spare / 2)))); await tap(p, "nAfford");
+      ok(width + ": a bit more than the areas have comes from what's spare in Main", haveSpare.spare > 1 && /using spare money/.test(await p.locator(".n-answer b").innerText()), [haveSpare, await p.locator(".n-answer").innerText().catch(() => "")]);
+      await p.fill("#nAffordAmt", String(Math.round(haveSpare.have + haveSpare.spare + 50))); await tap(p, "nAfford");
+      ok(width + ": more than the areas and spare have is only with savings, from what savings has free", /savings/i.test(await p.locator(".n-answer b").innerText()) && /free after the moves/.test(await p.locator(".n-answer").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       await p.fill("#nAffordAmt", "99999"); await tap(p, "nAfford");
       ok(width + ": £99,999 isn't, even with savings", /Not before payday/.test(await p.locator(".n-answer b").innerText()), await p.locator(".n-answer").innerText().catch(() => ""));
       ok(width + ": buttons fit after an answer", (await fit(p)).length === 0, await fit(p));
