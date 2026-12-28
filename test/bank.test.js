@@ -2137,6 +2137,24 @@ const monzoPaid = (id, date, minor, desc, time) => mtx(id, date, -minor, {scheme
   ok("CSV: Boots is fun, a learned shop goes where you said, and an Uber trip is still travel", got.Boots === "e-fun" && got.Argos === "e-house" && got["Uber trip"] === "e-travel", got);
 }
 
+{
+  // DECLINED: a hold the bank later shows as declined never took the money. The bank's own row goes even when it was
+  // filed by a rule (so not a guess) or checked on a phone; one you logged yourself is let go of it, to check
+  const G = bankEnv(t => {
+    t.settings.push({id: "ethan:bank.rule.netflix", person: "ethan", key: "bank.rule.netflix", value: "e-fun"});
+    t.transactions.push({id: "app-cafe", date: "2026-11-11", person: "ethan", amount: 4.2, budget: "e-fun", account: "e-main", note: "Cafe Uno", source: "app"});
+  });
+  const readD = (txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: true, pot: "", load: false, category: "entertainment"}, t))}, "2026-10-01", []);
+  const hold = [{id: "tx_nf", date: "2026-11-10", amount: 9.99, name: "Netflix", pending: true}, {id: "tx_cafe", date: "2026-11-11", amount: 4.2, name: "Cafe Uno", pending: true, category: "eating_out"}, {id: "tx_seen", date: "2026-11-11", amount: 30, name: "Big Shop", pending: true}];
+  readD(hold);
+  const tx = (id) => grow(G, "transactions").find(r => r.id === id) || {};
+  ok("DECLINED: set up: the rule-filed hold is counted, not a guess; the cafe links to the one he logged", tx("bk-monzo-tx_nf").budget === "e-fun" && tx("bk-monzo-tx_nf").review === false && tx("app-cafe").bankId === "tx_cafe", grow(G, "transactions"));
+  G.call({key: G.kE, ops: [{op: "put", table: "transactions", row: {id: "bk-monzo-tx_seen", budget: "e-fun", review: false}}]});
+  readD(hold.map(t => Object.assign({}, t, {pending: false, declined: true})));
+  ok("DECLINED: the rule-filed and the checked bank rows are taken off", tx("bk-monzo-tx_nf").deleted === true && tx("bk-monzo-tx_seen").deleted === true, [tx("bk-monzo-tx_nf"), tx("bk-monzo-tx_seen")]);
+  ok("DECLINED: the one he logged stays his, let go of the refused card payment", tx("app-cafe").deleted !== true && tx("app-cafe").bankId === "" && tx("app-cafe").review === true, tx("app-cafe"));
+}
+
 // ================= no secrets anywhere they shouldn't be =================
 const secrets = Object.values(SECRET).concat(["acc-ETHAN-3-eeeeeeee", "ref-ETHAN-3-ffffffff", "acc-ETHAN-4-gggggggg"]);
 const sheetText = JSON.stringify(Object.values(F.env.sheets).map(s => s._s.cells));

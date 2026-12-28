@@ -1553,9 +1553,10 @@ function bankApply_(p, data, windowFrom, payCarry) {
       if (t.declined || t.reversed || (!t.amount && t.pending !== undefined && (t.pending || pending[t.id]))) {
         delete pending[t.id];
         // (a payment you logged yourself that the hold was linked to is still yours: it's let go of the hold, to link to
-        // the real charge when it comes, and marked to check)
-        if (mine && !/^bk-/.test(mine.id) && mine.bankId && !bankTrue_(mine.deleted) && !t.reversed && !t.declined) update("transactions", mine.id, {bankId: "", review: true});
-        else if (mine && (mine.bankId || /^bk-/.test(mine.id)) && !bankTrue_(mine.deleted) && (t.reversed || !t.amount || bankTrue_(mine.review))) update("transactions", mine.id, {deleted: true});
+        // the real charge when it comes, and marked to check. A card that was refused may have been paid another way)
+        if (mine && !/^bk-/.test(mine.id) && mine.bankId && !bankTrue_(mine.deleted) && !t.reversed) update("transactions", mine.id, {bankId: "", review: true});
+        // (a refused payment never took the money, whether or not it had been checked or filed by a rule while it was a hold)
+        else if (mine && (mine.bankId || /^bk-/.test(mine.id)) && !bankTrue_(mine.deleted) && (t.reversed || t.declined || !t.amount || bankTrue_(mine.review))) update("transactions", mine.id, {deleted: true});
         db.exceptions.forEach(function (x) { var it = db.byId[x.item] || {}; if (String(x.bankId || "") === String(t.id) && /-bank(paid|day)?-/.test(String(x.id)) && (it.person === p || it.from === p) && !activeOccurrence(x.item, x.date)) update("exceptions", x.id, {deleted: true}); });
         // Older releases did not save the bank reference. Migrate an unambiguous cancelled match only;
         // another live payment assigned to the occurrence always takes precedence.
