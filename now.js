@@ -133,7 +133,7 @@
         ".n-ar .bar{grid-column:1 / 3;position:relative;height:10px;border-radius:6px;background:var(--track);margin:4px 0 2px}.n-ar .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--good)}",
         ".n-ar .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 1.5px var(--card)}",
         ".n-ar.fast .bar i{background:var(--warn)}.n-ar.over .bar i{background:var(--bad)}.n-ar.over .v{color:var(--bad)}",
-        ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:not(.r){color:var(--bad);font-weight:700}",
+        ".n-ar .s{font-size:13px;color:var(--muted)}.n-ar .s.r{text-align:right}.n-ar.over .s:not(.r){color:var(--bad);font-weight:700}body.easy .n-ar .s{grid-column:1 / 3}",
         // latest payments
         ".n-pays{margin-top:2px}.n-pay{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;width:100%;border:0;border-top:1px solid var(--line2);background:none;padding:11px 0;text-align:left;color:inherit;font:inherit}",
         ".n-pay:first-child{border-top:0}.n-pay .k{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n-pay .v{font-family:var(--display);font-weight:700;font-size:16px;text-align:right}",
@@ -406,7 +406,8 @@
         var sub = x.left < -0.004 ? M(-x.left) + " over" : x.covered > 0.004 ? M(x.covered) + " over, " + x.coverName + " covered it" : x.absorbed > 0.004 ? M(x.absorbed) + " used to cover other areas" + (x.carry > 0.004 ? ", " + M(x.carry) + " carried over" : "") : (x.mode === "daily" || x.mode === "remainder") ? M(x.day || 0) + " a day" : x.mode === "weekly" ? ((x.weekLeft || 0) > 0.004 ? M(x.weekLeft) + " left this week" : x.nextWeek ? M(0) + " left this week. More on " + day(x.nextWeek) : M(0) + " left this week") : x.carry > 0.004 ? M(x.carry) + " carried over" : "";
         return '<button type="button" class="n-ar ' + state + '" data-a="nArea" data-v="' + E(x.id) + '"><span class="k">' + E(x.name) + '</span><span class="v">' + M(Math.max(0, x.left)) + "</span>" +
           '<span class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i>' + (mark !== null ? '<b style="left:' + Math.min(100, mark) + '%"></b>' : "") + "</span>" +
-          '<span class="s">' + E(sub) + '</span><span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span></button>";
+          // (Easy read keeps to fewer numbers: what's left and the line under it say it all, so not "£60.35 of £300.00" too)
+          '<span class="s">' + E(sub) + "</span>" + (easy() ? "" : '<span class="s r">' + M(x.spent) + " of " + M(x.amount) + "</span>") + "</button>";
       }
       function areasCard(ar) {
         if (!ar.tiles.length) return "";
@@ -453,7 +454,8 @@
           var known = bill || li || x.planId || nParts > 1;
           var where = bill ? "Bill: " + bill.name : li ? "IOU: " + ((ln && ln.name) || li.name || "lent") : x.planId ? "Payment plan" : nParts > 1 ? "Split across " + nParts : b ? String(b.name).replace(/ \(what's left\)/, "") : "Not counted yet";
           // (a split payment counts your share: that's the amount, and the whole is said)
-          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
+          // (in Easy read, each payment is its amount and where it went: what the area has left is on the area itself)
+          var tail = (part ? "Your share of " + M(x.amount) + "." : "") + (tile && !known && !easy() ? (part ? " " : "") + (tile.left < -0.004 ? M(-tile.left) + " over" : M(tile.left) + " left") : "");
           var guessed = x.review === true || /^true$/i.test(String(x.review));
           return '<button type="button" class="n-pay' + (!b && !known ? " none" : "") + '" data-a="' + (li || x.planId || bill ? "payedit1" : "nPay") + '" data-v="' + E(x.id) + '"><span class="k">' + E(x.note || "Payment") + '</span><span class="v">' + M(sh) + "</span>" +
             '<span class="s"><span class="n-w' + (guessed ? " g" : "") + '">' + E(where) + "</span>" + (tail ? " " + E(tail) : "") + '</span><span class="s r">' + E(when(x.date).replace(/^on /, "")) + "</span></button>";
