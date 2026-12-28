@@ -218,7 +218,7 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's IOUs: one card each", cards.length === 2, cards);
       ok("Sophie's IOUs: one with no items still says what it's for, from its name", /It's for: Sofa\./.test(cards[0] || ""), cards[0]);
       ok("Sophie's IOUs: the phone and the furniture, in plain words", /It's for your phone \(£540\.00\) and the furniture \(£360\.00\)\./.test(cards[1] || "") && !/other bits/.test(cards.join(" ")), cards[1]);
-      ok("Sophie's IOUs: what's left, the next payment and when the last one is", /£825\.00\s*left of £900\.00/.test(cards[1] || "") && /Next: £75\.00 today\./.test(cards[1] || "") && /The last is on Thu(rsday)? 28 Oct(ober)? 2027\./.test(cards[1] || ""), cards[1]);
+      ok("Sophie's IOUs: what's left, the next payment and when the last one is", /£825\.00\s*left of £900\.00/.test(cards[1] || "") && /Due today/.test(cards[1] || "") && /Next: £75\.00\. /.test(cards[1] || "") && !/Next: £75\.00 today/.test(cards[1] || "") && /The last is on Thu(rsday)? 28 Oct(ober)? 2027\./.test(cards[1] || ""), cards[1]);
       ok("Sophie's IOUs: the last payment she made", /Last paid: £75\.00 on Sat(urday)? 28 Nov(ember)?\./.test(cards[1] || "") && !/Last paid/.test(cards[0] || ""), cards);
       ok("Sophie's IOUs: buttons fit", (await fit(p)).length === 0, await fit(p));
       await p.evaluate(() => BudgieApp.go("plan")); await p.waitForTimeout(150);

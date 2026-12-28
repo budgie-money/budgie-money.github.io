@@ -468,7 +468,8 @@
           var lender = l.lender === p, other = A.person(lender ? l.borrower : l.lender).name || "";
           var plan = (l.plan || []).filter(function (r) { return !r.paid; }), next = plan[0], last = plan[plan.length - 1];
           var dd = iouDue(l, today()), behind = dd.behind;
-          var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date) : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
+          // (the tag says when the next one is due, so the line under it doesn't say it again)
+          var state = behind > 0.5 ? M(behind) + " behind" : dd.soon ? "Due " + when(dd.soon.date).replace(/^on /, "") : l.paid < 0.005 && next ? "Starts " + when(next.date) : "On track";
           // the last repayment made, so it's plain the money arrived (a payment out to the borrower isn't one)
           var lastPaid = (d.settlements || []).filter(function (s) { return s.loan === l.id && !s.deleted && s.from === l.borrower && s.to === l.lender && !/^loan:.+:out$/.test(String(s.key || "")) && +s.amount > 0 && s.date <= today(); })
             .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
@@ -476,7 +477,7 @@
           return '<button type="button" class="card n-iou" data-a="go" data-v="partner"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") + '<span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
             '<div class="row2"><b>' + M(l.left) + '</b><span>left of ' + M(l.amount) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
-            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + " " + when(next.date) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
+            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() && !(dd.soon && dd.soon.date === next.date) ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + (dd.soon && dd.soon.date === next.date ? "" : " " + when(next.date)) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
             (lastPaid ? '<p class="n-quiet" style="margin:4px 0 0">Last paid: ' + M(lastPaid.amount) + " " + E(when(lastPaid.date)) + ".</p>" : "") + "</button>";
         }).join("");
       }
