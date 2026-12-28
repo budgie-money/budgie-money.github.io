@@ -108,7 +108,15 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
   ok("Ethan: greeting and subject", /^Hi Ethan,/.test(e.body) && e.subject === "Your week in money: " + B.money(leftE) + " left to spend until payday", e.subject);
   ok("Ethan: left to spend until payday, and no payments to check", e.htmlBody.includes("Left to spend until payday") && e.body.includes("Left to spend until payday: " + B.money(leftE)) && !/payments to check/i.test(e.body), e.body.slice(0, 600));
   { c.CACHE_ = {}; const sv = c.exViewOf_("sophie", SUNDAY), m = c.exSundayModel_(sv, "sophie", SUNDAY, true), txt = c.exText_(m);
-    ok("Easy read email: dates written out in full, no short months or days", !/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(txt) && /(January|February|March|April|May|June|July|August|September|October|November|December)/.test(txt), txt.slice(0, 800)); }
+    ok("Easy read email: dates written out in full, no short months or days", !/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(txt) && /(January|February|March|April|May|June|July|August|September|October|November|December)/.test(txt), txt.slice(0, 800));
+    // Sophie's emails use Budgie 2's words: things to do on Home, her Spaces, each repayment by what it's for, no idioms
+    ok("Sophie's email: things to do, not a To do screen she doesn't have", !/\bTo do\b|All sorted|Tick each/.test(txt) && /THINGS TO DO|Nothing for you to do/.test(txt), txt);
+    c.CACHE_ = {}; const sv2 = c.exViewOf_("sophie", "2026-12-27"), txt2 = c.exText_(c.exSundayModel_(sv2, "sophie", "2026-12-27", true));
+    ok("Sophie's email: a repayment says what it's for", /- Pay Ethan back for Sofa: £200\.00/.test(txt2), txt2);
+    const sItems = c.exTodoItems_(sv2, "sophie", "2026-12-27");
+    ok("Sophie's email: short before payday sends her to her Spaces", sItems.filter(x => x.type === "warn").every(x => /Open Spaces in Budgie/.test(x.why) && !/Pots/.test(x.why)), sItems);
+    if (sItems.length) { const tm = c.exTodoModel_({name: "Sophie", easy: true}, sItems), tt = c.exText_(tm);
+      ok("Sophie's to-do email: no To do screen named", !/\bTo do\b/.test(tm.subject + tt) && /things? (for you )?to do/i.test(tm.subject + tt), tm.subject + "\n" + tt); } }
   ok("Ethan: each budget, this week and left until payday", ["Food", "Fuel", "Fun"].every(n => e.body.includes("- " + n + ": ")) && e.body.includes("spent this week") && /left until payday|until payday on/.test(e.body), e.body);
   // his food: £42.10 of his own plus his £30 half of Sophie's split shop
   ok("Ethan: food this week counts his half of the split shop", e.body.includes("£72.10 spent this week"), e.body);
@@ -118,13 +126,13 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
   // counted as Today counts it: the payday moves are one thing to do
   const nTodo = t.todo.filter(x => !x.payday).length + (t.todo.some(x => x.payday) ? 1 : 0);
   const listed = c.exTodoItems_(view, "ethan", SUNDAY);
-  ok("Ethan: to do, each thing listed", t.todo.some(x => x.payday) && listed.length >= nTodo - 1 && listed.every(x => e.body.includes(x.what)) && /TO DO\n- /.test(e.body), {n: nTodo, body: e.body});
+  ok("Ethan: to do, each thing listed", t.todo.some(x => x.payday) && listed.length >= nTodo - 1 && listed.every(x => e.body.includes(x.what)) && /THINGS TO DO\n- /.test(e.body), {n: nTodo, body: e.body});
   // with the bank reading his main account, the moves are done when the bank shows them, as on Home: nothing to tick
   { c.CACHE_ = {}; const bv = c.exViewOf_("ethan", SUNDAY), bal = B.balances(bv, SUNDAY)["e-main"] || 0;
     bv.valuations.push({id: "bk-example-main", account: "e-main", date: SUNDAY, amount: bal, updated: 1});
     const seen = {id: "x-e-pay-2026-10-29-bankpaid-ethan", item: "e-pay", date: "2026-10-29", action: "paid"}; bv.exceptions.push(seen); (bv.byItem.exceptions["e-pay"] = bv.byItem.exceptions["e-pay"] || []).push(seen); bv._c = {};
-    const m = c.exSundayModel_(bv, "ethan", SUNDAY, false), todoSec = m.sections.filter(x => x.title === "To do")[0], moves = todoSec.rows.length && c.exTodoItems_(bv, "ethan", SUNDAY).some(x => x.type === "move");
-    ok("Sunday email with a bank: no 'tick it off' when Home says nothing to tick", !/Tick each one/.test(todoSec.note) && (moves ? /done when your bank shows it/.test(todoSec.note) : true), todoSec); }
+    const m = c.exSundayModel_(bv, "ethan", SUNDAY, false), todoSec = m.sections.filter(x => x.title === "Things to do")[0], moves = todoSec.rows.length && c.exTodoItems_(bv, "ethan", SUNDAY).some(x => x.type === "move");
+    ok("Sunday email with a bank: no 'tick it off' when Home says nothing to tick", !/Tick each one/.test(todoSec.note) && (moves ? /in your bank when it.s done, so there.s nothing to tick/.test(todoSec.note) : true), todoSec); }
   ok("Ethan: LISA value", e.body.includes("LIFETIME ISA") && e.body.includes("Worth about: " + B.money(B.lisa(view, "e-lisa", SUNDAY).balance)), e.body);
   ok("Ethan: goals", e.body.includes("- House deposit: 17% (£10,000.00 of £60,000.00)"), e.body);
   ok("Ethan: a goal doesn't look new in the first week", !/up £10,000/.test(e.body));
@@ -319,6 +327,8 @@ const yearHousehold = (fx) => {
   ok("ROUND-UP OPT-IN: only people who opted in", JSON.stringify(none.c.exYearReviewCheck_("2027-04-08")) === JSON.stringify(["ethan"]));
   // preview: last tax year if Budgie ran then, otherwise this year so far
   const pv = withYR.c.previewYearReview("ethan", "2026-12-20");
+  { const yc = withYR.c; yc.CACHE_ = {}; const db = yc.exViewOf_("sophie", "2027-04-10"), m = yc.exReviewModel_(db, "sophie", "2026-04-06", "2027-04-10", false, true), tx = yc.exSubjectText_ ? "" : m.subject + "\n" + yc.exText_(m);
+    ok("Easy read round-up: the tax year in full words, no 2026/27 or short dates", /April 2026 to April 2027/.test(m.subject) && !/\d{4}\/\d{2}/.test(tx) && !/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(tx), tx); }
   ok("ROUND-UP: preview this year so far, nothing sent", pv.subject === "Your 2026/27 in money so far" && withYR.env.mail.length === 2 && withYR.env.logs.some(l => /^<!DOCTYPE html>/.test(l)), pv.subject);
 }
 

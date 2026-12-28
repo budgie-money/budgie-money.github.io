@@ -94,7 +94,14 @@ function exViewOf_(p, today, snap) {
   return Budgie.load(res.rows, today);
 }
 function exColour_(c, p) { return /^#[0-9a-f]{6}$/i.test(String(c || "")) ? c : (p === "sophie" ? "#2F7D6D" : "#2E5E8C"); }
-function exPerson_(p) { var row = readTable_("people").rows.filter(function (x) { return x.id === p; })[0]; if (!row) throw new Error("No person called " + p + " in the people tab."); return {id: row.id, name: row.name || row.id, colour: row.colour}; }
+function exPerson_(p) {
+  var row = readTable_("people").rows.filter(function (x) { return x.id === p; })[0]; if (!row) throw new Error("No person called " + p + " in the people tab.");
+  // (a preview reads as the person's own email would: in Easy read if they use it)
+  var easy = readTable_("settings").rows.some(function (r) { return r.person === p && String(r.key) === "easy" && !exOn_(r.deleted) && exOn_(r.value); });
+  return {id: row.id, name: row.name || row.id, colour: row.colour, easy: easy};
+}
+// what the person calls a pot ("pot", or "Space" at Starling), and the tab that lists them
+function exPotWord_(db, p, plural) { var w = String((Budgie.person(db, p) || {}).potWord || "pot"); return plural ? w + "s" : w; }
 
 // what one person spent on a budget between two dates (their share of split payments, and their partner's
 // split payments under a budget of the same name, as the engine counts them)
@@ -138,7 +145,7 @@ function exHtml_(m, colour) {
     h += "</td></tr>";
   });
   h += '<tr><td style="padding:20px 22px 8px"><a href="' + exEsc_(EXTRAS_APP_LINK) + '" style="display:inline-block;background:' + colour + ';color:#FFFFFF;text-decoration:none;font-weight:700;font-size:16px;padding:12px 20px;border-radius:10px">Open Budgie</a></td></tr>' +
-    '<tr><td style="padding:8px 22px 22px;font-size:12px;color:#7B8794">' + exEsc_(m.why) + "</td></tr>" +
+    '<tr><td style="padding:8px 22px 22px;font-size:13px;color:#566273">' + exEsc_(m.why) + "</td></tr>" +
     "</table></td></tr></table></body></html>";
   return h;
 }
@@ -197,7 +204,7 @@ function exSundayModel_(db, p, today, easy) {
   sections.push({title: "Your budgets", rows: rows, note: rows.length ? "What's left is until payday on " + nd(t.nextPay) + "." : "No budgets set up yet."});
   // the next 7 days
   var coming = Budgie.coming(db, p, today, 7);
-  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.name, sub: nd(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
+  sections.push({title: "Coming up this week", rows: coming.map(function (c) { return {label: c.table === "loans" && db.byId[c.item] && db.byId[c.item].name ? c.name + " for " + db.byId[c.item].name : c.name, sub: nd(c.date) + (c.account ? " · " + c.account : ""), value: (c.sign > 0 ? "+" : "") + exMoney_(c.amount)}; }),
     note: coming.length ? "" : "No bills or paydays in the next 7 days."});
   // to do, counted as Home counts it: the payday moves are one thing, and so are payments Budgie couldn't place at all
   // (its guesses already count, so they're nothing to do)
@@ -205,12 +212,13 @@ function exSundayModel_(db, p, today, easy) {
     (db.transactions.some(function (x) { return x.person === p && exOn_(x.review) && !exOn_(x.deleted) && !x.budget && !x.billId && !x.partOf && +x.amount > 0; }) ? 1 : 0);
   var mine = exTodoItems_(db, p, today), have = {};
   mine.forEach(function (x) { have[x.sendKey] = true; });
-  sections.push({title: "To do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
+  sections.push({title: "Things to do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
     // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
     note: (function () {
+      if (!mine.length && !n) return "Nothing for you to do.";
       var banked = !!pc && !pc.waiting && pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
-      if (banked) { var moves = mine.filter(function (x) { return x.type === "move"; }).length; return mine.length ? (moves ? (moves === 1 ? "The move is" : "Each move is") + " done when your bank shows it. Nothing to tick." : "") : "Nothing to do. All sorted."; }
-      return n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in Budgie." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted.";
+      var more = mine.length < n ? exPlural_(n - mine.length, "more thing is", "more things are") + " waiting in Budgie. " : "";
+      return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
     })()});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
@@ -218,7 +226,7 @@ function exSundayModel_(db, p, today, easy) {
     var day = Budgie.addDays(today, dd);
     try { exTodoItems_(db, p, day).forEach(function (x) { if (x.type === "move" && (x.hold || x.payday) && !have[x.sendKey]) { have[x.sendKey] = true; ahead.push({label: x.what, sub: (x.hold && x.due ? "Due by " + nd(x.due) + ". " : "") + (x.why || ""), value: nd(day)}); } }); } catch (e) {}
   }
-  if (ahead.length) sections.push({title: "Moves coming up this week", rows: ahead, note: "To do asks for each one on the day shown, and you'll get an email then too."});
+  if (ahead.length) sections.push({title: "Moves coming up this week", rows: ahead, note: "Budgie shows each one on Home on the day, and emails you then too."});
   // LISA
   db.accounts.filter(function (a) { return a.owner === p && /lisa/.test(String(a.kind)); }).forEach(function (a) {
     var L = Budgie.lisa(db, a.id, today), bonus = L.expectedBonusTotal !== undefined ? L.expectedBonusTotal : L.bonusThisYear;
@@ -239,7 +247,7 @@ function exSundayModel_(db, p, today, easy) {
   })});
   return {
     subject: "Your week in money: " + exMoney_(spendLeft) + " left to spend until payday",
-    preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " in To do." : "Nothing in To do."),
+    preheader: payLine + ". " + (n ? exPlural_(n, "thing") + " to do." : "Nothing to do."),
     hello: "Hi " + me.name + ",", intro: "Here's how your money's looking this " + (easy ? exDate_(today, true) : Budgie.nice(today).replace(/^Sun /, "Sunday, ")) + ".",
     hero: {label: "Left to spend until payday", value: exMoney_(spendLeft), note: payLine + (covered ? ". Every bill is covered" + (pc.moves && pc.moves.length ? " once you make the moves" : "") + "." : pc && pc.short > 0.004 ? ". " + exMoney_(pc.short) + " short before payday." : ".")},
     sections: sections,
@@ -314,7 +322,7 @@ function exTodoItems_(db, p, today) {
           what: "Move " + Budgie.money(m.amount) + " from " + Budgie.accName(db, m.from) + " to " + Budgie.accName(db, m.to),
           why: (m.why || []).map(function (w) { return w.what; }).filter(function (w, i, a) { return a.indexOf(w) === i; }).join(". ")});
       });
-      if (pc.short) items.push({type: "warn", key: "pc:short", sendKey: "pc:short", amount: pc.short, what: "You're " + Budgie.money(pc.short) + " short before payday", why: "Even after the moves there isn't enough to cover everything. Open Budgie's Pots to see where."});
+      if (pc.short) items.push({type: "warn", key: "pc:short", sendKey: "pc:short", amount: pc.short, what: "You're " + Budgie.money(pc.short) + " short before payday", why: "Even after the moves there isn't enough to cover everything. Open " + exPotWord_(db, p, true).replace(/^./, function (c) { return c.toUpperCase(); }) + " in Budgie to see where."});
     }
   }
   return items;
@@ -324,15 +332,15 @@ function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.leng
 function exTodoModel_(r, items) {
   var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
   var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + exDate_(items[0].due, r.easy) : "")
-    : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + exDate_(hold.due, r.easy) : "Budgie: " + items.length + " new things in To do";
+    : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + exDate_(hold.due, r.easy) : "Budgie: " + items.length + " new things to do";
   return {
     subject: subject,
     preheader: items[0].why || items[0].what,
     hello: "Hi " + r.name + ",",
-    intro: items.length === 1 ? "There's something new in To do." : "There are " + items.length + " new things in To do.",
-    sections: [{title: "To do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
+    intro: items.length === 1 ? "There's something new for you to do." : "There are " + items.length + " new things for you to do.",
+    sections: [{title: "Things to do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
       note: "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
-    why: "You get this when something new is in To do in Budgie. Turn these off in Budgie's settings, under Emails."
+    why: "You get this when Budgie has something new for you to do. Turn these off in Budgie's settings, under Emails."
   };
 }
 function exSendPots_(today) {
@@ -500,8 +508,10 @@ function exReviewData_(db, p, tys, today) {
   r.goals = Array.isArray(gs) ? gs.map(function (g) { var to = exNum_(exPick_(g, ["to", "end", "saved", "now"])), fr = exNum_(exPick_(g, ["from", "start", "before"])), mv = exNum_(exPick_(g, ["moved", "change", "delta", "added"])); if (mv === undefined && to !== undefined && fr !== undefined) mv = Budgie.round(to - fr); return {name: exPick_(g, ["name"]) || "", from: fr, to: to, moved: mv || 0, target: exNum_(exPick_(g, ["target"])), pct: exNum_(exPick_(g, ["pct"]))}; }) : base.goals;
   return r;
 }
-function exReviewModel_(db, p, tys, today, soFar) {
-  var me = Budgie.person(db, p), d = exReviewData_(db, p, tys, today), label = exTaxYearLabel_(tys), sections = [];
+function exReviewModel_(db, p, tys, today, soFar, easy) {
+  var me = Budgie.person(db, p), d = exReviewData_(db, p, tys, today), sections = [];
+  // ("2026/27" is shorthand: Easy read says which April to which April)
+  var label = easy ? "tax year, April " + tys.slice(0, 4) + " to April " + (+tys.slice(0, 4) + 1) + "," : exTaxYearLabel_(tys), nd = function (x) { return exDate_(x, easy); };
   var pct = d.savedPct !== undefined ? Math.round(d.savedPct) : d.moneyIn > 0 ? Math.round(d.saved / d.moneyIn * 100) : 0;
   if (d.topBudgets.length) sections.push({title: "Where most of it went", rows: d.topBudgets.map(function (b) { return {label: b.name, value: exMoney_(b.spent)}; })});
   (d.lisa || []).forEach(function (l) { sections.push({title: l.name || "Lifetime ISA", rows: [{label: "You paid in", value: exMoney_(l.paid)}, {label: "Government bonus", value: exMoney_(l.bonus)}], note: l.paid > 0.004 ? "That's " + exMoney_(Budgie.round(l.paid + l.bonus)) + " towards your first home." : ""}); });
@@ -514,7 +524,7 @@ function exReviewModel_(db, p, tys, today, soFar) {
   return {
     subject: title, preheader: exMoney_(d.moneyIn) + " came in and you saved " + exMoney_(d.saved) + ".",
     hello: "Hi " + me.name + ",",
-    intro: soFar ? "Here's your tax year so far, from " + Budgie.nice(d.from) + "." : "The tax year ended on 5 April. Here's how your " + label + " went" + (d.from > tys ? ", from when you started Budgie on " + Budgie.nice(d.from) : "") + ".",
+    intro: soFar ? "Here's your tax year so far, from " + nd(d.from) + "." : "The tax year ended on 5 April. Here's how your " + label.replace(/,$/, "") + " went" + (d.from > tys ? ", from when you started Budgie on " + nd(d.from) : "") + ".",
     hero: {label: "Money in", value: exMoney_(d.moneyIn), note: "You saved " + exMoney_(d.saved) + (d.moneyIn > 0 ? ", " + pct + "% of what came in" : "")},
     sections: sections,
     why: "You get this once a year, and the Sunday email every week, because you turned on the Sunday email in Budgie. You can turn it off there in Settings."
@@ -534,7 +544,7 @@ function exYearReviewCheck_(today) {
       var db = exViewOf_(r.id, today, snap);
       // a tax year that ended before this person started using Budgie has nothing to show
       if (Budgie.startOf(db, r.id) >= tys) { props.setProperty(k, year); return; }
-      exSend_(r, exReviewModel_(db, r.id, done, today, false));
+      exSend_(r, exReviewModel_(db, r.id, done, today, false, r.easy));
       props.setProperty(k, year); sent.push(r.id);
       Logger.log(exTaxYearLabel_(done) + " round-up sent to " + r.name + ".");
     } catch (e) { Logger.log("Couldn't send " + r.name + "'s round-up: " + (e && e.message || e)); }
@@ -550,7 +560,7 @@ function previewYearReview(personId, date) {
   var r = exPerson_(personId || "ethan"), today = date || exTodayIso_(), db = exViewOf_(r.id, today);
   var tys = exTaxYearStart_(Budgie.addDays(exTaxYearStart_(today), -1)), soFar = false;
   if (Budgie.startOf(db, r.id) >= exYearShift_(tys, 1)) { tys = exTaxYearStart_(today); soFar = true; }
-  var m = exReviewModel_(db, r.id, tys, today, soFar), html = exHtml_(m, exColour_(r.colour, r.id));
+  var m = exReviewModel_(db, r.id, tys, today, soFar, r.easy), html = exHtml_(m, exColour_(r.colour, r.id));
   Logger.log("Subject: " + m.subject); Logger.log(exText_(m)); Logger.log(html);
   return {subject: m.subject, html: html, text: exText_(m)};
 }
