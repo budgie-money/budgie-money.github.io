@@ -322,5 +322,26 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("FUT: one dated today is just spent", acc(pc2, "e-food").needs.every(n => n.kind !== "future"), acc(pc2, "e-food").needs);
 }
 
+// --- the monthly check for an account the bank reads at both ends: the bank's balances are the truth, so a move ticked
+// in the app (payday's, say) that the bank's own moves already cover isn't counted on top (sweep 5: ten false differences)
+{
+  const t = fixture(); t.loans = [];
+  t.valuations.push({id: "bk-e-food-2026-11-25", account: "e-food", date: "2026-11-25", amount: 0, updated: 1});
+  // the bank moved £300 in on payday and the app's tick says £300 too (a different amount from what the bank feed would
+  // pair it with, so it isn't marked as the same move); £120 was spent from the pot
+  t.moves.push({id: "bkm1", person: "ethan", date: "2026-11-26", from: "e-main", to: "e-food", amount: 300, key: "bank:monzo:tx1"});
+  t.moves.push({id: "tick1", person: "ethan", date: "2026-11-26", from: "e-main", to: "e-food", amount: 280, key: "pay:2026-11-26:e-food"});
+  t.transactions.push({id: "bk-monzo-tx2", person: "ethan", date: "2026-12-02", amount: 120, budget: "e-food-b", account: "e-food", note: "Shop", bankId: "tx2"});
+  t.valuations.push({id: "bk-e-food-2026-12-20", account: "e-food", date: "2026-12-20", amount: 180, updated: 2});
+  const db = B.load(t, "2026-12-20"), r = B.reconcile(db, "ethan", "2026-12-20").accounts.find(a => a.id === "e-food");
+  ok("RECON: a bank-read pot agrees with the bank, the app's tick not counted on top", r.status === "Balances agree" && near(r.difference, 0), r);
+  // (one the bank never showed, and nothing else explains, is still a difference: £50 spent that the bank didn't take)
+  const t2 = fixture(); t2.loans = []; t2.valuations.push({id: "bk-e-food-2026-11-25", account: "e-food", date: "2026-11-25", amount: 200, updated: 1});
+  t2.transactions.push({id: "cash1", person: "ethan", date: "2026-12-02", amount: 50, budget: "e-food-b", account: "e-food", note: "Logged"});
+  t2.valuations.push({id: "bk-e-food-2026-12-20", account: "e-food", date: "2026-12-20", amount: 200, updated: 2});
+  const r2 = B.reconcile(B.load(t2, "2026-12-20"), "ethan", "2026-12-20").accounts.find(a => a.id === "e-food");
+  ok("RECON: a payment the bank never took still shows", near(r2.difference, 50), r2);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
