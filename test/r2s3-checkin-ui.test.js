@@ -15,7 +15,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     const rows = await p.evaluate(() => [...document.querySelectorAll(".n-steps li:last-child tr")].map(tr => [...tr.children].map(td => td.innerText.trim())));
     ok("the week ahead: a line for each bill (household bills and the phone)", rows.length === 2 && /Household bills/.test(rows[0][0]) && /Phone/.test(rows[1][0]), rows);
     ok("each line has its amount on the right", rows.every(r => r.length === 2 && /^£[\d,.]+$/.test(r[1])), rows);
-    ok("each line says when", rows.every(r => /, (today|tomorrow|on \w+)/.test(r[0])), rows);
+    // (when is the line under the name, as the check-in's list has it: "Today", "Tomorrow", "Friday" or the date)
+    ok("each line says when, under its name", rows.every(r => /\n(Today|Tomorrow|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|\w+ \d+ \w+)/.test(r[0])), rows);
     ok("the week ahead isn't a sentence", !/\. Phone/.test(await p.locator(".n-steps li:last-child").innerText()));
     ok("nothing past the edge", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     ok("no errors", errors.length === 0, errors);

@@ -19,8 +19,10 @@ const easy = (p, on) => p.evaluate(on => { const i = document.createElement("inp
       await p.evaluate(() => { const A = BudgieApp; A.put("valuations", {id: "r2s4c-r", account: "s-rent", date: "2026-12-28", amount: 640}); A.put("valuations", {id: "r2s4c-m", account: "s-main", date: "2026-12-28", amount: 2900}); });
       await easy(p, on); await p.evaluate(() => BudgieApp.go("today")); await p.waitForTimeout(250);
       const st = await p.evaluate(() => { const pc = Budgie.potCheck(BudgieApp.db(), "sophie", "2026-12-28"), t = Budgie.today(BudgieApp.db(), "sophie", "2026-12-28");
-        return {moves: pc.moves.length, short: pc.short, notThere: t.tiles.reduce((s, x) => s + (x.notThere || 0), 0), hero: document.querySelector(".n-status").innerText, home: document.querySelector("#main").innerText, heads: [...document.querySelectorAll("#main h2")].map(h => h.innerText)}; });
-      ok(tag + "the made-up day has no moves, and some money the old plan still holds back (the case this is about)", st.moves === 0 && !(st.short > 0) && st.notThere > 0.004, st);
+        return {moves: pc.moves.length, short: pc.short, notThere: t.tiles.reduce((s, x) => s + (x.notThere || 0), 0), arriving: t.tiles.reduce((s, x) => s + (x.arriving || 0), 0), hero: document.querySelector(".n-status").innerText, home: document.querySelector("#main").innerText, heads: [...document.querySelectorAll("#main h2")].map(h => h.innerText)}; });
+      // (the old plan's held-back money no longer cuts anything when Pots is covered (round 2's F1), so the case is: no
+      // moves, nothing short, nothing cut and nothing said by the engine to arrive)
+      ok(tag + "the made-up day has no moves, nothing short, and nothing held back or arriving", st.moves === 0 && !(st.short > 0) && !(st.notThere > 0.004) && !(st.arriving > 0.004), st);
       ok(tag + "Home says she's on track", /You're on track/.test(st.hero) && /Every bill until payday is covered\./.test(st.hero), st.hero);
       ok(tag + "nothing 'arrives with the moves' when there are no moves", !/arrives with the moves/.test(st.home), st.home.slice(0, 500));
       ok(tag + "'Left to spend' is said once, and the areas card says what it is", (st.home.match(/Left to spend/g) || []).length === 1 && st.heads.includes("What’s left in each area"), st.heads);
