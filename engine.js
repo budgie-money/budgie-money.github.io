@@ -2723,8 +2723,21 @@
       var acc = r.account || main, h = holdOf(db, acc), at = h && diff(date, r.date) > holdDays(db, acc) ? h : acc;
       // (one due by today is in the balance already, unless the bank read the account since and didn't see it go; a
       // repayment to your partner never is: balances only have it once it's recorded as paid, and then it's "paid" above)
-      if (r.date <= date && r.kind !== "loan" && !(read[acc] && r.date <= read[acc])) return;
+      // (a pooled bill's estimate never is: what it still has to pay is counted as going out tomorrow until its bills month
+      // is over, so it's kept whether or not its day has gone by)
+      if (r.date <= date && r.kind !== "loan" && !r.pool && !(read[acc] && r.date <= read[acc])) return;
       add(at, r.name, amt, {kind: "bill", date: r.date, late: r.status === "late", item: r.item ? r.item.id || r.item : r.id, pool: r.pool ? true : undefined});
+    });
+    // a pooled bill's month that began before this pay month (its estimate's day was before payday) and isn't over: what
+    // its estimate still has to pay stays in its pot until the month ends, as Plan keeps it (poolBook). Before, Pots let it
+    // go on payday, so the pot's money for that month's last bills was taken for budgets or left short
+    db.bills.forEach(function (b) {
+      if (b.person !== p || !poolOn(db, b)) return;
+      poolMonths(db, b, addDays(per.start, -70), addDays(date, 1)).forEach(function (m) {
+        if (!m.date || m.date >= per.start || m.date < startOf(db, p) || m.closed || m.next <= date) return;
+        var amt = round(Math.max(0, m.estimate - m.actual)); if (!(amt > 0.004)) return;
+        add(m.account || main, b.name, amt, {kind: "bill", date: date, item: b.id, pool: true});
+      });
     });
     // yearly costs being saved up for
     var pl = planFor(db, p, per);
