@@ -213,5 +213,17 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   ok("LISA: nothing is asked for once the £4,000 is in", !move(pc2, "e-main", "e-lisa"), pc2.moves);
 }
 
+// --- a pot that pays for a budget is looked after as that, even with a saving budget building up in it (car upkeep in the
+// Car pot): an empty one is filled for its fuel and the saving, and what's saved in it isn't given back
+{
+  const withUpkeep = t => t.budgets.push({id: "e-carup", person: "ethan", name: "Car upkeep", amount: 25, mode: "saving", account: "e-car"});
+  const empty = run(t => { withUpkeep(t); bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 400, "e-car": 0, "e-emergency": 400}); });
+  const car = acc(empty.pc, "e-car"), fuel = car.needs.find(n => n.item === "e-fuel");
+  ok("car pot with upkeep: still a spending pot, on the Pots screen", car.role === "spend", car.role);
+  ok("car pot with upkeep: filled for what's left of fuel and the saving", fuel && move(empty.pc, "e-main", "e-car") && near(move(empty.pc, "e-main", "e-car").amount, car.need) && car.need >= fuel.amount + 25 - 0.005, [car.needs, empty.pc.moves]);
+  const full = run(t => { withUpkeep(t); bank(t, {"e-main": 5000, "e-bills": 2000, "e-food": 400, "e-car": car.need, "e-emergency": 400}); });
+  ok("car pot with upkeep: with what it needs, nothing is moved either way", !move(full.pc, "e-car", "e-main") && !move(full.pc, "e-main", "e-car"), full.pc.moves);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

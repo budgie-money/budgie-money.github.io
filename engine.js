@@ -2466,9 +2466,12 @@
       if (a.id === main) return "main";
       if (a.kind === "credit") return "credit";
       if (/^(isa|lisa|pension)$/.test(a.kind || "")) return "elsewhere";
-      if (a.kind === "saving" || savingTo[a.id] || a.id === fb) return "saving";
+      if (a.kind === "saving" || a.id === fb) return "saving";
+      // (a pot that pays for budgets or bills is looked after as that, even when a saving budget builds up in it too, car
+      // upkeep in the Car pot say: what's saved in it is one more thing it holds)
       if (budgetPot[a.id]) return "spend";
       if (billPot[a.id]) return "bills";
+      if (savingTo[a.id]) return "saving";
       return "spend";
     };
     accs.forEach(function (a) {
@@ -2523,9 +2526,17 @@
       if (owed > 0.004) add(to, "What's owed on " + c.name, owed, {kind: "credit", item: c.id});
     });
     // saving this pay period that hasn't gone yet (into a pot, an ISA or a LISA): it waits in the main account
-    var saves = [];
+    var saves = [], keeps = function (acc) { var r = row[acc]; return !!r && (r.role === "spend" || r.role === "bills"); };
+    // a pot that pays for things and has a saving budget building up in it too keeps what's been saved in it, and this pay
+    // period's saving goes straight into it with the rest it needs
+    Object.keys(pl.reserveOut || {}).forEach(function (acc) {
+      if (!keeps(acc)) return;
+      var now = 0; pl.lines.forEach(function (l) { if (l.kind === "save" && !l.setAside && l.account === acc) now += l.amount; });
+      add(acc, "Saved in it", round(Math.max(0, pl.reserveOut[acc] - now)), {kind: "saved"});
+    });
     pl.lines.forEach(function (l) {
       if (l.kind !== "save" || l.setAside || l.remainder || l.direct || !l.account || !row[l.account] || l.account === main) return;
+      if (keeps(l.account)) { add(l.account, l.name, l.amount, {kind: "saved"}); return; }
       var got = 0;
       db.moves.forEach(function (m) {
         if (m.dup || m.person !== p || m.date < per.start || m.date > date) return;

@@ -218,6 +218,7 @@ for (let k = 0; k < DAYS; k++) {
     pc.moves.forEach((m, i) => { t.moves.push({id: id("mv"), date: day, person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to, batch: "b" + ids}); cashMove(m.from, m.to, m.amount); report.moves++; });
     const db2 = B.load(t, day), pc2 = B.potCheck(db2, p, day);
     ok("after the moves, no more moves are asked for", pc2.moves.length === 0, {day, p, before: pc.moves.map(m => [m.from, m.to, m.amount]), after: pc2.moves.map(m => [m.from, m.to, m.amount, m.why.map(w => w.what).join("; ")])});
+    pc2.accounts.forEach(r => { if (r.needs.some(n => n.kind === "budget") && r.role !== "main") ok("a pot that pays for a budget has what's left of it after the moves, or the shortfall is said", r.has >= B.round(r.needs.filter(n => n.kind === "budget").reduce((x, n) => x + n.amount, 0)) - 1 || pc2.short > 0, {day, p, id: r.id, role: r.role, has: r.has, needs: r.needs}); });
     pc2.accounts.forEach(r => { if (r.role === "spend" || r.role === "bills" || r.payer) ok("after the moves every pot covers what it needs, or the shortfall is said", r.status !== "short" || pc2.short > 0, {day, p, id: r.id, has: r.has, need: r.need, short: pc2.short}); });
     if (pc2.short) report.short++;
     if (pc.moves.some(m => m.from === B.fallbackOf(db, p))) report.fallbackMoves++;
