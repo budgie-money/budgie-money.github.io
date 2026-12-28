@@ -3483,9 +3483,6 @@
       var covS = !!pcS && !pcS.waiting && !(pcS.short > 0.004);
       var tilesS = t.tiles.map(function (x) { var whole = covS && x.planLeft !== undefined && x.notThere > 0.004; return {name: x.name, spent: x.spent, amount: whole && x.mode === "remainder" ? round(x.spent + x.planLeft) : x.amount, left: whole ? x.planLeft : x.left, notThere: whole ? 0 : x.notThere || 0, planLeft: x.planLeft, pct: x.pct, paceMark: x.paceMark, mode: x.mode}; });
       if (share("cats", true)) out.tiles = tilesS;
-      // what's left to spend until payday, as their Home's status line says it: the spending areas' left, with Unplanned
-      // (the safety net for surprises) said beside it, never the daily allowance built up so far
-      if (share("totals", true)) { var spendT = tilesS.filter(function (x) { return /^(daily|weekly|oneoff|remainder)$/.test(x.mode || "daily") && (x.amount > 0.004 || x.spent > 0.004 || x.planLeft > 0.004); }), unT = spendT.filter(function (x) { return /unplanned/i.test(x.name); })[0], allT = round(spendT.reduce(function (n, x) { return n + Math.max(0, x.left); }, 0)), unL = unT ? round(Math.max(0, unT.left)) : 0; out.left = {spend: round(allT - unL), unplanned: unL}; }
     }
     // Account observations are only shared with the existing full payment/balance permission.
     // A budget remainder is not evidence of that much money in the bank.
