@@ -948,6 +948,8 @@
         );
       };
       V.spare = function () {
+        // (Easy read: the same choices in plainer words)
+        var ez = document.body.classList.contains("easy");
         var d = db(),
           p = me(),
           cfg = B.spareRules(d, p, now()) || {
@@ -994,7 +996,7 @@
           });
         return (
           card(
-            '<label class="f">Keep in Main (£)<input id="exBuffer" inputmode="decimal" value="' +
+            '<label class="f">' + (ez ? "How much to keep in Main (£)" : "Keep in Main (£)") + '<input id="exBuffer" inputmode="decimal" value="' +
               E(cfg.buffer) +
               '"></label><label class="f">Save spare money in<select id="exSavings">' +
               options(cfg.savings, "Choose a " + (A.potWord ? A.potWord() : "pot")) +
@@ -1021,20 +1023,20 @@
               )
             : "") +
           card(
-            '<details><summary>Advanced</summary><label class="f">Use these saving rules from<input type="date" id="exReplaceFrom" value="' + E(cfg.replaceFrom || B.periodAt(d,p,now()).next) + '"></label><label class="f">When to suggest a move<select id="exWhen"><option value="soon"' +
+            '<details' + (ez ? ' class="ez-fold"' : "") + '><summary>' + (ez ? "More options" : "Advanced") + '</summary><label class="f">' + (ez ? "Start these rules from" : "Use these saving rules from") + '<input type="date" id="exReplaceFrom" value="' + E(cfg.replaceFrom || B.periodAt(d,p,now()).next) + '"></label><label class="f">When to suggest a move<select id="exWhen"><option value="soon"' +
               (cfg.when === "soon" ? " selected" : "") +
               '>As soon as it is spare</option><option value="payday"' +
               (cfg.when === "payday" ? " selected" : "") +
               '>Payday only</option></select></label><label class="f">Emergency ' + (A.potWord ? A.potWord() : 'pot') + ' (optional)<select id="exEmergency">' +
               options(cfg.emergency, "No emergency target") +
-              '</select></label><label class="f">Emergency target (£)<input id="exTarget" inputmode="decimal" value="' +
+              '</select></label><label class="f">' + (ez ? "How much to keep for emergencies (£)" : "Emergency target (£)") + '<input id="exTarget" inputmode="decimal" value="' +
               E(cfg.target || 0) +
-              '"></label>' +
+              '"></label><p class="small" style="margin:14px 0 0;font-weight:600">Count as spare money:</p>' +
               [
-                ["unspent", "Unspent budgets on payday"],
+                ["unspent", ez ? "Budget money not spent by payday" : "Unspent budgets on payday"],
                 ["oneoff", "One-off money in"],
-                ["repayments", "IOU repayments"],
-                ["ended", "Bills that have ended"],
+                ["repayments", "Money paid back to you"],
+                ["ended", ez ? "Money from bills that have ended" : "Bills that have ended"],
               ]
                 .map(function (x) {
                   return (
