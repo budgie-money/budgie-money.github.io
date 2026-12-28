@@ -457,7 +457,10 @@
   }
   // the pots that hold money for this one, and the one this holds for (a pot and its holding pot are one pot of money)
   function holdGroup(db, acc) { var g = [acc], h = holdOf(db, acc); if (h) g.push(h); db.accounts.forEach(function (a) { if (a.id !== acc && holdOf(db, a.id) === acc) g.push(a.id); }); return g; }
-  function startOf(db, p) { return setting(db, p, "start", "2026-10-26"); }
+  // (a start typed into the sheet as words or a year only, "2026" or "{", isn't a day: the pay months were counted from
+  // it one day at a time and never reached it, so the app hung; one in another way of writing a day, 26/10/2026, gave £NaN.
+  // It's read as a day, and one that isn't is the first day Budgie had, as with no start set)
+  function startOf(db, p) { var v = setting(db, p, "start", ""); return parseDate(v) || "2026-10-26"; }
   // what one person has ticked off under a key (a move is always its own person's, so the other one's moves never
   // tick off something of yours, whatever key they carry)
   function ticked(db, p, key) { return db.moveKeysBy[p + "|" + key] || 0; }

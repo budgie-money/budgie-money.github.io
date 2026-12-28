@@ -434,6 +434,13 @@ function sheetIssues_(me) {
       });
     });
   });
+  // (and the day you started Budgie, the one setting a whole pay month hangs on: one that isn't a day is read as the first
+  // day Budgie had)
+  readTable_("settings").rows.forEach(function (r) {
+    if (out.length >= SHEET_ISSUES_MAX_ || String(r.key) !== "start" || String(r.person) !== String(me) || toBoolCell_(r.deleted)) return;
+    var v = r.value; if (v === "" || v === null || v === undefined || Budgie.parseDate(v)) return;
+    out.push({tab: "settings", row: r._row, kind: "date", text: "Row " + r._row + " of the settings tab has \u201c" + v + "\u201d as the day you started Budgie, which isn't a date Budgie can read. Type it like 2026-10-26. Until then Budgie counts from Monday 26 October 2026."});
+  });
   return out.slice(0, SHEET_ISSUES_MAX_);
 }
 // the columns the engine reads as numbers (its money ones are said as \u00a30) and as dates
