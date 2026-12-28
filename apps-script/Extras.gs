@@ -206,7 +206,12 @@ function exSundayModel_(db, p, today, easy) {
   var mine = exTodoItems_(db, p, today), have = {};
   mine.forEach(function (x) { have[x.sendKey] = true; });
   sections.push({title: "To do", rows: mine.map(function (x) { return {label: x.what, sub: x.why || "", value: x.hold && x.due ? "by " + nd(x.due) : "", bad: x.type === "warn"}; }),
-    note: n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in Budgie." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted."});
+    // (with the bank reading the main account, the moves are done when the bank shows them, as Home says: nothing to tick)
+    note: (function () {
+      var banked = !!pc && !pc.waiting && pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
+      if (banked) { var moves = mine.filter(function (x) { return x.type === "move"; }).length; return mine.length ? (moves ? (moves === 1 ? "The move is" : "Each move is") + " done when your bank shows it. Nothing to tick." : "") : "Nothing to do. All sorted."; }
+      return n ? (mine.length < n ? exPlural_(n, "thing is", "things are") + " waiting in Budgie." : "Tick each one off in To do once it's done.") : "Nothing waiting in To do. All sorted.";
+    })()});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
   for (var dd = 1; dd <= 7; dd++) {

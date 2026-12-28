@@ -119,6 +119,12 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
   const nTodo = t.todo.filter(x => !x.payday).length + (t.todo.some(x => x.payday) ? 1 : 0);
   const listed = c.exTodoItems_(view, "ethan", SUNDAY);
   ok("Ethan: to do, each thing listed", t.todo.some(x => x.payday) && listed.length >= nTodo - 1 && listed.every(x => e.body.includes(x.what)) && /TO DO\n- /.test(e.body), {n: nTodo, body: e.body});
+  // with the bank reading his main account, the moves are done when the bank shows them, as on Home: nothing to tick
+  { c.CACHE_ = {}; const bv = c.exViewOf_("ethan", SUNDAY), bal = B.balances(bv, SUNDAY)["e-main"] || 0;
+    bv.valuations.push({id: "bk-example-main", account: "e-main", date: SUNDAY, amount: bal, updated: 1});
+    const seen = {id: "x-e-pay-2026-10-29-bankpaid-ethan", item: "e-pay", date: "2026-10-29", action: "paid"}; bv.exceptions.push(seen); (bv.byItem.exceptions["e-pay"] = bv.byItem.exceptions["e-pay"] || []).push(seen); bv._c = {};
+    const m = c.exSundayModel_(bv, "ethan", SUNDAY, false), todoSec = m.sections.filter(x => x.title === "To do")[0], moves = todoSec.rows.length && c.exTodoItems_(bv, "ethan", SUNDAY).some(x => x.type === "move");
+    ok("Sunday email with a bank: no 'tick it off' when Home says nothing to tick", !/Tick each one/.test(todoSec.note) && (moves ? /done when your bank shows it/.test(todoSec.note) : true), todoSec); }
   ok("Ethan: LISA value", e.body.includes("LIFETIME ISA") && e.body.includes("Worth about: " + B.money(B.lisa(view, "e-lisa", SUNDAY).balance)), e.body);
   ok("Ethan: goals", e.body.includes("- House deposit: 17% (£10,000.00 of £60,000.00)"), e.body);
   ok("Ethan: a goal doesn't look new in the first week", !/up £10,000/.test(e.body));
