@@ -1113,6 +1113,9 @@
       // what you owe your partner when the period starts stays in the main account (where settling up happens), rather
       // than counting as left over: so settling up after payday doesn't take it from this month's budgets
       owe = partnerOf(db, p) && !first ? Math.max(0, -owedAt(db, p, dayBefore)) : 0; keepBud = keepOf;
+      // (and in Budgie 2, what this pay month's shared bills will add to it before payday, a bill of this pay month's to
+      // pay: see owedBy)
+      if (db.byBalance && partnerOf(db, p) && !first) { var shares = round(owedBy(db, p, dayBefore, addDays(to, -1)) - owe); if (shares > 0.004) lines.push({kind: "bill", name: "Your share of shared bills, to " + (person(db, partnerOf(db, p)).name || "your partner"), amount: shares, account: main, id: "shares", shares: true, estimate: upcoming}); }
       // (and in Budgie 2, pay that looks like it came early, not said to be the pay yet, is next pay month's: the pay is
       // counted once, as the pay, as Pots keeps it in Main for then)
       var earlyKeep = dict(); if (db.byBalance) earlyPayIn(db, p, dayBefore).forEach(function (e) { earlyKeep[e.account] = round((earlyKeep[e.account] || 0) + e.amount); });
@@ -2186,6 +2189,18 @@
     return Math.abs(o) < 0.005 + 1e-7 ? 0 : round(o);
   }
 
+  // what you'll owe your partner by a later day (the day before payday, say): what's owed at the end of one day, and the
+  // shared bills and regular payments between you of the calendar months that close by the later one, counted as they're
+  // planned. Settling up after the first day isn't counted: that's money that has gone, and what's owed with it. A shared
+  // bill your partner pays is owed once its month is over, so without this a pay month's "whatever is left" had this
+  // month's share in it on payday, and from the 1st Home said it was short by that much until payday (round 5 sweep 4)
+  function owedBy(db, p, from, until) {
+    var now = owedAt(db, p, from); if (!(until > from)) return Math.max(0, -now);
+    var ix = owedIndex(db, p); if (until >= ix.hz) return Math.max(0, -now);
+    var part = function (d) { return ix.month.cum[lowerBound(ix.month.dates, d.slice(0, 8) + "01")]; };
+    return round(Math.max(0, -(now + part(until) - part(from))));
+  }
+
   // ---------- today ----------
   function today(db, p, date) {
     var per = periodAt(db, p, date), daysLeft = Math.max(1, diff(date, per.next)), plan = planFor(db, p, per);
@@ -2248,6 +2263,7 @@
     // Reserve every other pending allocation and Main's upcoming payments first.
     // Moving the same money into its pot must not change the daily guide.
     var items = todo(db, p, date), mainOutTodo = 0, owe0 = partnerOf(db, p) ? between(db, p, date).iOwe : 0;
+    if (owe0 >= 0 && db.byBalance && partnerOf(db, p)) owe0 = round(Math.max(owe0, owedBy(db, p, date, addDays(per.next, -1))));
     var payItem = function (it) { return it.payday || /^(pay|net):/.test(String(it.key || "")); };
     items.forEach(function (it) { if (it.type === "move" && !it.hold && !payItem(it) && it.from === main && !spendAccs[it.to]) mainOutTodo += Math.max(0, +it.amount || 0); });
     var fundingInMain=0, payGap=0, payOut=0, projectedPot=dict(),rules=spareRules(db,p,date),held=rules?Math.max(0,+rules.buffer||0):0;
@@ -2728,7 +2744,9 @@
       if (left >= PC_MIN) { add(main, l.name + " (to " + row[l.account].name + ")", left, {kind: "save", to: l.account}); saves.push({to: l.account, amount: left, what: l.name}); }
     });
     // the main account: owed to your partner, and the buffer you keep
-    if (partnerOf(db, p)) { var bt = between(db, p, date); if (bt.iOwe > 0.004) add(main, "What you owe " + (person(db, partnerOf(db, p)).name || "your partner"), bt.iOwe, {kind: "owe"}); }
+    // (and, as the pay month's plan keeps it, what this month's shared bills will add before payday)
+    if (partnerOf(db, p)) { var bt = between(db, p, date), oweAll = round(Math.max(bt.iOwe, db.byBalance ? owedBy(db, p, date, addDays(per.next, -1)) : 0)), qnm = person(db, partnerOf(db, p)).name || "your partner";
+      if (oweAll > 0.004) add(main, "What you owe " + qnm + (oweAll > bt.iOwe + 0.004 ? ", with this month's shared bills" : ""), oweAll, {kind: "owe"}); }
     if (cfg && +cfg.buffer > 0) add(main, "Kept in the main account as a buffer", +cfg.buffer, {kind: "buffer"});
     // pay-sized money in, days before payday, that hasn't been said to be the pay or not: it's next pay month's, so it
     // isn't spare (Home asks whether the pay came early)

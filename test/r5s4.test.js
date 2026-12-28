@@ -66,5 +66,32 @@ const email = (fx, p, day) => { const c = sheet(fx); c.CACHE_ = {}; return c.exS
   ok("hold: the rent's money leaves the keeping pot three days before it", p3.moves.some(m => m.from === "e-billsave") && !p3.moves.some(m => m.to === "e-billsave"), p3.moves);
 }
 
+// 3. A shared bill your partner pays, with no regular payment of yours covering your share (energy, half each, paid by
+// Ethan on the 8th). Its share is owed once its calendar month is over, so on Sophie's payday her "whatever is left" had
+// this month's share in it, and from the 1st Home said "£45.00 short before payday", in red, until payday, every month.
+// Now the pay month keeps what she'll owe by payday in Main from payday on, and Pots keeps the same: nothing is short,
+// and what's left to spend is the same all month.
+{
+  const fx = fixture();
+  fx.bills.push({id: "e-energy", person: "ethan", name: "Energy", amount: 90, account: "e-bills", unit: "month", on: "8", start: "2026-11-01", split: "half"});
+  fx.valuations.push({id: "sv1", account: "s-main", date: "2027-01-27", amount: 600}, {id: "sv2", account: "s-rent", date: "2027-01-27", amount: 0}, {id: "sv3", account: "s-savings", date: "2027-01-27", amount: 0});
+  const seen = [];
+  ["2027-01-28", "2027-01-31", "2027-02-01", "2027-02-02", "2027-02-09", "2027-02-20"].forEach(day => {
+    const d = B.load(fx, day), pc = B.potCheck(d, "sophie", day), fun = B.today(d, "sophie", day).tiles.find(x => x.id === "s-fun");
+    seen.push([day, pc.short, fun.amount, fun.left]);
+    ok("shared bill: Sophie isn't short (" + day + ")", !(pc.short > 0.004), {day, short: pc.short});
+  });
+  ok("shared bill: her Fun is the same all month, from payday", seen.every(x => Math.abs(x[2] - seen[0][2]) < 0.006 && Math.abs(x[3] - seen[0][3]) < 0.006), seen);
+  // (Pots says why Main keeps the money before the month is over)
+  const pc = B.potCheck(B.load(fx, "2027-01-28"), "sophie", "2027-01-28"), owe = pc.accounts.find(r => r.role === "main").needs.find(n => n.kind === "owe");
+  ok("shared bill: Pots keeps what she'll owe by payday, and says so", owe && Math.abs(owe.amount - 135) < 0.006 && /with this month's shared bills/.test(owe.what), owe);
+  // (Plan says it as a bill of the pay month, not as "Catch up Main account")
+  const d0 = B.load(fx, "2027-01-28"), per0 = B.periodAt(d0, "sophie", "2027-01-28"), pl0 = B.planFor(d0, "sophie", per0);
+  ok("shared bill: Plan lists her share as one of the pay month's bills", pl0.lines.some(l => l.kind === "bill" && l.name === "Your share of shared bills, to Ethan" && Math.abs(l.amount - 45) < 0.006), pl0.lines.filter(l => l.kind === "bill"));
+  // (Ethan, who pays the bill, keeps nothing extra for it: what he's owed isn't counted as coming in)
+  const pe = B.potCheck(B.load(fx, "2027-01-28"), "ethan", "2027-01-28");
+  ok("shared bill: Ethan's Main keeps nothing for it", !pe.accounts.find(r => r.role === "main").needs.some(n => n.kind === "owe"), pe.accounts.find(r => r.role === "main").needs);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
