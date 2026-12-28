@@ -128,7 +128,7 @@ const tiny = (accounts, more) => Object.assign({
     // (tracking starts on payday, 28 April)
     t.settings.find(x => x.key === "start").value = "2027-04-28"; t.valuations.forEach(v => { v.date = "2027-04-27"; });
     const day = "2027-04-28", pc = B.potCheck(B.load(t, day), "a", day);
-    pc.moves.forEach((m, i) => t.moves.push({id: "ns" + i, date: day, person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to + (m.saved > 0.004 ? ":saved:" + m.saved : ""), batch: "nsb"}));
+    pc.moves.forEach((m, i) => t.moves.push({id: "ns" + i, date: day, person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to + (m.saved > 0.004 ? ":saved:" + m.saved : "") + (m.savedFor || []).map(x => ":saved:" + x.amount + "@" + x.acc).join(""), batch: "nsb"}));
     const db2 = B.load(t, day), pc2 = B.potCheck(db2, "a", day);
     return {pc, pc2, bal: B.balances(db2, day)};
   };
@@ -141,6 +141,14 @@ const tiny = (accounts, more) => Object.assign({
   const r2 = run(1000, 30), in2 = r2.pc.moves.find(m => m.to === "a-keep");
   ok("NETSAVE: a move into the saver for the saving less what it gives", !!in2 && in2.amount === 20 && in2.saved === 50, r2.pc.moves.map(m => [m.from, m.to, m.amount, m.saved]));
   ok("NETSAVE: once it's ticked, nothing more", r2.pc2.moves.length === 0, r2.pc2.moves.map(m => [m.from, m.to, m.amount]));
+  // (and when what the saver gives and the saving cancel out, to nothing or to less than £1, no move into or out of it is
+  // asked for: the saving rides on the bills pot's move, so it still counts once that's ticked)
+  for (const keep of [50, 50.5]) {
+    const r3 = run(keep, 400);
+    ok("NETSAVE: saver with £" + keep + ": no move into or out of it", !r3.pc.moves.some(m => m.from === "a-keep" || m.to === "a-keep"), r3.pc.moves.map(m => [m.from, m.to, m.amount, m.savedFor]));
+    ok("NETSAVE: saver with £" + keep + ": the bills pot's move carries the saving", JSON.stringify((r3.pc.moves.find(m => m.to === "a-bills") || {}).savedFor) === JSON.stringify([{acc: "a-keep", amount: 50}]), r3.pc.moves.map(m => [m.from, m.to, m.amount, m.savedFor]));
+    ok("NETSAVE: saver with £" + keep + ": once ticked, nothing more", r3.pc2.moves.length === 0, r3.pc2.moves.map(m => [m.from, m.to, m.amount]));
+  }
 }
 
 // FBKEEP. The fallback pot that keeps a bills pot's money for a bill a few days off isn't raided for Main: that money is

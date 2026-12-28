@@ -2542,8 +2542,14 @@
   // money into the main account first. spare: what the main account has after everything it has to cover and every move.
   // waiting: payday's pay hasn't landed yet (nothing is asked for until it has).
   var PC_MIN = 1;   // pounds: a difference smaller than this isn't worth a move
-  // a move ticked on Pots with the saving netted into it: "check:<day>:<from>:<to>:saved:<amount>"
-  var SAVED_KEY = /^check:.*:saved:(\d+(?:\.\d+)?)$/;
+  // a move ticked on Pots with a saving netted into it: "check:<day>:<from>:<to>:saved:<amount>" (into the pot it's for), or
+  // ":saved:<amount>@<pot>" (a saving into another pot that was netted away to nothing, carried on this move)
+  var SAVED_TOK = /:saved:(\d+(?:\.\d+)?)(?:@([^:]+))?/g;
+  function savedFor(m, acc) {
+    var k = String(m.key || ""), t = 0, hit = false, r; if (!/^check:/.test(k)) return null;
+    SAVED_TOK.lastIndex = 0; while ((r = SAVED_TOK.exec(k))) if (r[2] ? r[2] === acc : (m.from === acc || m.to === acc)) { t += +r[1]; hit = true; }
+    return hit ? round(t) : null;
+  }
   // pay-sized money in, in the days before payday, that hasn't been said to be the pay or not (Home asks): [{x, account,
   // amount}]. It's next pay month's, so neither the pot check nor Plan counts it as this month's spare money
   function earlyPayIn(db, p, date) {
@@ -2675,7 +2681,7 @@
     });
     // saving this pay period that hasn't gone yet (into a pot, an ISA or a LISA): it waits in the main account
     var savedPool = dict(), savedOf = function (acc) {
-      if (savedPool[acc] === undefined) { var t = 0; db.moves.forEach(function (m) { var k = SAVED_KEY.exec(String(m.key || "")); if (k && !m.dup && m.person === p && m.date >= per.start && m.date <= date && (m.from === acc || m.to === acc)) t += +k[1]; }); savedPool[acc] = round(t); }
+      if (savedPool[acc] === undefined) { var t = 0; db.moves.forEach(function (m) { var k = !m.dup && m.person === p && m.date >= per.start && m.date <= date ? savedFor(m, acc) : null; if (k !== null) t += k; }); savedPool[acc] = round(t); }
       return savedPool[acc];
     };
     var saves = [], keeps = function (acc) { var r = row[acc]; return !!r && (r.role === "spend" || r.role === "bills"); };
@@ -2693,7 +2699,7 @@
       // the pot it keeps money for, say, says how much of it was saving: that much is saved, whichever way the move went)
       var got = Math.min(l.amount, savedOf(l.account)); savedPool[l.account] = round(savedPool[l.account] - got);
       db.moves.forEach(function (m) {
-        if (m.dup || m.person !== p || m.date < per.start || m.date > date || SAVED_KEY.test(String(m.key || ""))) return;
+        if (m.dup || m.person !== p || m.date < per.start || m.date > date || savedFor(m, l.account) !== null) return;
         if (m.to === l.account && m.from !== l.account) got += +m.amount || 0; else if (m.from === l.account && m.to !== l.account && /^bank:/.test(String(m.key || ""))) got -= +m.amount || 0;
       });
       var left = round(l.amount - Math.max(0, got));
@@ -2803,8 +2809,11 @@
       out.saved = round(out.spare - left);
     }
     // one move for each account, through the main account (pots can't pay each other); money into it first
-    var mv = [];
+    var mv = [], lost = [];
     Object.keys(change).forEach(function (a) {
+      // (a saving netted with what the same pot gives can come to less than a move is worth: none is asked for, and the
+      // saving rides on another move, so it still counts as made when they're ticked)
+      if (a !== main && Math.abs(change[a]) < PC_MIN && savedInto[a] > 0.004) { lost.push(a); return; }
       if (a === main || Math.abs(change[a]) < 0.005) return;
       var amt = round(Math.abs(change[a]));
       if (change[a] > 0) mv.push({from: main, to: a, amount: amt, kind: "out", why: why[a] || []});
@@ -2815,6 +2824,7 @@
       if (change[a] < 0 && giveBack[a] && availBefore >= -0.004 && !out.saved) mv[mv.length - 1].tidy = true;
     });
     mv.sort(function (a, b) { return (a.tidy ? 1 : 0) - (b.tidy ? 1 : 0) || (a.kind === "in" ? 0 : 1) - (b.kind === "in" ? 0 : 1) || b.amount - a.amount; });
+    if (lost.length && mv.length && !mv[0].tidy) mv[0].savedFor = lost.map(function (a) { return {acc: a, amount: savedInto[a]}; });
     out.moves = mv;
     list.forEach(function (r) {
       var c = change[r.id] || 0;
