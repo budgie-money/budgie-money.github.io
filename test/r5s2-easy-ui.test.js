@@ -3,6 +3,8 @@
 //   the IOU card); without Easy read the short "Friday" stays.
 // - The partner tab's IOU card never says "You pay Ethan £200.00 on" a day that's gone by: the line above it says what
 //   was due, the card says what's next.
+// - With big text, a row of tabs (Payments' Budget, Activity, Spaces and All, Money out, Money in) is on one line or one
+//   under another, never two and one.
 let pw; try { pw = require("playwright"); } catch (e) { pw = require("/home/claude/.npm-global/lib/node_modules/playwright"); }
 const {chromium} = pw, links = require("./.links.json");
 let fails = 0, passes = 0;
@@ -34,6 +36,16 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
     S = await open("sophie", "2026-12-30", false); t = await text(S.p, "checkin");
     ok("without Easy read the check-in still says Friday", /Bills share to Ethan\nFriday\n/.test(t), t.slice(t.indexOf("The week ahead"), t.indexOf("The week ahead") + 80));
     await S.ctx.close();
+    // big text: Larger in Budgie, and the phone's own text a third bigger
+    for (const k of [1, 1.3, 2]) {
+      S = await open("sophie", "2026-12-30", true, "larger");
+      await S.p.evaluate(() => BudgieApp.go("payments")); await S.p.waitForTimeout(250);
+      const rows = await S.p.evaluate((k) => { const all = [...document.querySelectorAll("body, body *")]; const fs = all.map(e => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => e.style.setProperty("font-size", (fs[i] * k) + "px", "important"));
+        return [...document.querySelectorAll(".c-tabs, .c-activity-switch")].map(g => { const tops = {}; [...g.querySelectorAll("button")].forEach(b => { const y = Math.round(b.getBoundingClientRect().top); tops[y] = (tops[y] || 0) + 1; }); return {counts: Object.values(tops), cut: [...g.querySelectorAll("button")].some(b => b.scrollWidth > b.clientWidth + 1)}; }); }, k);
+      ok("text ×" + k + ": each row of tabs is on one line or one under another (never two and one)", rows.length >= 2 && rows.every(r => r.counts.length === 1 || r.counts.every(c => c === 1)), rows);
+      ok("text ×" + k + ": no tab cuts its word off", rows.every(r => !r.cut), rows);
+      await S.ctx.close();
+    }
   } finally { await browser.close(); }
   console.log("r5s2-easy-ui: " + passes + " passed, " + fails + " failed");
   process.exit(fails ? 1 : 0);
