@@ -576,8 +576,8 @@ const fails = [], check = (name, cond, extra) => { if (cond) console.log("ok", n
     await page.goto(links.ethan); await hiE(page);
     await page.evaluate(() => { document.querySelector("#sheets").innerHTML = ""; window.BudgieApp.go("partner"); }); await page.waitForTimeout(150);
     const t15 = T(await page.textContent("main"));
-    check("Ethan's Between you two says what Sophie owes him in loans, and when the next repayment is", /Sophie owes you £600\.00 in loans ?Next £200\.00 on Mon 28 Dec/.test(t15) && /You owe Sophie £[\d,]+\.\d\d in loans/.test(t15) && !/You're all square/.test(t15), t15.slice(t15.indexOf("Between"), t15.indexOf("Between") + 300));
-    check("and the shared bills line says it's only about those", /(All square on shared bills and payments|owes you £[\d,.]+ for shared bills and payments|You owe Sophie £[\d,.]+ for shared bills and payments)/.test(t15), t15.slice(t15.indexOf("Between"), t15.indexOf("Between") + 200));
+    check("Ethan's Between you two says what Sophie owes him in loans, and when the next repayment is", /Sophie owes you £600\.00 to pay back ?Next £200\.00 on Mon 28 Dec/.test(t15) && /You owe Sophie £[\d,]+\.\d\d to pay back/.test(t15) && !/Nothing owed either way/.test(t15), t15.slice(t15.indexOf("Between"), t15.indexOf("Between") + 300));
+    check("and the shared bills line says it's only about those", /(Nothing owed on shared bills and payments|owes you £[\d,.]+ for shared bills and payments|You owe Sophie £[\d,.]+ for shared bills and payments)/.test(t15), t15.slice(t15.indexOf("Between"), t15.indexOf("Between") + 200));
     if (await page.$('[data-a="info"][data-v="between"]')) { await page.click('[data-a="info"][data-v="between"]'); await page.waitForTimeout(100); } // (by selector: a sync can re-draw the screen in between)
     check("how it's worked out is behind the (i)", /Shared bills are split by your rules/.test(await page.textContent("#sheets")));
     await page.context().close();
@@ -585,7 +585,7 @@ const fails = [], check = (name, cond, extra) => { if (cond) console.log("ok", n
     await page.goto(links.sophie); await page.waitForFunction(() => /Hi Sophie/.test(document.querySelector("#top").textContent), null, {timeout: 8000});
     await page.evaluate(() => { document.querySelector("#sheets").innerHTML = ""; window.BudgieApp.go("partner"); }); await page.waitForTimeout(150);
     const t16 = T(await page.textContent("main"));
-    check("Sophie's says what she owes Ethan and when", /You owe Ethan £600\.00 in loans ?Next £200\.00 on Mon 28 Dec/.test(t16) && /Ethan owes you £[\d,]+\.\d\d in loans/.test(t16), t16.slice(t16.indexOf("Between"), t16.indexOf("Between") + 300));
+    check("Sophie's says what she owes Ethan and when", /You owe Ethan £600\.00 to pay back ?Next £200\.00 on Mon 28 Dec/.test(t16) && /Ethan owes you £[\d,]+\.\d\d to pay back/.test(t16), t16.slice(t16.indexOf("Between"), t16.indexOf("Between") + 300));
     await page.context().close();
   }
   // Today in the short first month: it says so, and where Main's spare money goes on payday; tapping the hero opens

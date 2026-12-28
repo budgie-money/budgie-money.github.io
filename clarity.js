@@ -111,7 +111,7 @@
                 ' class="c-budget-row"><span><strong>' +
                 E(t.name.replace(/ \(what\x27s left\)/, "")) +
                 "</strong><small>" +
-                (t.notThere > 0.004 ? M(t.notThere) + " isn't there" : t.carry > 0.004 ? M(t.amount - t.carry) + " + " + M(t.carry) + (t.future ? " if unspent" : " carried") : M(t.amount) + " budget") +
+                (t.notThere > 0.004 ? M(t.notThere) + " not in the bank" : t.carry > 0.004 ? M(t.amount - t.carry) + " + " + M(t.carry) + (t.future ? " if unspent" : " carried") : M(t.amount) + " budget") +
                 '</small></span><span class="c-amount">' +
                 M(t.spent) +
                 '</span><span class="c-amount ' +
@@ -467,7 +467,7 @@
             '<div class="list">' +
               A.li(
                 "Payments still due",
-                M(due) + " left in this pay period",
+                M(due) + " left in this pay month",
                 "",
                 "cDue",
                 "bills",
@@ -1181,10 +1181,10 @@
         var next = (sm.nextPay ? 'Next payday · ' + B.nice(sm.nextPay) : "") + (sm.asOf && sm.asOf !== now() ? (sm.nextPay ? " · " : "") + "As of " + B.nice(sm.asOf) : "");
         var overview = '<section id="c-partner"><div class="card"><div class="row"><h2>' + E(A.person(q).name) + '</h2></div><p class="small muted">' + E(next) + '</p><div class="list c-partner-overview">';
         overview += sm.mainBalance ? A.li("Current account", "Last balance · " + E(B.nice(sm.mainBalance.date)), A.num(M(sm.mainBalance.amount))) : A.li("Current account", "Bank balance isn’t shared", "");
-        if(sm.accumulated) overview+=A.li("Built up to spend",M(sm.accumulated.daily)+" daily allowance"+(sm.accumulated.cashLimited?" · cash limited":""),A.num(M(sm.accumulated.available)));
-        else if (sm.safe !== undefined) overview += A.li("Daily guide", "Cash-limited budget pace", A.num(M(sm.safe)));
+        if(sm.accumulated) overview+=A.li("Built up to spend","Grows by "+M(sm.accumulated.daily)+" a day"+(sm.accumulated.cashLimited?", up to what's in the bank":""),A.num(M(sm.accumulated.available)));
+        else if (sm.safe !== undefined) overview += A.li("Daily guide", "What can be spent each day", A.num(M(sm.safe)));
         if (sm.billDetails && sm.billDetails.length) overview += '<details class="trust-details"><summary>Bill breakdown · ' + M(sm.billDetails.reduce(function(n,l){return n+l.amount;},0)) + '</summary><div class="list">' + sm.billDetails.map(function(l){return A.li(E(l.name), E(l.date ? B.nice(l.date) : "Set aside this payday") + (l.estimate ? " · estimate" : ""), A.num(M(l.amount)));}).join("") + '</div></details>';
-        if (sm.saved > 0.004) overview += A.li("Saving this pay period", "Planned contributions", A.num(M(sm.saved)));
+        if (sm.saved > 0.004) overview += A.li("Saving this pay month", "What's planned to be saved", A.num(M(sm.saved)));
         overview += '</div></div></section>';
         var shared = Array.from(box.children).filter(function(el){return Array.from(el.querySelectorAll("h2")).some(function(h){return h.textContent === "Shared bills";});})[0];
         if (shared) { shared.remove(); overview += shared.outerHTML; }
@@ -1194,7 +1194,7 @@
               E(A.person(q).name) +
               "’s budget</h2>" +
               (sm.tiles
-                ? budgetTable(sm.tiles, null, true) + '<p class="c-budget-caption">Left is the category allowance, not the bank balance.</p>'
+                ? budgetTable(sm.tiles, null, true) + '<p class="c-budget-caption">Left is what each budget has left, not the bank balance.</p>'
                 : '<p class="small muted">Budget details aren’t shared.</p>'),
           ) + box.innerHTML
         );

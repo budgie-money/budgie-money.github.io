@@ -244,6 +244,24 @@ const fit = (p) => p.evaluate(() => [...document.querySelectorAll("#main button,
       ok("Sophie's Home: no errors", errors.length === 0, errors);
       await ctx.close();
     }
+    // Sophie's Ethan tab, and her Money tab: plain words, no idioms or jargon, one word for the pay month
+    {
+      const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.clock.setFixedTime(new Date("2026-12-28T12:00:00Z"));
+      await p.goto(links.sophie); await p.waitForFunction(() => window.BudgieApp && BudgieApp.S.data.me && !BudgieApp.S.syncing);
+      await p.evaluate(() => { const a = BudgieThemes.apply; BudgieThemes.apply = t => a(Object.assign({}, t, {easy: true})); document.querySelectorAll("#sheets [data-a=sheetclose]").forEach(b => b.click()); BudgieApp.go("partner"); });
+      await p.waitForTimeout(150);
+      const tab = await text(p), jargon = /all square|in loans|category allowance|daily allowance|Planned contributions|Cash-limited|isn't there|pay period/i;
+      ok("Sophie's Ethan tab: no idioms or jargon", !jargon.test(tab), (tab.match(new RegExp(".{0,40}(" + jargon.source + ").{0,20}", "i")) || [""])[0]);
+      ok("Sophie's Ethan tab: what she owes, in plain words", /You owe Ethan £[\d,]+\.\d\d to pay back/.test(tab) && /Nothing owed on shared bills and payments/.test(tab), tab.slice(tab.indexOf("Between"), tab.indexOf("Between") + 200));
+      ok("Sophie's Ethan tab: his figures say what they are", /Grows by £[\d,.]+ a day/.test(tab) && /Saving this pay month/.test(tab) && /Left is what each budget has left, not the bank balance/.test(tab), tab.slice(0, 500));
+      await p.evaluate(() => BudgieApp.go("money")); await p.waitForTimeout(150);
+      const money = await text(p);
+      ok("Sophie's Money tab: what isn't in the bank says so plainly", !jargon.test(money) && /not in the bank/.test(money), money.slice(0, 600));
+      ok("Sophie's Ethan and Money tabs: no errors", errors.length === 0, errors);
+      await ctx.close();
+    }
     // Sophie, easy read: full dates, and her Spaces
     {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
