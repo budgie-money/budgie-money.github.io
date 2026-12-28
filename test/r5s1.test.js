@@ -99,5 +99,33 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("BANKSAVE: a saving moved straight back out the same day is asked for again", u2.moves.some(m => m.to === "a-save" && m.amount === 50), mv(u2));
 }
 
+// FBSAVE. The fallback pot isn't asked to pay for the saving into itself: when Main hasn't enough and the fallback pot
+// covers it, the saving into that pot waits until Main has the money. Before, the two were netted into one move out of
+// the fallback pot (with the saving riding on it), so with a bank feed the saving was then asked for again on top.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-save", name: "Savings pot", kind: "saving", fallback: true, open: 300}], {
+    income: [pay(28), {id: "side", person: "a", name: "Side money", amount: 400, account: "a-main", unit: "month", on: "10", start: "2027-01-01"}],
+    budgets: [{id: "rainy", person: "a", name: "Rainy day", amount: 50, mode: "saving", account: "a-save"}, {id: "fun", person: "a", name: "Fun", amount: 2030, mode: "oneoff", account: "a-main"}]}, "2027-04-28");
+  const ledger = {"a-main": 2000, "a-save": 300}; let day = "2027-04-28";
+  t.exceptions.push({id: "x-pay-2027-04-28-bankpaid-a", item: "pay", date: day, action: "paid"}); banked(t, day, ledger);
+  // (Main has £2,000 for £2,030 of Fun and the £50 saving: £80 short)
+  const p0 = B.potCheck(B.load(t, day), "a", day), m0 = p0.moves.find(m => m.from === "a-save");
+  ok("FBSAVE: the fallback pot covers the £30 Fun needs, and the saving into it waits", JSON.stringify(mv(p0)) === JSON.stringify([["a-save", "a-main", 30]]) && !(m0.saved > 0) && !p0.short, [mv(p0), m0 && m0.saved, p0.short]);
+  ok("FBSAVE: and Main isn't asked to keep it for now", !p0.accounts.find(r => r.id === "a-main").needs.some(n => n.kind === "save"), p0.accounts.find(r => r.id === "a-main").needs);
+  doMoves(t, day, p0, ledger, true); banked(t, day, ledger);
+  const p1 = B.potCheck(B.load(t, day), "a", day);
+  ok("FBSAVE: after the move, nothing more is asked", !p1.moves.length, mv(p1));
+  day = "2027-05-10"; t.exceptions.push({id: "x-side-2027-05-10-bankpaid-a", item: "side", date: day, action: "paid"}); ledger["a-main"] += 400; banked(t, day, ledger);
+  const p2 = B.potCheck(B.load(t, day), "a", day);
+  ok("FBSAVE: once the side money is in, the £50 saving is asked for, once", JSON.stringify(mv(p2)) === JSON.stringify([["a-main", "a-save", 50]]), mv(p2));
+  doMoves(t, day, p2, ledger, true); banked(t, day, ledger);
+  ok("FBSAVE: and then nothing more", !B.potCheck(B.load(t, day), "a", day).moves.length);
+  // (with less of a gap than the saving, part of it goes in now)
+  const t2 = JSON.parse(JSON.stringify(t)); t2.moves = []; t2.exceptions = t2.exceptions.filter(x => x.item === "pay"); t2.valuations = t2.valuations.filter(v => !/^bk-/.test(v.id)); t2.budgets.find(b => b.id === "fun").amount = 1980;
+  banked(t2, "2027-04-28", {"a-main": 2000, "a-save": 300});
+  const q = B.potCheck(B.load(t2, "2027-04-28"), "a", "2027-04-28");
+  ok("FBSAVE: £30 short with a £50 saving: £20 of the saving goes in now, nothing out of the fallback", JSON.stringify(mv(q)) === JSON.stringify([["a-main", "a-save", 20]]), mv(q));
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);

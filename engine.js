@@ -2879,6 +2879,17 @@
     // (only what it still has once it's given what it keeps for a bills pot, and kept what it needs for its own bills or the
     // later bills it keeps money for, when it's that pot's keeper too)
     var fbLeft = fb && row[fb] ? round(row[fb].has + Math.min(0, change[fb] || 0) - Math.max(0, row[fb].need || 0)) : 0;
+    // (the fallback pot isn't asked to pay for the saving into itself: when Main hasn't enough and the fallback pot would
+    // cover it, the saving into that pot waits, as far as that puts Main right, until Main has the money. Before, the two
+    // were netted into one move out of it, and with a bank feed the saving was then asked for again)
+    if (avail < -5 && fb && row[fb] && !row[fb].holds && !row[fb].holder && fbLeft >= PC_MIN && mainRow) saves.forEach(function (sv) {
+      if (sv.to !== fb || !(avail < -0.004)) return;
+      var c = round(Math.min(sv.amount, -avail)); if (sv.amount - c < PC_MIN) c = sv.amount;
+      var n = mainRow.needs.filter(function (x) { return x.kind === "save" && x.to === fb && x.amount > 0.004; })[0]; if (!n) return;
+      var was = mainRow.need; sv.amount = round(sv.amount - c); n.amount = round(n.amount - c);
+      if (!(n.amount > 0.004)) mainRow.needs.splice(mainRow.needs.indexOf(n), 1);
+      mainRow.need = peak(mainRow.needs); mainRow.diff = round(mainRow.has - mainRow.need); avail = round(avail + was - mainRow.need);
+    });
     if (avail < -5 && fb && row[fb] && fbLeft >= PC_MIN) {
       var tk = round(Math.min(fbLeft, -avail)); bump(fb, -tk); note(fb, "Main doesn't have enough for everything until payday", -tk); avail = round(avail + tk);
     }
@@ -2911,7 +2922,7 @@
     }
     // saving that hasn't gone yet, and what's spare after everything (to savings, if you save what's spare as it comes)
     var savedInto = dict();
-    if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); savedInto[s.to] = round((savedInto[s.to] || 0) + s.amount); });
+    if (!out.short) saves.forEach(function (s) { if (!(s.amount > 0.004)) return; bump(s.to, s.amount); note(s.to, s.what, s.amount); savedInto[s.to] = round((savedInto[s.to] || 0) + s.amount); });
     out.spare = round(Math.max(0, avail));
     if (cfg && out.spare >= 5 && !out.short && (cfg.when !== "payday" || (date === per.start && per.pay))) {
       var left = out.spare;
