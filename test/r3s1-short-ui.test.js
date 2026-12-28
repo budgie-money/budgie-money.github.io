@@ -10,6 +10,8 @@ const ok = (name, cond, info) => { cond ? passes++ : fails++; if (!cond) console
 const pounds = s => +String(s).replace(/[^\d.]/g, "");
 (async () => {
   const browser = await chromium.launch();
+  // (the sheet works out the partner summary for its own day: set to the page's, so this passes on any real date)
+  await fetch(new URL(links.ethan).origin + "/clock?d=2026-12-28");
   try {
     const open = async who => {
       const ctx = await browser.newContext({viewport: {width: 360, height: 800}, serviceWorkers: "block", locale: "en-GB", timezoneId: "Europe/London"}), p = await ctx.newPage(), errors = [];
