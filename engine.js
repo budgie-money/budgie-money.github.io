@@ -3610,7 +3610,9 @@
       var main = mainOf(db, p), v = db.valuations.filter(function (x) { return x.account === main && x.date <= date; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (+b.updated || 0) - (+a.updated || 0); })[0];
       if (v) out.mainBalance = {amount: round(v.amount), date: v.date};
     }
-    if (share("payments", false) || share("bills", false)) out.billDetails = t.plan.lines.filter(function (l) { return l.kind === "bill" && !l.catchup; }).map(function (l) { return {name:l.name, amount:l.amount, date:l.date || "", estimate:!!l.pool || !!l.setAside}; });
+    // (a repayment to someone outside Budgie, Dad say, is that person's and yours alone: it's never one of the bills your
+    // partner sees, as the loan itself never is)
+    if (share("payments", false) || share("bills", false)) out.billDetails = t.plan.lines.filter(function (l) { return l.kind === "bill" && !l.catchup && !(l.loan && outsider(db, (db.byId[l.id] || {}).lender)); }).map(function (l) { return {name:l.name, amount:l.amount, date:l.date || "", estimate:!!l.pool || !!l.setAside}; });
     // only how far each goal has got: not the balance of each account in it, or its notes
     if (share("goals", true)) out.goals = goals(db, p, date).filter(function (g) { return String((db.byId[g.id] || {}).owners || "").split(/[,\s]+/).length < 2; })
       .map(function (g) { return {id: g.id, name: g.name, kind: g.kind, target: g.target, saved: g.saved, pct: g.pct, due: g.due}; });
