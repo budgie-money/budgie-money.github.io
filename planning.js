@@ -18,7 +18,7 @@
  var legacyPayday=V.payday;
  V.payday=function(){
   var d=db(),p=me(),date=now(),per=B.periodAt(d,p,date);if(!per.pay||per.opening)per=B.periodAt(d,p,B.today(d,p,date).nextPay);
-  var j=B.paydaySteps(d,p,date,per);if(!j.enabled)return legacyPayday()+card('<h2>Fewer '+pw()+' transfers</h2><p class="small">Combine payday funding with purchases already paid from Main, then finish saving here.</p>'+actions(btn('Set up simple Payday','go','spare')));
+  var j=B.paydaySteps(d,p,date,per);if(!j.enabled)return legacyPayday()+(document.body.classList.contains('easy')?'':card('<h2>Fewer '+pw()+' transfers</h2><p class="small">Combine payday funding with purchases already paid from Main, then finish saving here.</p>'+actions(btn('Set up simple Payday','go','spare'))));
   var pd=j.payday,waiting=per.start>date||B.payPending(d,p,per,date),bal=B.balances(d,date),pending=j.steps.filter(function(s){return s.remaining>.004||s.net;}),done=j.steps.length-pending.length;
   S.ui.flowSteps=j.steps;S.ui.flowPeriod=per;
   var html=card('<div class="flow-stage">'+(waiting?'PAYDAY PREVIEW':'PAY RECEIVED')+' · '+E(B.nice(per.start))+'</div><div class="flow-amount">'+M(pd.pay?pd.pay.amount:0)+'</div>'+actions(btn('Refresh bank','go','bank')+(pd.pay&&pd.pay.occ?btn('Change pay amount','payedit',pd.pay.occ):'')));
