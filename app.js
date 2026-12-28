@@ -109,12 +109,13 @@
   // ---------- sync ----------
   var syncTimer = null;
   function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(function () { sync(false); }, 400); }
+  // (says whether anything changed: a row the phone didn't have, or one that's different now)
   function merge(rows, full) {
-    var T = S.data.tables;
+    var T = S.data.tables, changed = !!full;
     if (full) { T = S.data.tables = {}; }
     Object.keys(rows || {}).forEach(function (t) {
       T[t] = T[t] || [];
-      rows[t].forEach(function (r) { var k = rowKey(t, r), i = T[t].findIndex(function (x) { return rowKey(t, x) === k; }); if (i >= 0) T[t][i] = r; else T[t].push(r); });
+      rows[t].forEach(function (r) { var k = rowKey(t, r), i = T[t].findIndex(function (x) { return rowKey(t, x) === k; }); if (i >= 0) { if (!changed && JSON.stringify(T[t][i]) !== JSON.stringify(r)) changed = true; T[t][i] = r; } else { T[t].push(r); changed = true; } });
     });
     // changes still waiting to go up stay applied on top
     S.data.queue.forEach(function (op) {
@@ -122,6 +123,7 @@
       if (op.op === "put") { if (i >= 0) list[i] = Object.assign({}, list[i], op.row); else list.push(op.row); }
       else if (op.op === "delete" && i >= 0) list[i] = Object.assign({}, list[i], {deleted: true});
     });
+    return changed;
   }
   // what one row is known by: its id (a setting typed into the sheet without one is known by whose it is and its key,
   // so two of them don't overwrite each other on the phone)
@@ -162,12 +164,14 @@
       // changes made on this phone before it was given a new link for the same person and sheet go up now
       if (S.data.carry) { var cr = S.data.carry; delete S.data.carry; if (cr.me === j.person) S.data.queue = S.data.queue.concat(cr.queue); else { S.ui.carryNote = cr.queue.length + " change" + (cr.queue.length === 1 ? "" : "s") + " made as " + (cr.name || cr.me) + " weren't sent, because this link is for someone else."; toast(S.ui.carryNote); } }
       if (rej.length) { S.lastRejected = rej.map(function (r) { return r.error || "A change was turned down"; }); toast(rej.length === 1 ? "The sheet turned down a change: " + S.lastRejected[0] : rej.length + " changes were turned down by the sheet"); }
-      merge(j.rows, j.full);
+      // (a sync that brought nothing new leaves the tables as they were, so the engine's figures are kept: working them
+      // all out again after every minute's sync took a slow phone about a third of a second each time)
+      var brought = merge(j.rows, j.full);
       S.data.since = rej.length && !j.full ? 0 : j.now; S.data.me = j.person; S.data.summary = j.partnerSummary;
       S.newVersion = j.engine && newer(j.engine, B.VERSION) ? j.engine : null; // only when the sheet is ahead of this phone
       // when the sheet's code is updated, fetch everything once: it may now send things it didn't before (new tabs, say)
       var upgraded = !!(j.engine && S.data.serverEngine !== j.engine && !j.full); if (j.engine) S.data.serverEngine = j.engine;
-      persist(); dirty(); S.lastSync = Date.now(); S.lastSyncMs = S.lastSync - syncStarted; S.lastError = again.length ? "Your sheet couldn't save " + again.length + " change" + (again.length === 1 ? "" : "s") + " yet. They are kept on this phone and will be tried again." : "";
+      persist(); if (brought) dirty(); S.lastSync = Date.now(); S.lastSyncMs = S.lastSync - syncStarted; S.lastError = again.length ? "Your sheet couldn't save " + again.length + " change" + (again.length === 1 ? "" : "s") + " yet. They are kept on this phone and will be tried again." : "";
       applyPersonPrefs();
       if (!S.bankAsked || (S.bank && Date.now() - (+S.bank.at || 0) >= 300000)) { S.bankAsked = true; setTimeout(bankRefresh, 300); }
       // (what's waiting to be tried again waits for the next sync, a minute or the next change, rather than straight away)
