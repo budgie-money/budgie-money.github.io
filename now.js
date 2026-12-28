@@ -933,7 +933,7 @@
           // (no bank reads these accounts: the moves are saved, so the balances follow)
           // (with Undo, in case it was tapped before the moves were made)
           var batch = A.newId("chk"), ids = [];
-          shown.forEach(function (m, i) { ids.push(batch + "-" + i); A.put("moves", {id: batch + "-" + i, date: today(), person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + today() + ":" + m.from + ":" + m.to, batch: batch}, true); });
+          shown.forEach(function (m, i) { ids.push(batch + "-" + i); A.put("moves", {id: batch + "-" + i, date: today(), person: p, from: m.from, to: m.to, amount: m.amount, key: "check:" + today() + ":" + m.from + ":" + m.to + (m.saved > 0.004 ? ":saved:" + m.saved : ""), batch: batch}, true); });
           S.ui.nowDone = null; render(); A.toast(ids.length === 1 ? "Move saved" : ids.length + " moves saved", {t: "moves", ids: ids});
         }
       };

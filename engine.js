@@ -2542,6 +2542,8 @@
   // money into the main account first. spare: what the main account has after everything it has to cover and every move.
   // waiting: payday's pay hasn't landed yet (nothing is asked for until it has).
   var PC_MIN = 1;   // pounds: a difference smaller than this isn't worth a move
+  // a move ticked on Pots with the saving netted into it: "check:<day>:<from>:<to>:saved:<amount>"
+  var SAVED_KEY = /^check:.*:saved:(\d+(?:\.\d+)?)$/;
   // pay-sized money in, in the days before payday, that hasn't been said to be the pay or not (Home asks): [{x, account,
   // amount}]. It's next pay month's, so neither the pot check nor Plan counts it as this month's spare money
   function earlyPayIn(db, p, date) {
@@ -2659,6 +2661,10 @@
       if (owed > 0.004) add(to, "What's owed on " + c.name, owed, {kind: "credit", item: c.id});
     });
     // saving this pay period that hasn't gone yet (into a pot, an ISA or a LISA): it waits in the main account
+    var savedPool = dict(), savedOf = function (acc) {
+      if (savedPool[acc] === undefined) { var t = 0; db.moves.forEach(function (m) { var k = SAVED_KEY.exec(String(m.key || "")); if (k && !m.dup && m.person === p && m.date >= per.start && m.date <= date && (m.from === acc || m.to === acc)) t += +k[1]; }); savedPool[acc] = round(t); }
+      return savedPool[acc];
+    };
     var saves = [], keeps = function (acc) { var r = row[acc]; return !!r && (r.role === "spend" || r.role === "bills"); };
     // a pot that pays for things and has a saving budget building up in it too keeps what's been saved in it, and this pay
     // period's saving goes straight into it with the rest it needs
@@ -2670,9 +2676,11 @@
     pl.lines.forEach(function (l) {
       if (l.kind !== "save" || l.setAside || l.remainder || l.direct || !l.account || !row[l.account] || l.account === main) return;
       if (keeps(l.account)) { add(l.account, l.name, l.amount, {kind: "saved"}); return; }
-      var got = 0;
+      // (a move ticked with "I've done these" that had this saving netted into it, the pot it goes to also giving money to
+      // the pot it keeps money for, say, says how much of it was saving: that much is saved, whichever way the move went)
+      var got = Math.min(l.amount, savedOf(l.account)); savedPool[l.account] = round(savedPool[l.account] - got);
       db.moves.forEach(function (m) {
-        if (m.dup || m.person !== p || m.date < per.start || m.date > date) return;
+        if (m.dup || m.person !== p || m.date < per.start || m.date > date || SAVED_KEY.test(String(m.key || ""))) return;
         if (m.to === l.account && m.from !== l.account) got += +m.amount || 0; else if (m.from === l.account && m.to !== l.account && /^bank:/.test(String(m.key || ""))) got -= +m.amount || 0;
       });
       var left = round(l.amount - Math.max(0, got));
@@ -2767,7 +2775,8 @@
       }
     }
     // saving that hasn't gone yet, and what's spare after everything (to savings, if you save what's spare as it comes)
-    if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); });
+    var savedInto = dict();
+    if (!out.short) saves.forEach(function (s) { bump(s.to, s.amount); note(s.to, s.what, s.amount); savedInto[s.to] = round((savedInto[s.to] || 0) + s.amount); });
     out.spare = round(Math.max(0, avail));
     if (cfg && out.spare >= 5 && !out.short && (cfg.when !== "payday" || (date === per.start && per.pay))) {
       var left = out.spare;
@@ -2785,6 +2794,8 @@
       var amt = round(Math.abs(change[a]));
       if (change[a] > 0) mv.push({from: main, to: a, amount: amt, kind: "out", why: why[a] || []});
       else mv.push({from: a, to: main, amount: amt, kind: "in", why: why[a] || []});
+      // (the saving in it, for when it's ticked: netted with money it gives, the move alone doesn't say it went in)
+      if (savedInto[a] > 0.004) mv[mv.length - 1].saved = savedInto[a];
       // (tidy: Main covers everything without it, and no spare money is being saved out of Main that it would pay for)
       if (change[a] < 0 && giveBack[a] && availBefore >= -0.004 && !out.saved) mv[mv.length - 1].tidy = true;
     });

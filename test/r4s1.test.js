@@ -115,5 +115,33 @@ const tiny = (accounts, more) => Object.assign({
   ok("ENDCARRY: what Plan says payday puts in the Food pot is Pots' move", put === into && into === 88.52, [put, into]);
 }
 
+// NETSAVE. A saving that goes into a pot giving money in the same moves (the pot keeping a bills pot's money, with a saving
+// budget of its own) is netted into one move; once that move is ticked on Pots, the saving counts as made. Before, the move
+// alone didn't say a saving went in, so Pots asked for the saving again straight after ("Main to Bills saver £50").
+{
+  const run = (keep, rent) => {
+    const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot"}, {id: "a-keep", name: "Bills saver", kind: "saving", open: keep}], {
+      income: [{id: "pay", person: "a", name: "Pay", amount: 1500, account: "a-main", isPay: true, unit: "month", on: "28", shift: "previous working day", start: "2027-01-01"}],
+      bills: [{id: "rent", person: "a", name: "Rent", amount: rent, account: "a-bills", unit: "month", on: "30", start: "2027-01-01"}],
+      budgets: [{id: "fund", person: "a", name: "Bills fund", amount: 50, mode: "saving", account: "a-keep"}]});
+    t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-keep"});
+    // (tracking starts on payday, 28 April)
+    t.settings.find(x => x.key === "start").value = "2027-04-28"; t.valuations.forEach(v => { v.date = "2027-04-27"; });
+    const day = "2027-04-28", pc = B.potCheck(B.load(t, day), "a", day);
+    pc.moves.forEach((m, i) => t.moves.push({id: "ns" + i, date: day, person: "a", from: m.from, to: m.to, amount: m.amount, key: "check:" + day + ":" + m.from + ":" + m.to + (m.saved > 0.004 ? ":saved:" + m.saved : ""), batch: "nsb"}));
+    const db2 = B.load(t, day), pc2 = B.potCheck(db2, "a", day);
+    return {pc, pc2, bal: B.balances(db2, day)};
+  };
+  // the saver gives the bills pot £400 for Monday's rent and takes the £50 saving: one move of £350 out of it
+  const r = run(1000, 400), out = r.pc.moves.find(m => m.from === "a-keep");
+  ok("NETSAVE: one move out of the saver, the saving netted in", !!out && out.amount === 350 && out.saved === 50, r.pc.moves.map(m => [m.from, m.to, m.amount, m.saved]));
+  ok("NETSAVE: once it's ticked, the saving isn't asked for again", r.pc2.moves.length === 0, r.pc2.moves.map(m => [m.from, m.to, m.amount]));
+  ok("NETSAVE: and the money is where it should be", r.bal["a-bills"] === 400 && r.bal["a-keep"] === 650 && r.bal["a-main"] === 1450, r.bal);
+  // (the other way: the saving bigger than what the saver gives, one move into it)
+  const r2 = run(1000, 30), in2 = r2.pc.moves.find(m => m.to === "a-keep");
+  ok("NETSAVE: a move into the saver for the saving less what it gives", !!in2 && in2.amount === 20 && in2.saved === 50, r2.pc.moves.map(m => [m.from, m.to, m.amount, m.saved]));
+  ok("NETSAVE: once it's ticked, nothing more", r2.pc2.moves.length === 0, r2.pc2.moves.map(m => [m.from, m.to, m.amount]));
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
