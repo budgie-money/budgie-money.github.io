@@ -129,6 +129,7 @@
   // what one row is known by: its id (a setting typed into the sheet without one is known by whose it is and its key,
   // so two of them don't overwrite each other on the phone)
   function rowKey(t, r) { if (t === "meta") return "m:" + r.key; var id = r.id; return id === undefined || id === null || id === "" ? (t === "settings" ? "s:" + r.person + ":" + r.key : "") : "i:" + id; }
+  function sheetIssues(j) { if (Array.isArray(j.sheetIssues) && j.sheetIssues.length) S.data.sheetIssues = j.sheetIssues.slice(0, 12); else delete S.data.sheetIssues; }
   function newer(a, b) { var x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
   // one request to the sheet. A phone signal that drops, or Google answering with a page of its own instead of Budgie's
   // answer (busy, or signed out), says so in plain words rather than the browser's own
@@ -154,7 +155,7 @@
       var ops = S.data.queue.slice(0, 40);
       var j = await askSheet({key: S.cfg.k, since: full ? 0 : S.data.since, full: !!full || !S.data.since, ops: ops}, ctl ? ctl.signal : undefined);
       if (S.cfg !== cfgAt || S.data !== dataAt) return; // disconnected or switched sheets while this was on its way
-      if (!j.ok) throw new Error(sheetSaid(j));
+      if (!j.ok) { if (Array.isArray(j.sheetIssues)) { sheetIssues(j); persist(); } throw new Error(sheetSaid(j)); }
       // a change the sheet couldn't save for a passing reason (retry) goes back in the queue. It's only given up on once
       // it has failed a few times over several hours, so a Google hiccup (which can last a while, with a few things
       // logged during it) never loses anything; changes the sheet turned down are dropped (the sheet's copy comes back
@@ -171,6 +172,8 @@
       S.data.since = rej.length && !j.full ? 0 : j.now; S.data.me = j.person; S.data.summary = j.partnerSummary;
       // (your bank's accounts not matched in Budgie, from the sheet's saved bank status, so Home can say so straight away)
       if (Array.isArray(j.bankLoose)) S.data.bankLoose = j.bankLoose; else delete S.data.bankLoose;
+      // (what in the sheet needs putting right by hand, a row pasted in twice say: Home's Needs you says so)
+      sheetIssues(j);
       S.newVersion = j.engine && newer(j.engine, B.VERSION) ? j.engine : null; // only when the sheet is ahead of this phone
       // when the sheet's code is updated, fetch everything once: it may now send things it didn't before (new tabs, say)
       var upgraded = !!(j.engine && S.data.serverEngine !== j.engine && !j.full); if (j.engine) S.data.serverEngine = j.engine;

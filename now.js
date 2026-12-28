@@ -245,6 +245,10 @@
           loose = bankAccs.filter(function (x) { return (x.mappedTo === null || x.mappedTo === undefined) && x.extId !== primary && Math.abs(+x.balance || 0) >= 1; });
         } else loose = (S.data && Array.isArray(S.data.bankLoose) && S.data.bankLoose) || [];
         if (!S.prefs.demo) loose.forEach(function (x) { items.push(["<b>" + E(x.name) + "</b> (" + M(Math.abs(+x.balance)) + ") is at your bank but not in Budgie", "go", "bank", "Match"]); });
+        // (something in the Google Sheet itself to put right by hand, a row pasted in twice say: one line, and the sheet says
+        // what each one is and what to do)
+        var fixes = (S.data && Array.isArray(S.data.sheetIssues) && S.data.sheetIssues) || [];
+        if (fixes.length && !S.prefs.demo) items.push(["<b>Your Google Sheet</b> has " + (fixes.length === 1 ? "one thing" : fixes.length + " things") + " to put right", "nSheetFix", "", "See"]);
         // (an IOU paid back a few pennies over, the last standing order at the usual amount say: what's to give back, once,
         // with a tap for when it's done, as Money owed says)
         (B.loans ? B.loans(d, p, today()) : []).forEach(function (l) {
@@ -568,6 +572,11 @@
           // (when it's short, the line under says what to do, not the same figure again)
           (pc.short ? (list.length ? "Make " + (list.length === 1 ? "it" : "them") + " first, then spend less until payday" : "No move can fix it. Spend less until payday") : "So every " + pw() + " has what it needs until payday") + "</span></button>";
       }
+      ACT.nSheetFix = function () {
+        var fixes = (S.data && Array.isArray(S.data.sheetIssues) && S.data.sheetIssues) || [];
+        A.openSheet("<h2>Your Google Sheet</h2>" + (fixes.length ? fixes.map(function (x) { return '<p class="n-quiet">' + E(x.text) + "</p>"; }).join("") : '<p class="n-quiet">Nothing to put right.</p>') +
+          '<div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
       ACT.nMoves = function (v) { var pc = check(), d = db(); var c = movesCard(pc, d, true, v === "all"); A.openSheet(c || '<h2>No moves</h2><p class="n-quiet">Every ' + E(pw()) + ' has what it needs.</p><div class="two fit" style="margin-top:10px">' + btn("Close", "sheetclose", "", "ghost") + "</div>"); };
       // one area: a chart of spending so far against an even pace and the most there is, and its payments
       ACT.nArea = function (id) {

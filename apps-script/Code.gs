@@ -228,6 +228,7 @@ function handle_(b) {
     } finally { lock.releaseLock(); locked = false; }
     var out = app ? appSync_(me, app, b.since || "", !!b.full, snap) : sync_(me, b.since || "", !!b.full, snap);
     out.applied = applied; out.rejected = rejected; out.keyType = keyType;
+    if (!app) { try { out.sheetIssues = sheetIssues_(me); } catch (x) { out.sheetIssues = []; } }
     if (applied.length) { try { queueBudgetViews_(); } catch (x) { out.viewError = String(x); } }
     return json_(out);
   } catch (err) {
@@ -343,13 +344,41 @@ function out_(v) { return v instanceof Date ? Utilities.formatDate(v, tz_(), "yy
 function readTable_(t) {
   if (CACHE_[t]) return CACHE_[t];
   var sh = ss_().getSheetByName(t); if (!sh) return {head: [], rows: [], sheet: null};
-  var vals = sh.getDataRange().getValues(), head = (vals[0] || []).map(String), rows = [];
+  var vals = sh.getDataRange().getValues(), head = (vals[0] || []).map(String), rows = [], seen = Object.create(null), dupes = [];
   for (var r = 1; r < vals.length; r++) {
     var o = {_row: r + 1}, any = false;
     for (var c = 0; c < head.length; c++) { if (!head[c]) continue; var v = out_(vals[r][c]); o[head[c]] = v; if (v !== "" && v !== null) any = true; }
-    if (any) rows.push(o);
+    if (!any) continue;
+    // A row typed or pasted into the sheet with an id another row of the tab already has (a row copied to make a
+    // similar one, say) is left out, here and so everywhere: the first one is the row. Otherwise the sheet's emails and
+    // partner tab counted both, each phone kept whichever came last, and a change from a phone went to the first, so
+    // money was counted twice in one place and once in another. It's left in the sheet as it is, and the person it
+    // belongs to is told (sheetIssues_)
+    var id = t === "meta" || o.id === undefined || o.id === null ? "" : String(o.id).trim();
+    if (id && seen[id]) { dupes.push({id: id, row: r + 1, first: seen[id]._row, r: o}); continue; }
+    if (id) seen[id] = o;
+    rows.push(o);
   }
-  CACHE_[t] = {head: head, rows: rows, sheet: sh}; return CACHE_[t];
+  CACHE_[t] = {head: head, rows: rows, sheet: sh, dupes: dupes}; return CACHE_[t];
+}
+// ---------- what the sheet needs putting right (typed or pasted in by hand) ----------
+// In plain words, each with what to do, for the phone's Needs you (sync_ sends them). Only the person a row belongs to
+// hears about it (or both of you, for a shared row), so nothing says your partner has private rows.
+var SHEET_ISSUES_MAX_ = 12;
+function colName_(i) { var s = ""; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function issueOwners_(t, r) { try { return owner_(t, r); } catch (e) { return []; } }
+function sheetIssues_(me) {
+  var out = [], mine = function (t, r) { var o = issueOwners_(t, r); return o === null || o.indexOf(me) >= 0; };
+  Object.keys(SCHEMA).forEach(function (t) {
+    if (t === "meta") return;
+    var tab = readTable_(t);
+    (tab.dupes || []).forEach(function (d) {
+      var first = index_(t)[d.id] || {};
+      if (!mine(t, d.r) && !mine(t, first)) return;
+      out.push({tab: t, row: d.row, kind: "id", text: "Rows " + d.first + " and " + d.row + " of the " + t + " tab have the same id, \u201c" + d.id + "\u201d. Budgie only counts row " + d.first + ". If row " + d.row + " is a different one, give it a new id (any text no other row uses). If it's a copy, delete row " + d.row + "."});
+    });
+  });
+  return out.slice(0, SHEET_ISSUES_MAX_);
 }
 function allTables_() { var t = {}; Object.keys(SCHEMA).forEach(function (k) { t[k] = readTable_(k).rows.map(strip_); }); return t; }
 // rows by id, built once per read of a tab (the first row wins if an id is ever repeated). It has no built-in keys,
