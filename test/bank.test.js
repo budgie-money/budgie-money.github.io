@@ -409,7 +409,7 @@ const grow = (G, t) => { G.c.CACHE_ = {}; return G.c.readTable_(t).rows; };
   ]});
   ok("S4: Sophie can't take Ethan's ids (her own change still saves)", sq.ok && sq.rejected.map(x => x.i).join() === "0,1,2,3,4" && sq.applied.map(x => x.id).join() === "x-e-2026-12-01-skip", sq.rejected);
   // (someone else's ids get the same answer as their rows do, so the answer never says whether something of theirs exists)
-  ok("S4: the reasons say why", /can't change that \(exceptions\)/.test(sq.rejected[0].error) && /can't change that \(settings\)/.test(sq.rejected[2].error) && /bank feed/.test(sq.rejected[3].error), sq.rejected);
+  ok("S4: the reasons say why", /can't change that change to one date/.test(sq.rejected[0].error) && /can't change that setting/.test(sq.rejected[2].error) && /bank feed/.test(sq.rejected[3].error), sq.rejected);
   // a squatted id typed straight into the sheet still doesn't stop Ethan's import
   const exSh = G.env.sheets.exceptions, exHead = exSh.getRange(1, 1, 1, exSh.getLastColumn()).getValues()[0];
   exSh.appendRow(exHead.map(h => ({id: "x-e-pay-2026-10-29-bank-ethan", item: "e", date: "2026-10-29", action: "amount", amount: 1})[h] ?? ""));
@@ -2758,6 +2758,41 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   // not a repayment earlier in the plan, nor more than a pound over
   G = bankEnv(mut()); readS(G, [sLast(201)]);
   ok("LAST: an amount that isn't the IOU's usual one isn't taken for its last repayment", !sets(G).some(r => /sfi-last/.test(r.bankId) && r.loan === "sofa"), sets(G));
+}
+// ================= round 2 sweep 2: every one of Ethan's rows, changed and deleted with Sophie's key =================
+// Nothing of his changes, and what the phone is told is in plain words (no tab or column names, no person ids)
+{
+  NOW = RealDate.parse("2026-12-16T12:00:00Z");
+  const G = bankEnv(t => {
+    t.transactions.push({id: "e-priv-tx", date: "2026-12-10", person: "ethan", amount: 33.33, budget: "e-fun", account: "e-main", note: "Private shop", source: "app"});
+    t.moves.push({id: "e-priv-mv", date: "2026-12-10", person: "ethan", from: "e-main", to: "e-car", amount: 77.77, key: "bank:x"});
+    t.settings.push({id: "ethan:bank.rule.privateshop", person: "ethan", key: "bank.rule.privateshop", value: "e-fun"});
+    t.gifts = [{id: "e-gift", person: "ethan", name: "A gift", occasion: "Birthday", date: "2027-01-01", limit: 50}];
+    t.cooldown = [{id: "e-cool", person: "ethan", name: "A thing", price: 99, source: "e-fun", days: 7, date: "2026-12-10", status: "cooling"}];
+    t.challenges = [{id: "e-chal", person: "ethan", date: "2026-12-10", key: "pay:x", amount: 5, note: "Why", status: "open"}];
+    t.valuations.push({id: "e-val-priv", account: "e-car", date: "2026-12-10", amount: 1234.56});
+    t.amounts.push({id: "e-amt-priv", item: "e-phone", start: "2026-12-01", amount: 25});
+    t.exceptions.push({id: "x-e-phone-2026-12-05-skip", item: "e-phone", date: "2026-12-05", action: "skip"});
+    t.settlements.push({id: "set-sx", date: "2026-12-10", from: "sophie", to: "ethan", amount: 12, key: ""});
+  });
+  const tabs = ["people", "accounts", "income", "bills", "budgets", "transfers", "transactions", "moves", "settlements", "valuations", "amounts", "exceptions", "settings", "gifts", "cooldown", "challenges"];
+  const his = r => ["person", "owner"].some(k => r[k] === "ethan") || (r.id === "ethan") || (r.account && /^e-/.test(r.account) && r.amount !== undefined && !r.person) || (r.item && /^e-/.test(r.item)) || (r.from === "ethan" && r.to === "sophie");
+  G.call({key: G.kS, full: true});   // (the first sync dates the rows the test put in the sheet)
+  const plainRows = t => JSON.stringify(grow(G, t).filter(his).map(r => { const o = Object.assign({}, r); delete o.updated; delete o.by; return o; }));
+  const before = {}; tabs.forEach(t => before[t] = plainRows(t));
+  const errors = [];
+  tabs.forEach(t => grow(G, t).filter(his).forEach(r => {
+    const row = Object.assign({}, r, {note: "changed", name: "changed", amount: 1, value: "changed"}); delete row._row;
+    [G.call({key: G.kS, ops: [{op: "put", table: t, row: row}]}), G.call({key: G.kS, ops: [{op: "delete", table: t, id: r.id}]})].forEach(j => (j.rejected || []).forEach(x => errors.push(x.error)));
+  }));
+  // and new rows that name his accounts
+  [{table: "transactions", row: {id: "t-r2-a", date: "2026-12-12", person: "sophie", amount: 5, account: "e-main", note: "x"}}, {table: "settlements", row: {id: "set-r2-b", date: "2026-12-12", from: "ethan", to: "sophie", amount: 5, fromAccount: "e-main"}}, {table: "nope", row: {id: "z"}}, {table: "meta", row: {id: "z"}}].forEach(op => (G.call({key: G.kS, ops: [Object.assign({op: "put"}, op)]}).rejected || []).forEach(x => errors.push(x.error)));
+  ok("PLAIN: nothing of Ethan's changes with Sophie's key, whatever she sends", tabs.every(t => before[t] === plainRows(t)), tabs.filter(t => before[t] !== plainRows(t)));
+  const internal = /\((people|accounts|income|bills|budgets|transfers|transactions|moves|settlements|valuations|amounts|exceptions|settings|gifts|cooldown|challenges|account|fromAccount|toAccount|creditAccount|from|to|meta|note)\)|\bnope\b|\bmeta\b/;
+  ok("PLAIN: every refusal is in plain words, with no tab or column names", errors.length > 20 && !errors.some(e => internal.test(e)), [...new Set(errors)].filter(e => internal.test(e)));
+  ok("PLAIN: and says what it was", errors.some(e => /You can't change that payment$/.test(e)) && errors.some(e => /You can't change that bill$/.test(e)) && errors.some(e => /isn't one of your accounts$/.test(e)), [...new Set(errors)]);
+  const rl = G.call({key: G.kS, action: "settle.retag", id: "set-sx", as: "loan", loan: "nope"}), rs = G.call({key: G.kS, action: "settle.retag", id: "set-sx", as: "shop", tx: "e-priv-tx"});
+  ok("PLAIN: putting a payment right names people, not their ids", /Sophie owes Ethan/.test(rl.error) && /payment Ethan made/.test(rs.error) && !/\b(ethan|sophie)\b/.test(rl.error + rs.error), [rl.error, rs.error]);
 }
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

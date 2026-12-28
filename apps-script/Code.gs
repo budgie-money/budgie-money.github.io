@@ -269,7 +269,7 @@ function settleRetag_(me, b) {
   }
   if (b.as === "loan") {
     var l = db.byId[String(b.loan || "")];
-    if (!l || db.loans.indexOf(l) < 0 || l.lender !== s.to || l.borrower !== s.from) return {ok: false, error: "That IOU isn't one " + s.from + " owes " + s.to};
+    if (!l || db.loans.indexOf(l) < 0 || l.lender !== s.to || l.borrower !== s.from) return {ok: false, error: "Choose an IOU " + ((byId_("people", s.from) || {}).name || "they") + " owes " + ((byId_("people", s.to) || {}).name || "the other")};
     var plan = (Budgie.loans(db, l.lender, today).filter(function (x) { return x.id === l.id; })[0] || {}).plan || [], due = plan.filter(function (r) { return !r.paid && r.amount > 0.004; })[0];
     row.loan = l.id; row.key = due && due.key ? due.key : "loan:" + l.id + ":" + date; row.note = l.name || "IOU";
     put("settlements", row);
@@ -279,7 +279,7 @@ function settleRetag_(me, b) {
     var x = byId_("transactions", String(b.tx || ""));
     // (only one the caller can see in Budgie: their partner's private payment can't be split, and so shown to them,
     // with a guessed or remembered id. The refusal is the same as for one that isn't there, so it says nothing either)
-    if (!x || toBoolCell_(x.deleted) || x.person !== s.to || (x.person !== me && !canSee_(me, "transactions", x, sharingOf_(x.person)))) return {ok: false, error: "Choose a payment " + s.to + " made"};
+    if (!x || toBoolCell_(x.deleted) || x.person !== s.to || (x.person !== me && !canSee_(me, "transactions", x, sharingOf_(x.person)))) return {ok: false, error: "Choose a payment " + ((byId_("people", s.to) || {}).name || "they") + " made"};
     if (!(+x.amount > amt + 0.004)) return {ok: false, error: "Their part has to be less than the payment"};
     var sid = "part-" + String(x.id).replace(/[^A-Za-z0-9_-]/g, "").slice(-40), who = byId_("people", s.from) || {};
     put("splits", {id: sid, name: (x.note || "A payment") + " (" + (who.name || s.from) + " paid " + money(amt) + ")", shares: s.from + "=" + amt, notes: "Their part of one payment, put right in Budgie", deleted: ""});
@@ -467,6 +467,13 @@ function cell_(v) {
   if (/^[=+\-@']/.test(t)) return "'" + v;
   return CELL_CONVERTS_.some(function (re) { return re.test(v); }) ? "'" + v : v;
 }
+// A change turned down is shown on the phone ("The sheet turned down a change: …"), so it's in plain words, never a
+// tab's or a column's name. It's the same for a row that's there and one that isn't, so it never says which.
+var CANT_WORDS_ = {people: "person", accounts: "account", income: "money coming in", bills: "bill", budgets: "budget", splits: "way of sharing", transfers: "regular payment",
+  transactions: "payment", moves: "move", settlements: "payment between you", loans: "IOU", loanItems: "part of an IOU", goals: "goal", valuations: "balance", amounts: "change of amount",
+  exceptions: "change to one date", settings: "setting", gifts: "gift idea", cooldown: "thing you parked", challenges: "question about a move"};
+function cantWords_(t) { return "You can't change that " + (own_(CANT_WORDS_, t) || "row"); }
+var SIDE_WORDS_ = {fromAccount: " (where the money comes from)", toAccount: " (where the money goes)", creditAccount: " (the credit account)", from: " (where the money comes from)", to: " (where the money goes)"};
 // what only the server may change on a row the bank wrote or linked (a phone that's behind can't undo it)
 var BANK_OWNED_ = ["amount", "date", "bankId", "deleted", "account", "from", "to", "person", "source", "key"];
 function isBankRow_(t, r) { return !!r && ((t === "transactions" && !!r.bankId) || ((t === "moves" || t === "valuations" || t === "settlements") && /^bk-/.test(String(r.id)))); }
@@ -479,22 +486,22 @@ function exceptionIdOk_(id, item) {
 function applyOne_(me, op, now, by, opts) {
   opts = opts || {};
   var t = op.table, sys = !!opts.sys, app = opts.app || "";
-  if (!own_(SCHEMA, t)) throw refuse_("Unknown table " + t);
-  if (SERVER_ONLY[t]) throw refuse_("The sheet fills in " + t + " itself");
+  if (!own_(SCHEMA, t)) throw refuse_("Budgie doesn't know that kind of change. Update Budgie and try again.");
+  if (SERVER_ONLY[t]) throw refuse_("The sheet fills that in itself");
   if (app) appAllowed_(app, me, t, op);
   var src = op.row || op.fields || {};
   var id = op.id || src.id || (t === "settings" && op.op !== "delete" && src.person && src.key ? src.person + ":" + src.key : ""); if (!id) throw refuse_("Missing id");
   id = String(id);
   // a cell holds at most 50,000 characters: anything longer is turned down now, rather than failing like a
   // hiccup and holding up everything after it
-  if (!sys) for (var lk in src) if (typeof src[lk] === "string" && src[lk].length > 45000) throw refuse_("That's too long to save (" + lk + ")");
+  if (!sys) for (var lk in src) if (typeof src[lk] === "string" && src[lk].length > 45000) throw refuse_(lk === "note" || lk === "notes" ? "That note is too long to save" : lk === "name" ? "That name is too long to save" : "That's too long to save");
   var tab = readTable_(t), sh = tab.sheet || ensureTab_(ss_(), t);
   var existing = byId_(t, id);
   var oldReceipt = t === "transactions" && existing ? {billId: existing.billId, billDate: existing.billDate, source: existing.bankId || "manual:" + id} : null;
   var row = existing ? strip_(existing) : {};
   // the other one's rows are turned away in the same words whether they're there or not, so a refusal never tells you
   // about something private of theirs (that they have a bank rule for a shop, or changed a bill on a date)
-  var cant = function () { return refuse_("You can't change that (" + t + ")"); };
+  var cant = function () { return refuse_(cantWords_(t)); };
   if (!sys && !app) {
     if (t === "settings" && id.indexOf(String(me) + ":") !== 0) throw cant();
     if (existing) { var was = writers_(t, existing); if (was !== null && was.indexOf(me) < 0) throw cant(); }
@@ -676,15 +683,15 @@ function applyOne_(me, op, now, by, opts) {
       var v = row[k]; if (v === undefined || v === null || v === "") return;
       var acc = byId_("accounts", String(v)), whose = String(row[sides[k]] || "");
       var name = (byId_("people", whose) || {}).name || whose;
-      if (!acc || acc.owner !== whose) throw refuse_(whose === String(me) ? "That isn't one of your accounts (" + k + ")" : name ? "That account isn't " + name + "'s (" + k + ")" : "That account isn't theirs (" + k + ")");
+      if (!acc || acc.owner !== whose) throw refuse_((whose === String(me) ? "That isn't one of your accounts" : name ? "That account isn't " + name + "'s" : "That account isn't theirs") + (SIDE_WORDS_[k] || ""));
       // and only they can say which of their accounts money came out of (a row the other one made keeps what it had)
-      if ((ACCOUNT_OUT_[t] || {})[k] && whose !== String(me) && !(existing && String(existing[k] === undefined || existing[k] === null ? "" : existing[k]) === String(v))) throw refuse_("Only " + name + " can say which of their accounts it came from (" + k + ")");
+      if ((ACCOUNT_OUT_[t] || {})[k] && whose !== String(me) && !(existing && String(existing[k] === undefined || existing[k] === null ? "" : existing[k]) === String(v))) throw refuse_("Only " + name + " can say which of their accounts it came from");
     });
   }
   if (!sys) {
     var who = writers_(t, row);
-    if (who !== null && who.indexOf(me) < 0) throw refuse_("You can't change that (" + t + ")");
-    if (existing) { var ow = writers_(t, existing); if (ow !== null && ow.indexOf(me) < 0) throw refuse_("You can't change that (" + t + ")"); }
+    if (who !== null && who.indexOf(me) < 0) throw refuse_(cantWords_(t));
+    if (existing) { var ow = writers_(t, existing); if (ow !== null && ow.indexOf(me) < 0) throw refuse_(cantWords_(t)); }
   }
   row.updated = now; row.by = by || me;
   // a bank row the bank feed (or the sheet) took off keeps saying so whatever a phone changes on it, so a phone can
