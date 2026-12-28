@@ -867,14 +867,10 @@
           to = state.period.next,
           rows = d.transactions
             .filter(function (x) {
-              var other = d.byId[x.budget],
-                same =
+              var same =
                   x.person === p
                     ? x.budget === budget.id
-                    : !!x.split &&
-                      other &&
-                      String(other.name).toLowerCase() ===
-                        String(budget.name).toLowerCase(),
+                    : !!x.split && B.sameBudget(d, budget, x),
                 date = x.refundDate || x.date;
               return (
                 same &&

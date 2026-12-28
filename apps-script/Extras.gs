@@ -111,7 +111,7 @@ function exSpent_(db, p, b, from, to) {
   var t = 0;
   db.transactions.forEach(function (x) {
     if (x.date < from || x.date > to) return;
-    var tb = db.byId[x.budget], same = x.budget === b.id || (!!tb && tb.person !== b.person && String(tb.name).toLowerCase() === String(b.name).toLowerCase());
+    var same = Budgie.sameBudget(db, b, x);
     if (same) t += Budgie.myShare(db, p, x);
   });
   return Budgie.round(t);

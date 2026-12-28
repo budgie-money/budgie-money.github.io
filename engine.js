@@ -610,10 +610,16 @@
     var rules = spareRules(db, p, per.start);
     return db.budgets.filter(function (b) { return b.person === p && activeIn(b, per) && !(rules && per.start >= (rules.replaceFrom || rules.since) && b.mode === "remainder" && savingKind(db, b.account)); });
   }
+  // a payment counts in its own budget, and your partner's split payment in your budget of the same name. When you have
+  // two budgets of that name running in the same pay month (an old Food ending as a new one starts, say), only the first
+  // of them has it: your share is counted once
   function sameBudget(db, b, txn) {
     if (txn.budget === b.id) return true;
-    var tb = db.byId[txn.budget];
-    return !!tb && tb.person !== b.person && String(tb.name).toLowerCase() === String(b.name).toLowerCase();
+    var tb = db.byId[txn.budget], nm = String(b.name).toLowerCase();
+    if (!tb || tb.person === b.person || String(tb.name).toLowerCase() !== nm) return false;
+    var per = periodAt(db, b.person, txn.refundDate || txn.date);
+    var first = memo(db, "same|" + b.person + "|" + nm + "|" + per.start, function () { var hit = budgetsOf(db, b.person, per).filter(function (x) { return isSpend(db, x) && String(x.name).toLowerCase() === nm; })[0]; return hit ? hit.id : ""; });
+    return !first || first === b.id;
   }
   // my share of a logged payment, to the penny as between() settles it: the share of the one who didn't pay is
   // rounded, and the one who paid has the rest (so the two shares add up to what was paid, and to what's settled)
@@ -3648,7 +3654,7 @@
     VERSION: VERSION, TABLES: TABLES, shareMade: shareMade, dailyAllowances:dailyAllowances, planningRule:planningRule, confirmedLisa:confirmedLisa, purchaseCheck:purchaseCheck, cooldown: cooldown, coolState: coolState, coolSources: coolSources, coolDays: coolDays, coolKeep: coolKeep, financeQuote:financeQuote, goalScenario:goalScenario, reconcile:reconcile,
     load: load, byBalance: byBalance, partsOf: partsOf, working: working, payPending: payPending, payUnseen: payUnseen, occurrences: occurrences, occurrencesAll: occurrencesAll, outgoings: outgoings, scheduleDates: scheduleDates, isWorkingDay: isWorkingDay, bankHolidays: bankHolidays,
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
-    budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
+    budgetState: budgetState, sameBudget: sameBudget, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
     bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
     spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, fastAreas: fastAreas, typicalPayment: typicalPayment, lentFor: lentFor, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,

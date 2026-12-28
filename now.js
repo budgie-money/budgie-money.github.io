@@ -595,7 +595,7 @@
           '<div class="n-axis"><span>' + E(day(per.start)) + "</span><span>" + E(day(B.addDays(per.next, -1))) + "</span></div>";
         // (its payments as the area counts them: your share of a split one, and your partner's split payments into it too,
         // so the list adds up to what's spent)
-        var bud = function (t0) { if (t0.budget === id) return true; var tb = d.byId[t0.budget]; return !!tb && tb.person !== b.person && String(tb.name).toLowerCase() === String(b.name).toLowerCase(); };
+        var bud = function (t0) { return B.sameBudget(d, b, t0); };
         var pays = d.transactions.filter(function (t0) { return !t0.deleted && !t0.partOf && bud(t0) && t0.date >= per.start && t0.date < per.next && Math.abs(share(d, p, t0)) > 0.004; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
         // (every payment this pay month can be seen: the first eight, then the rest in one tap, under what's spent in all)
         var shown = all ? pays : pays.slice(0, 8);

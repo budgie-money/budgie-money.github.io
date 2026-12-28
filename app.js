@@ -909,7 +909,7 @@
   SCREENS.payments = function (pp) {
     var d = db(), p = me(), per = B.periodAt(d, p, pp.start || todayIso()), bud = pp.budget ? d.byId[pp.budget] : null;
     // (your share of a split payment your partner made counts against your budget too, so it's listed, but it's theirs to change)
-    var theirs = function (x) { var tb = d.byId[x.budget]; return x.person !== p && !!x.split && (!bud || (!!tb && tb.person !== bud.person && String(tb.name).toLowerCase() === String(bud.name).toLowerCase())); };
+    var theirs = function (x) { return x.person !== p && !!x.split && (!bud || B.sameBudget(d, bud, x)); };
     var list = d.transactions.filter(function (x) { return (x.person === p ? !bud || x.budget === bud.id : theirs(x)) && x.date >= per.start && x.date < per.next; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (+b.updated || 0) - (+a.updated || 0); });
     var amt = function (x) { return x.person === p ? +x.amount || 0 : B.myShare(d, p, x); };
