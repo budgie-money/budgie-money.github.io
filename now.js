@@ -687,7 +687,8 @@
 
       // ---------- Plan ----------
       V.plan = function () {
-        var d = db(), p = me(), pc = check(), per = pc.period, nx = B.nextPeriod(d, p, per), pl = B.planFor(d, p, nx), html = "";
+        // (waiting for today's pay: today's payday is the one to show, not the one after it)
+        var d = db(), p = me(), pc = check(), per = pc.period, nx = pc.waiting ? per : B.nextPeriod(d, p, per), pl = B.planFor(d, p, nx), html = "";
         // payday: where the next pay goes
         // (what comes in first, your partner's shares and repayments as well as pay, so it adds up to what goes out)
         var groups = {}, order = [];
@@ -696,7 +697,7 @@
           var k = l.kind === "in" ? "Coming in" : l.kind === "bill" ? "Bills" : l.kind === "spend" ? "To spend" : "Saving";
           if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(l);
         });
-        html += '<h2 class="n-h">Next payday</h2><p>' + E(day(per.next, true)) + ". On the day, Home shows the moves to make.</p>";
+        html += pc.waiting ? '<h2 class="n-h">This payday</h2><p>' + E(day(per.start, true)) + ". When the pay lands, Home shows the moves to make.</p>" : '<h2 class="n-h">Next payday</h2><p>' + E(day(per.next, true)) + ". On the day, Home shows the moves to make.</p>";
         html += A.card(["Coming in", "Bills", "To spend", "Saving"].filter(function (k) { return groups[k]; }).map(function (k) {
           var tot = groups[k].reduce(function (s, l) { return s + l.amount; }, 0);
           return '<table class="n-ledger"><tr class="tot"><td>' + k + "</td><td>" + M(tot) + "</td></tr>" + groups[k].slice(0, 30).map(function (l) { return "<tr><td>" + E(l.name) + "</td><td>" + M(l.amount) + "</td></tr>"; }).join("") + "</table>";
