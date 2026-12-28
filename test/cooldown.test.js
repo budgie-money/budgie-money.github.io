@@ -102,4 +102,21 @@ const get = (v, id) => v.items.find(x => x.id === id);
   const tabs = B.load(c.allTables_(), "2026-11-09");
   eq(B.cooldown(tabs, "ethan", "2026-11-09").notSpent, 60, "the engine reads it back from the sheet");
 }
+// from savings, and from next month: what Pots says, not the classic To do. Every pot is as Pots wants it (read by the
+// bank), so Pots asks for nothing from the emergency pot, though the classic To do still lists a move out of all of it
+{
+  const D = "2026-12-04", t = fixture(); t.loans = [];
+  t.valuations.push({id: "bk-e-main-0", account: "e-main", date: "2026-12-03", amount: 6000, updated: 1}, {id: "bk-e-bills-0", account: "e-bills", date: "2026-12-03", amount: 2000, updated: 1});
+  let db = B.load(t, D); const p0 = B.potCheck(db, "ethan", D), want = {};
+  p0.accounts.forEach(a => want[a.id] = a.has); p0.moves.forEach(m => { want[m.from] = B.round(want[m.from] - m.amount); want[m.to] = B.round(want[m.to] + m.amount); });
+  const keep = B.round(p0.accounts.find(a => a.id === "e-main").need + 5);
+  Object.keys(want).forEach((a, i) => { if (/isa/.test(a)) return; t.valuations.push({id: "bk-" + a + "-" + D, account: a, date: D, amount: a === "e-main" ? keep : want[a], updated: 10 + i}); });
+  t.cooldown = [row("s", {price: 300, source: "e-emergency"}), row("n", {price: 4, source: "next", date: "2026-11-01"})];
+  db = B.load(t, D); const pc = B.potCheck(db, "ethan", D), v = B.cooldown(db, "ethan", D);
+  ok(!pc.short && !pc.moves.some(m => m.from === "e-emergency"), "Pots asks for nothing from the emergency pot");
+  ok(B.todo(db, "ethan", D).some(i => i.type === "move" && i.from === "e-emergency"), "though the classic To do lists a move out of it");
+  eq(get(v, "s").has, 400, "so all of the emergency pot's £400 is free for it");
+  eq(get(v, "s").state, "ready", "and it's ready");
+  eq(get(v, "n").has, pc.spare, "next month: what Main has spare once Pots' moves are made");
+}
 console.log("All " + n + " cooldown checks passed.");

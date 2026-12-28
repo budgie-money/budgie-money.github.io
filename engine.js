@@ -3123,8 +3123,9 @@
     // (after payday it still has to fit: what's free to spend, money for bills and budgets kept back)
     if (src === "next") { r.kind = "next"; r.sourceName = "Next month"; r.payday = periodAt(db, p, from).next; if (date >= r.payday) {
       // (only what's free beyond what the budgets still have left: the month's food money isn't spare for it)
-      var tdN = today(db, p, date), leftN = 0; tdN.tiles.forEach(function (tl) { if ((tl.day !== null || tl.mode === "oneoff") && tl.left > 0) leftN += tl.left; });
-      r.has = round(Math.max(0, tdN.cashFree - leftN)); r.afford = r.has >= price - 0.004; } }
+      // (as Pots has it, when its moves cover everything until payday: what Main has spare once they're made)
+      var pcN = potCheck(db, p, date), tdN = today(db, p, date), leftN = 0; tdN.tiles.forEach(function (tl) { if ((tl.day !== null || tl.mode === "oneoff") && tl.left > 0) leftN += tl.left; });
+      r.has = !pcN.waiting && !(pcN.short > 0.004) ? round(Math.max(0, pcN.spare || 0)) : round(Math.max(0, tdN.cashFree - leftN)); r.afford = r.has >= price - 0.004; } }
     else if (bud && bud.person === p) {
       r.kind = "budget"; r.sourceName = bud.name;
       var c = price > 0 ? purchaseCheck(db, p, date, bud.id, price) : null;
@@ -3134,9 +3135,14 @@
     } else if (acc && acc.owner === p && coolSavings(db, p).indexOf(acc) >= 0) {
       // (what's free in it: less the cover payday still has to take from it, what To do moves out of it, and its own
       // payments before payday)
-      var perC = periodAt(db, p, date), out = 0, pdC = perC.pay ? payday(db, p, perC) : null;
-      if (pdC && pdC.cover && pdC.cover.from === acc.id) out += Math.max(0, pdC.cover.amount - ticked(db, p, pdC.cover.key || ""));
-      todo(db, p, date).forEach(function (it) { if (it.type === "move" && it.from === acc.id && !(pdC && pdC.cover && it.key === pdC.cover.key)) out += Math.max(0, +it.amount || 0); });
+      // (the moves out of it are the ones Pots asks for, as Home says what savings can cover; before the pay is in, the
+      // payday plan's)
+      var perC = periodAt(db, p, date), out = 0, pcC = potCheck(db, p, date), pdC = perC.pay && pcC.waiting ? payday(db, p, perC) : null;
+      if (!pcC.waiting) pcC.moves.forEach(function (m) { if (m.from === acc.id) out += m.amount; });
+      else {
+        if (pdC && pdC.cover && pdC.cover.from === acc.id) out += Math.max(0, pdC.cover.amount - ticked(db, p, pdC.cover.key || ""));
+        todo(db, p, date).forEach(function (it) { if (it.type === "move" && it.from === acc.id && !(pdC && pdC.cover && it.key === pdC.cover.key)) out += Math.max(0, +it.amount || 0); });
+      }
       flows(db, date, addDays(perC.next, -1)).forEach(function (f) { if (f.account === acc.id && f.amount < 0) out -= f.amount; });
       // (and the money it keeps for spending pots: that's their budgets' money)
       out += (today(db, p, date).heldUsed || {})[acc.id] || 0;
