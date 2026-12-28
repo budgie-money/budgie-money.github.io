@@ -2209,8 +2209,18 @@
   function owedBy(db, p, from, until) {
     var now = owedAt(db, p, from); if (!(until > from)) return Math.max(0, -now);
     var ix = owedIndex(db, p); if (until >= ix.hz) return Math.max(0, -now);
-    var part = function (d) { return ix.month.cum[lowerBound(ix.month.dates, d.slice(0, 8) + "01")]; };
-    return round(Math.max(0, -(now + part(until) - part(from))));
+    var part = function (d) { return ix.month.cum[lowerBound(ix.month.dates, d.slice(0, 8) + "01")]; }, back = 0;
+    // (a shared bill moved past today by a weekend, scheduled on or before today, is left out of the running totals until
+    // its day, as between() has it today: for a later day it's one of its month's bills, so it's counted here)
+    var q = partnerOf(db, p), lo = from.slice(0, 8) + "01", hi = until.slice(0, 8) + "01";
+    if (db.today && q) db.bills.forEach(function (b) {
+      if (!b.split || (b.person !== p && b.person !== q)) return;
+      occurrences(db, b, addDays(db.today, -14), addDays(db.today, 15)).forEach(function (o) {
+        var sc = o.sched || o.date; if (!(o.date > db.today && sc <= db.today && sc >= lo && sc < hi)) return;
+        back += (b.person === p ? 1 : -1) * round(shareOf(db, b.split, b.person === p ? q : p, o.amount, b.person, o.date));
+      });
+    });
+    return round(Math.max(0, -(now + part(until) - part(from) + back)));
   }
 
   // ---------- today ----------

@@ -135,5 +135,16 @@ const email = (fx, p, day) => { const c = sheet(fx); c.CACHE_ = {}; return c.exS
   ok("remainder cover: 'none' still means none", !(look(fx3).food.covered > 0.004), look(fx3).food);
 }
 
+// 6. What you'll owe by payday, across a shared bill moved by a weekend: the fixture's rent (15 November 2026 is a Sunday,
+// so it goes on Monday 16th) was left out of the projection on the Sunday itself, while Sophie's rent share for it (on the
+// 13th) was counted, so Ethan's Plan for the next payday said "Your share of shared bills, to Sophie £500.00" for a day.
+{
+  const fx = fixture();
+  ["2026-11-14", "2026-11-15", "2026-11-16"].forEach(day => {
+    const d = B.load(fx, day), nx = B.nextPeriod(d, "ethan", B.periodAt(d, "ethan", day)), pl = B.planFor(d, "ethan", nx);
+    ok("weekend: Ethan's next payday keeps nothing for Sophie (" + day + ")", !pl.lines.some(l => l.shares), pl.lines.filter(l => l.shares));
+  });
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);
