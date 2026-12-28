@@ -4,7 +4,7 @@
 // again and saved as one new set, never half old and half new, and the open app is told, so it can reload itself.
 // A broken saved copy (a file missing or spoiled) is put right the same way. VERSION changes with each release, so the
 // phone also notices a new Budgie as soon as it's published.
-const VERSION = "2.6.0";
+const VERSION = "2.7.0";
 const APP = "budgie-app-", FONTS = "budgie-fonts";
 const FILES = ["./index.html", "./boot.js", "./app.js", "./experience.js", "./clarity.js", "./trust.js", "./planning.js", "./cooldown.js", "./home.js", "./now.js", "./engine.js", "./demo.js", "./themes.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./maskable-512.png", "./icon.svg"];
 const URLS = FILES.map(f => new URL(f, self.location).href);
