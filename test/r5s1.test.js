@@ -232,5 +232,20 @@ const mv = pc => pc.moves.map(m => [m.from, m.to, m.amount]);
   ok("FBSAVE (keeping pot): the Savings pot covers Fun's £30, and the saving into it waits", JSON.stringify(mv(p0)) === JSON.stringify([["a-save", "a-main", 30]]) && !(m0.saved > 0) && !p0.accounts.find(r => r.id === "a-main").needs.some(n => n.kind === "save"), [mv(p0), m0 && m0.saved]);
 }
 
+// HALFWAY, spent: the first move made, and then Main's money spent (it's under). What's on its way only counts as far as
+// Main still has it, so the moves never take Main further under; the rest is said to be short. Before, the bills pot's
+// whole £900 was paid out of Main as if it were there.
+{
+  const t = tiny([{id: "a-main", name: "Main account", kind: "main", open: 0}, {id: "a-bills", name: "Bills pot", kind: "pot", open: 0}, {id: "a-rent", name: "Rent pot", kind: "saving", open: 900}], {
+    bills: [{id: "rent", person: "a", name: "Rent", amount: 900, account: "a-bills", unit: "month", on: "12", start: "2027-01-01"}]}, "2027-04-28");
+  t.settings.push({id: "hold", person: "a", key: "hold.a-bills", value: "a-rent"});
+  const ledger = {"a-main": 0, "a-bills": 0, "a-rent": 900}; banked(t, "2027-05-09", ledger);
+  const p0 = B.potCheck(B.load(t, "2027-05-09"), "a", "2027-05-09");
+  doMoves(t, "2027-05-09", {moves: [p0.moves[0]]}, ledger, true);
+  t.transactions.push({id: "bk-tv", bankId: "bk-tv", date: "2027-05-09", person: "a", amount: 1000, account: "a-main", note: "Television"}); ledger["a-main"] -= 1000; banked(t, "2027-05-10", ledger);
+  const p1 = B.potCheck(B.load(t, "2027-05-10"), "a", "2027-05-10"), main = ledger["a-main"], after = B.round(main + p1.moves.reduce((n, m) => n + (m.to === "a-main" ? m.amount : m.from === "a-main" ? -m.amount : 0), 0));
+  ok("HALFWAY (spent): Main is £100 under, and the moves don't take it further under", main === -100 && after >= -100 - 0.005 && p1.short > 0, [main, after, mv(p1), p1.short]);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "r5s1: All " + passes + " passed");
 process.exit(fails ? 1 : 0);
