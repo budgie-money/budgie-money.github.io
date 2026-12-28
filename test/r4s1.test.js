@@ -47,5 +47,20 @@ B.byBalance(true);
   ok("PAYGAP: tracking started in the gap: the opening pay month is the stretch", p2.start === "2026-12-24" && p2.next === "2027-03-25" && p2.opening, p2);
 }
 
+// SHORT0. Budgie 2: Home's shortfall is Pots' even when every area is used up. Before, with nothing left to spend, today()
+// kept its own cash model's figure (£5,100 here against Pots' £2,920), so the engine had two "short before payday" figures.
+{
+  const t = fixture(), day = "2027-01-04";
+  ["e-main", "e-bills", "e-food", "e-car", "e-emergency"].forEach((a, i) => t.valuations.push({id: "sh0-" + i, account: a, date: "2027-01-02", amount: a === "e-emergency" ? 100 : 0}));
+  [["e-food-b", "e-food", 900], ["e-fuel", "e-car", 400], ["e-fun", "e-main", 700]].forEach(([b, a, n], i) => t.transactions.push({id: "sh0-t" + i, date: "2027-01-03", person: "ethan", amount: n, budget: b, account: a}));
+  const db = B.load(t, day), pc = B.potCheck(db, "ethan", day), T = B.today(db, "ethan", day);
+  ok("SHORT0: every area is used up", T.tiles.every(x => x.left <= 0), T.tiles.map(x => [x.name, x.left]));
+  ok("SHORT0: Pots is short", pc.short > 100, pc.short);
+  ok("SHORT0: Home's shortfall is Pots'", T.short === pc.short && T.status === "Short", [T.short, pc.short, T.status]);
+  // (the old layout keeps its own model)
+  B.byBalance(false); const dbC = B.load(t, day), TC = B.today(dbC, "ethan", day); B.byBalance(true);
+  ok("SHORT0: the old layout is unchanged", TC.short === 3200, TC.short);
+}
+
 console.log(passes + " passed, " + fails + " failed");
 process.exit(fails ? 1 : 0);

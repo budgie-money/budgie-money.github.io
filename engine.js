@@ -2313,8 +2313,9 @@
     var cashRaw = cashFree;
     if (covT) { short = 0; if (leftSum > cashFree) cashFree = round(leftSum); }
     // (and when the pot check says it's short, that's the one figure: what's short comes off what's left to spend, no
-    // more and no less, so Home's "£X short before payday" and its "Left to spend" are one sum on both phones)
-    else if (db.byBalance && pcT && !pcT.waiting && pcT.short > 0.004 && leftSum > 0.004) { short = round(pcT.short); cashFree = cashRaw = round(Math.max(0, leftSum - short)); }
+    // more and no less, so Home's "£X short before payday" and its "Left to spend" are one sum on both phones; and with
+    // nothing left to spend at all, it's still Pots' figure)
+    else if (db.byBalance && pcT && !pcT.waiting && pcT.short > 0.004) { short = round(pcT.short); cashFree = cashRaw = round(Math.max(0, leftSum - short)); }
     if (leftSum > cashRaw + 0.004) {
       var cut = leftSum - cashRaw, remCut = Math.min(cut, remSum), restCut = cut - remCut, rest = leftSum - remSum;
       // (of the others, a budget whose own pot already has its money for it gives way last: what isn't there is first
