@@ -20,7 +20,8 @@
         return;
       }
       var oldToday = V.today, oldPartner = V.partner, oldMore = V.more;
-      V.oldtoday = oldToday;
+      // (the old home screen isn't one of Budgie 2's screens: its moves came from the old To do, so it asked for different
+      // moves from Home, and its "I've done these" saved them. The old layout, a tap away in More, still has it)
       // Money's Pots button opens the Pots tab: one list of what each pot has and needs, from the pot check, never the old
       // "should be … after To do" figures beside it (they come from the old To do, so the two disagreed)
       var oldCTab = ACT.cTab, oldMoney = V.money;
@@ -693,7 +694,7 @@
         ["Before you buy", "--k-bill", [["@nAffordOpen", "Can I afford it?", "A quick yes or no", "basket"], ["purchase", "Can I buy this?", "What it does to your goals", "spark"], ["cooldown", "Cooldown", "Wait before you buy", "cool"], ["gifts", "Gifts", "Christmas and birthdays", "gift"]]],
         ["Check-ups", "--k-in", [["checkin", "Weekly check-in", "Two minutes, once a week", "heart"], ["reconcile", "Monthly check", "Go over the pay month", "cal"], ["insights", "Insights", "How your spending is going", "chart"], ["debts", "Money owed", "Who owes what, and paying it back", "debt"]]],
         ["Budgie", "--accent", [["themes", "Look and colours", "Themes, any colour, text size", "@palette"], ["settings", "Settings", "Bills, pay, budgets and people", "gear"], ["ask", "Ask Claude", "Questions, and changes to Budgie", "spark"], ["@tour", "How it works", "A quick tour", "info"]]],
-        ["Older screens", "--muted", [["oldtoday", "The old home screen", "As it was before Budgie 2", "home"], ["@nLayout:classic", "Use the old layout", "Today, Money and Add as tabs", "grid"]]]
+        ["Older screens", "--muted", [["@nLayout:classic", "Use the old layout", "Today, Money and Add as tabs", "grid"]]]
       ];
       V.more = function () {
         return MORE.map(function (g) {
@@ -704,7 +705,6 @@
           return rows ? '<section class="n-group" style="--gc:var(' + g[1] + ')"><h2 class="n-h">' + E(g[0]) + "</h2>" + A.card(rows) + "</section>" : "";
         }).join("") + '<p class="n-quiet" style="text-align:center;margin:22px 0 8px">Budgie ' + E(B.VERSION) + "</p>";
       };
-      A.TITLES.oldtoday = function () { return ["Old home screen", "As it was before Budgie 2"]; };
 
       // ---------- How it works: a short tour of these screens (the old one is about the old layout's screens) ----------
       if (A.tour) A.tour(function () {
