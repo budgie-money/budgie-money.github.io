@@ -421,7 +421,28 @@
     if (S.view.s === "edit" || S.view.s === "importcsv") return true;
     var a = document.activeElement; return !!(a && $("#main").contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
+  // ---------- the picture of Home shown while Budgie starts (boot.js) ----------
+  // Taken away the moment Budgie draws anything itself. Saved a moment after Home is drawn (not in Show and tell, with
+  // the fingerprint lock, or with hidden amounts shown for a moment), so the next opening can show it straight away.
+  var snapUp = !!document.querySelector("#main[data-snap]"), snapTimer = null;
+  function unsnap() {
+    if (!snapUp) return; snapUp = false;
+    ["top", "nav", "main"].forEach(function (id) { var el = document.getElementById(id); el.removeAttribute("inert"); el.removeAttribute("data-snap"); el.removeAttribute("aria-busy"); });
+    [].forEach.call(document.querySelectorAll("style[data-snap]"), function (el) { el.remove(); });
+  }
+  function dropSnap() { clearTimeout(snapTimer); try { localStorage.removeItem("budgie.snap"); } catch (e) {} }
+  function saveSnapSoon() {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(function () {
+      if (S.view.s !== "today" || demoOn() || !me() || !S.cfg || lockOn() || LOCK.locked || (S.prefs.hide && S.ui.reveal) || !$("#main .n-status")) return;
+      var styles = [].slice.call(document.querySelectorAll("head style")).slice(1).map(function (el) { return el.textContent; }), css = {list: styles};
+      if (JSON.stringify(css) !== JSON.stringify(LS.get("budgie.snapcss", null))) LS.set("budgie.snapcss", css);
+      LS.set("budgie.snap", {v: 1, day: todayIso(), me: me(), hidden: !!S.prefs.hide, root: document.documentElement.getAttribute("style") || "", body: document.body.className,
+        top: $("#top").innerHTML, nav: $("#nav").innerHTML, main: $("#main").innerHTML});
+    }, 1200);
+  }
   function render(background) {
+    unsnap();
     if (isOldHome()) { movedScreen(); return; }   // even after a sync while moving across: no app at the old address
     applyTheme();
     if (LOCK.locked) { $("#main").innerHTML = ""; $("#nav").innerHTML = ""; $("#top").innerHTML = ""; $("#sheets").innerHTML = ""; return; } // nothing on screen until it's you
@@ -436,6 +457,7 @@
     $("#main").innerHTML = ((S.newVersion || S.updateReady) && !demoOn() ? '<button type="button" class="banner li" data-a="reload" style="padding:10px 14px;border:0"><span class="grow"><span class="what">A new version of Budgie is ready</span><span class="why">Tap to update. It takes a second.</span></span></button>' : "") + (demoOn() ? '<button type="button" class="banner demo li" data-a="demoinfo" style="padding:10px 14px;border:0;color:var(--accent-ink)"><span class="grow"><span class="what">Show and tell is on</span><span class="why" style="color:inherit;opacity:.9">Made-up people and money. Tap to switch person or turn it off.</span></span></button>' : "") + (S.bankSyncing ? '<div class="banner small" role="status">' + esc(S.bankSyncing) + "</div>" : "") + html;
     if (opened.length) [].forEach.call($("#main").querySelectorAll("details > summary"), function (x) { if (opened.indexOf(x.textContent) >= 0) x.parentNode.open = true; });
     if (S.view.s === "edit" && EDIT.snap === undefined) EDIT.snap = editSnap();
+    if (S.view.s === "today") saveSnapSoon();
     // the first time on this phone: a short walkthrough (it comes first; the things to check follow)
     if (false && S.view.s === "today" && !S.ui.tourShown && !sheetOpen() && S.lastSync && tourDue()) { S.ui.tourShown = true; setTimeout(function () { if (!sheetOpen() && S.view.s === "today" && tourDue()) { LS.set(tourKey(), true); S.ui.tourI = 0; tourSheet(); } else S.ui.tourShown = false; }, 500); }
     // once a day, until they're all confirmed, pop up the figures Budgie guessed (the old layout only: Budgie 2 never
@@ -2382,7 +2404,7 @@
       openSheet('<h2>Disconnect this phone?</h2>' + (n ? '<p class="bad" style="font-weight:600">' + n + " change" + (n === 1 ? " hasn't" : "s haven't") + " reached your Google Sheet yet. Disconnecting now would lose " + (n === 1 ? "it" : "them") + '.</p><button type="button" class="btn wide" data-a="syncnow">Sync now</button>' : '<p class="muted">Your data stays safe in the Google Sheet. You\'ll need your connect link to come back.</p>') +
         '<button type="button" class="btn danger wide" style="margin-top:10px" data-a="disconnect2">' + (n ? "Disconnect anyway" : "Disconnect") + "</button>");
     },
-    disconnect2: function () { S.cfg = null; LS.set("budgie.cfg", null); S.data = {tables: {}, since: 0, me: "", summary: null, queue: []}; store.set("data", S.data); dirty(); go("today"); },
+    disconnect2: function () { dropSnap(); S.cfg = null; LS.set("budgie.cfg", null); S.data = {tables: {}, since: 0, me: "", summary: null, queue: []}; store.set("data", S.data); dirty(); go("today"); },
     tmode: function (v) { S.prefs.mode = v; S.prefs.special = ""; themeSaved(); }, tcolour: function (v) { S.prefs.colour = v; S.prefs.special = ""; themeSaved(); },
     tspecial: function (v) { S.prefs.special = v; themeSaved(); }, tgroup: function (v) { S.ui.tgroup = v; render(); }, tsize: function (v) { S.prefs.size = v; themeSaved(); },
     hprice: function (v) { S.ui.house.price = +v; render(); }, hdep: function (v) { S.ui.house.dep = +v; render(); },
@@ -2492,7 +2514,7 @@
       var cred = await navigator.credentials.create({publicKey: {challenge: rnd(32), rp: {name: "Budgie", id: location.hostname}, user: {id: rnd(16), name: (person().name || "Budgie") + " on this phone", displayName: person().name || "Budgie"},
         pubKeyCredParams: [{type: "public-key", alg: -7}, {type: "public-key", alg: -257}], authenticatorSelection: {authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged"}, timeout: 60000, attestation: "none"}});
       if (!cred) return false;
-      LOCK.cred = {id: b64u(cred.rawId), at: Date.now()}; LS.set("budgie.lock", LOCK.cred); toast("Fingerprint lock is on"); return true;
+      LOCK.cred = {id: b64u(cred.rawId), at: Date.now()}; LS.set("budgie.lock", LOCK.cred); dropSnap(); toast("Fingerprint lock is on"); return true;
     } catch (e) { toast(e && e.name === "NotAllowedError" ? "Fingerprint lock wasn't turned on" : "Couldn't set up the fingerprint lock: " + (e && e.message || e)); return false; }
   }
   // turning the lock off needs your fingerprint too
@@ -2574,7 +2596,7 @@
     var waiting = S.data.queue.concat(S.data.carry && S.data.carry.queue || []), carry = !same && S.cfg && S.cfg.u === j.u && waiting.length && (S.data.me || (S.data.carry || {}).me) ? {me: S.data.me || S.data.carry.me, name: S.data.me ? person().name : S.data.carry.name, queue: waiting} : null;
     S.cfg = {u: j.u, k: j.k}; LS.set("budgie.cfg", S.cfg);
     // opening the same link again keeps anything still waiting to sync
-    if (!same) { S.data = {tables: {}, since: 0, me: "", summary: null, queue: []}; if (carry) S.data.carry = carry; store.set("data", S.data); }
+    if (!same) { dropSnap(); S.data = {tables: {}, since: 0, me: "", summary: null, queue: []}; if (carry) S.data.carry = carry; store.set("data", S.data); }
     dirty(); S.lastError = "";
     if (demoOn()) setDemo(false);
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
@@ -2589,6 +2611,7 @@
   var HOME = "https://budgie-money.github.io/";
   var isOldHome = function () { return /^alertrobot\.github\.io$/i.test(location.hostname); };
   function movedScreen() {
+    unsnap();
     $("#top").innerHTML = '<div class="t"><div class="sub">Budgie</div><h1>Budgie has moved</h1></div>'; $("#nav").innerHTML = "";
     $("#main").innerHTML = card('<h2 style="font-size:20px">A new home, just for Budgie</h2><p class="muted">Budgie now lives at <b>budgie-money.github.io</b>, on its own, so no other app can read your money. Your data is safe in your Google Sheet; this just moves this phone across.</p>' +
       (S.cfg ? '<button type="button" class="btn wide" data-a="moveme">Move this phone across</button><p class="tiny muted" style="margin:8px 0 0">Anything waiting to sync goes first. Then Budgie opens at its new address, signed in, and clears its old copy here. Afterwards, add the new Budgie to your home screen and remove the old one' + (lockOn() ? ", and turn the fingerprint lock back on in Settings" : "") + ".</p>" : '<a class="btn wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="' + HOME + '">Open the new Budgie</a>'));
