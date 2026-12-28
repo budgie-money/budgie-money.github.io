@@ -72,4 +72,12 @@ const monitor=t=>t.transactions.push({id:'monitor',person:'ethan',date:'2026-10-
 {
  let t=basic();t.settings.find(x=>x.key==='start').value='2026-10-26';t.valuations.find(x=>x.account==='e-food').amount=200;t.valuations.push({id:'current-food',account:'e-food',date:'2026-10-29',amount:100,updated:1});let d=B.load(t,'2026-10-29'),before=B.today(d,'ethan','2026-10-29').safe,forecast=B.goalForecast(d,'ethan','car','2026-10-29','2027-02-28').projected,s=step(t);near(s.allocation,0,'original payday needs no new allocation');near(s.remaining,100,'later cash gap still produces a funding instruction');near(s.fill,100,'cash gap distinguished from budget allocation');t.moves.push({id:'fill-only',person:'ethan',date:'2026-10-29',from:s.from,to:s.to,amount:s.remaining,key:s.key,updated:2});d=B.load(t,'2026-10-29');near(B.today(d,'ethan','2026-10-29').safe,before,'catch-up funding preserves daily affordability');near(B.goalForecast(d,'ethan','car','2026-10-29','2027-02-28').projected,forecast,'moving existing cash to meet budget cannot create car savings');near(step(t).fill,0,'funded target stays complete');
 }
+// A payday move made a penny short (a rounding slip in the bank) is done: no 1p instruction is left.
+{
+ let t=basic();t.moves.push({id:'lisa-made',person:'ethan',date:'2026-10-29',amount:333.99,from:'e-main',to:'e-lisa',key:'pay:2026-10-29:e-lisa'},{id:'fun-made',person:'ethan',date:'2026-10-29',amount:199.5,from:'e-main',to:'e-food',key:'pay:2026-10-29:e-food'});
+ let d=B.load(t,'2026-10-30'),j=B.paydaySteps(d,'ethan','2026-10-30',B.periodAt(d,'ethan','2026-10-30'));
+ eq(j.steps.filter(x=>x.account==='e-lisa'||x.account==='e-food').map(x=>[x.account,x.remaining]),[['e-food',0],['e-lisa',0]].filter(x=>j.steps.some(y=>y.account===x[0])),'pennies short counts as funded');
+ eq(B.todo(d,'ethan','2026-10-30').filter(x=>x.payday&&x.type==='move'&&x.amount<1).length,0,'no move of pennies in To do');
+ t.moves.find(x=>x.id==='fun-made').amount=150;d=B.load(t,'2026-10-30');near(B.paydaySteps(d,'ethan','2026-10-30').steps.find(x=>x.account==='e-food').remaining,50,'a real shortfall is still asked for');
+}
 console.log('All '+n+' planning checks passed: net cash conservation, partial/returned transfers, LISA caps, purchases, finance scenarios and reconciliation.');

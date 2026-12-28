@@ -1987,8 +1987,8 @@
     }
     periods(db,p,startOf(db,p),addDays(date,1)).forEach(function(pk){if(pk.start>per.start)return;reimbursements(db,p,pk,date).forEach(function(g){if(g.kind==='back'&&g.to===main){var left=round(Math.max(0,g.amount-ticked(db,p,g.key)-(g.bank||0)));if(left>.004)groups.push(Object.assign({},g,{left:left}));}});});
     var steps=baseMoves.map(function(m){
-      var key='pay:'+per.start+':'+m.to,paid=Math.min(m.amount,ticked(db,p,key)),left=round(Math.max(0,m.amount-paid)),backs=groups.filter(function(g){return g.from===m.to;}),back=round(backs.reduce(function(n,g){return n+g.left;},0)),parts=[{key:key,amount:left,reverse:false}];
-      var target=budgetFloor[m.to]===undefined?null:round(budgetFloor[m.to]+Math.max(0,futureOut[m.to]||0)+Math.max(0,(pd.plan.reserveOut||{})[m.to]||0)),fill=enabled&&target!==null?round(Math.max(0,target-((balancesNow[m.to]||0)+left-back))):0;
+      var key='pay:'+per.start+':'+m.to,paid=Math.min(m.amount,ticked(db,p,key)),left=round(Math.max(0,m.amount-paid));if(paid>.004&&left<PC_MIN)left=0;var backs=groups.filter(function(g){return g.from===m.to;}),back=round(backs.reduce(function(n,g){return n+g.left;},0)),parts=[{key:key,amount:left,reverse:false}];
+      var target=budgetFloor[m.to]===undefined?null:round(budgetFloor[m.to]+Math.max(0,futureOut[m.to]||0)+Math.max(0,(pd.plan.reserveOut||{})[m.to]||0)),fill=enabled&&target!==null?round(Math.max(0,target-((balancesNow[m.to]||0)+left-back))):0;if(fill<PC_MIN)fill=0;
       var step=Object.assign({},m,{account:m.to,allocation:m.amount,paid:paid,key:key,remaining:left,from:m.from,to:m.to,offset:paid,parts:[],back:0,fill:fill,target:target,returned:!!db.payReturns[p+'|'+key]&&left>.004});
       step.settledBack=0;db.moves.forEach(function(mv){if(mv.dup||mv.person!==p||db.netReturns[mv.key])return;var ps=netParts(db,mv);if(ps){var v=JSON.parse(mv.key.slice(4));if(v.period===per.start&&v.account===m.to)ps.forEach(function(k){if(k.reverse)step.settledBack=round(step.settledBack+k.amount);});}});
       if(enabled&&(left>.004||fill>.004)&&(back>.004||paid>.004||fill>.004)&&((db.byId[m.to]||{}).kind!=='lisa'||back===0)){
