@@ -2707,5 +2707,35 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   G = bankEnv(); readS(G, [{id: "sfi-145", date: "2026-11-02", amount: 145, name: "Ethan Example"}]);
   ok("EXACT: an amount nothing planned explains, close to a planned share, is still left to check", !sets(G).length && liveTx(G).some(r => r.bankId === "sfi-145"));
 }
+// ================= round 2 sweep 2: both banks read the same payment of two regular payments together =================
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const readS = (G, txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns.map(t => Object.assign({acc: "sacc-0001", pending: false, declined: false, reversed: false, card: false, pot: "", load: false, category: "general"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const sets = G => grow(G, "settlements").filter(live), liveTx = G => grow(G, "transactions").filter(live).filter(r => r.bankId);
+  const snap = G => JSON.stringify(["transactions", "settlements", "exceptions", "moves"].map(t => grow(G, t).map(r => [r.id, r.deleted, r.amount, r.bankId, r.updated])));
+  const sIn = {id: "sfi-both", date: "2026-12-15", amount: 640, name: "Ethan Example"}, eIn = {id: "tx_both", date: "2026-12-15", amount: -640, name: "SOPHIE EXAMPLE"};
+  NOW = RealDate.parse("2026-12-16T12:00:00Z");
+  [["her side first", (G) => { readS(G, [sIn]); readE(G, [eIn]); }], ["his side first", (G) => { readE(G, [eIn]); readS(G, [sIn]); }]].forEach(([how, run]) => {
+    const G = bankEnv(); run(G);
+    G.c.CACHE_ = {}; const d = B.load(G.c.allTables_(), "2026-12-16");
+    const paid = id => B.occurrences(d, d.byId[id], "2026-12-01", "2026-12-31").filter(o => o.paid).length;
+    ok("BOTH (" + how + "): the rent and bills shares in one payment are both shares, and the second bank's read isn't settling up as well", !sets(G).length && !liveTx(G).length && paid("s-to-e-rent") === 1 && paid("s-to-e-bills") === 1 && Math.abs(B.between(d, "ethan", "2026-12-16").net) < 0.001, {sets: sets(G), between: B.between(d, "ethan", "2026-12-16").net});
+    const before = snap(G); readS(G, [sIn]); readE(G, [eIn]);
+    ok("BOTH (" + how + "): reading either side again changes nothing", snap(G) === before);
+  });
+  // an IOU repayment and the rent share in one go, read by her bank and then his (close to the rent share alone)
+  NOW = RealDate.parse("2026-12-14T12:00:00Z");
+  const G = bankEnv(t => { t.loans[0].amount = 1200; t.loans[0].repay = 110; t.loans[0].repayDay = "13"; t.loans[0].repayFrom = "2026-12-13"; });
+  readS(G, [{id: "sfi-both", date: "2026-12-13", amount: 610, name: "Ethan Example"}]); readE(G, [{id: "tx_both", date: "2026-12-13", amount: -610, name: "SOPHIE EXAMPLE"}]);
+  ok("BOTH: his bank's read of an IOU repayment and the rent share finds her settlement for it", sets(G).length === 1 && String(sets(G)[0].bankId).split(",").sort().join(",") === "ethan:tx_both,sophie:sfi-both" && !liveTx(G).length, sets(G));
+  // the same paid a day after both were due: reading both sides again changes nothing (her bank's payment never comes
+  // back as a £610 payment to check, nor moves the rent share's day)
+  NOW = RealDate.parse("2026-12-16T12:00:00Z");
+  const G2 = bankEnv(t => { t.loans[0].amount = 1200; t.loans[0].repay = 110; t.loans[0].repayDay = "13"; t.loans[0].repayFrom = "2026-12-13"; });
+  const s2 = {id: "sfi-late2", date: "2026-12-14", amount: 610, name: "Ethan Example"}, e2 = {id: "tx_late2", date: "2026-12-14", amount: -610, name: "SOPHIE EXAMPLE"};
+  readS(G2, [s2]); readE(G2, [e2]); const b2 = snap(G2); NOW += 1000; readS(G2, [s2]); readE(G2, [e2]);
+  ok("BOTH: an IOU repayment and a share paid together a day late, read again from both sides, changes nothing", snap(G2) === b2 && sets(G2).length === 1 && !liveTx(G2).length, {sets: sets(G2), tx: liveTx(G2)});
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

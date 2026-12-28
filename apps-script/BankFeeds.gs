@@ -1115,12 +1115,22 @@ function bankApply_(p, data, windowFrom, payCarry) {
       });
       return best;
     };
+    // a payment of yours an earlier read took for two or three regular payments between you at once (each marked paid
+    // with it)
+    var togetherBefore = function (t) {
+      var items = {}, suf = "-bankpaid-" + p;
+      db.exceptions.forEach(function (x) { if (!bankTrue_(x.deleted) && String(x.bankId || "") === String(t.id) && String(x.id).slice(-suf.length) === suf && db.transfers.indexOf(db.byId[x.item]) >= 0) items[x.item + "@" + x.date] = true; });
+      return Object.keys(items).length > 1;
+    };
     var plannedCands = function (t, needName) {
       if (bankTrue_(D.setting(db, p, "bank.undo." + t.id, ""))) return [];
       // (already matched to a planned payment on an earlier read, a card hold say, that then settled at another amount:
       // it's still that payment, at the amount it settled at)
       // (or one paid early or late that an earlier read already ticked off: reading it again, it's still that payment)
       var was = db.exceptions.filter(function (x) { return !bankTrue_(x.deleted) && String(x.bankId || "") === String(t.id) && /-bank(paid|day)?-/.test(String(x.id)) && (pending[t.id] || db.transfers.indexOf(db.byId[x.item]) >= 0); })[0] || null;
+      // (but not one that was more than one thing: regular payments paid together, or a repayment with one, which settling
+      // up below finds again as it is)
+      if (was && (togetherBefore(t) || readTable_("settlements").rows.some(function (sx) { return !bankTrue_(sx.deleted) && String(sx.bankId || "").split(",").map(function (g) { return g.trim(); }).indexOf(p + ":" + t.id) >= 0; }))) return [];
       if (was) { var wi = db.byId[was.item], wo = wi ? D.occurrencesAll(db, wi, D.addDays(was.date, -40), D.addDays(was.date, 41)).filter(function (o) { return o.orig === was.date; })[0] : null; if (wo) return [{kind: db.bills.indexOf(wi) >= 0 ? "bill" : "transfer", item: wi, occ: wo, score: -1}]; }
       var toPartner = namesPartner(t), out = [], words = bankMerchantKey_(t.name).split(" ").filter(function (w) { return w.length > 2; });
       var a = t.amount, lo = D.addDays(t.date, -3), hi = D.addDays(t.date, 4);
@@ -1492,7 +1502,44 @@ function bankApply_(p, data, windowFrom, payCarry) {
     // repayment three days before a £140 bills share, or a £500 rent share and a £110 bills share in one go)
     var exactPlanned = function (from, to, amt, date) {
       if (D.loans(db, p, date).some(function (l) { return l.lender === to && l.borrower === from && (l.plan || []).some(function (r) { return !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && near(r.left, amt); }); })) return true;
-      return !!sharesTogether(from, to, amt, date) || !!dueWithShares(from, to, amt, date);
+      return !!sharesTogether(from, to, amt, date) || !!dueWithShares(from, to, amt, date) || !!theirShares(from, to, amt, date) || !!theirLoanSplit(from, to, amt, date);
+    };
+    // an IOU repayment and regular payments in one go that your partner's bank feed got to first: its settlement for the
+    // repayment and the payments it marked paid add up to this one
+    var theirLoanSplit = function (from, to, amt, date) {
+      if (!partnerId) return null;
+      var mineTag = function (x) { return x.indexOf(p + ":") === 0; }, theirTag = function (x) { return x.indexOf(partnerId + ":") === 0; }, seen = null;
+      setAll().forEach(function (sx) {
+        var d = D.parseDate(sx.date);
+        if (seen || bankTrue_(sx.deleted) || setTaken[sx.id] || sx.from !== from || sx.to !== to || !sx.loan || !d || Math.abs(D.diff(d, date)) > 2 || setTags(sx).some(mineTag)) return;
+        var ids = setTags(sx).filter(theirTag).map(function (x) { return x.slice(partnerId.length + 1); }); if (!ids.length) return;
+        var parts = db.exceptions.filter(function (x) { var it = db.byId[x.item]; return /-bankpaid-/.test(String(x.id)) && !bankTrue_(x.deleted) && ids.indexOf(String(x.bankId)) >= 0 && it && db.transfers.indexOf(it) >= 0 && it.from === from && it.to === to; });
+        var sum = parts.reduce(function (n, x) { return n + D.amountAt(db, db.byId[x.item], x.date); }, +sx.amount || 0);
+        if (parts.length && near(sum, amt)) seen = {s: sx, parts: parts};
+      });
+      return seen;
+    };
+    // two or three regular payments between you that your partner's bank feed has already marked paid with one payment of
+    // theirs (the rent and bills shares together), adding up to this one: this is the same payment seen from your side.
+    // (Without it, the second feed found the shares already paid and took the whole payment for settling up as well, so
+    // Between you two said the one paid owed the other all of it back.) The window is the one sharesTogether uses.
+    var theirShares = function (from, to, amt, date) {
+      if (!partnerId) return null;
+      var suf = "-bankpaid-" + partnerId, mineSuf = "-bankpaid-" + p, groups = Object.create(null), best = null;
+      db.exceptions.forEach(function (x) {
+        var it = db.byId[x.item], id = String(x.id), dd = D.diff(String(x.date), date);
+        if (bankTrue_(x.deleted) || !x.bankId || id.slice(-suf.length) !== suf || !it || db.transfers.indexOf(it) < 0 || it.from !== from || it.to !== to || dd < -15 || dd > 35) return;
+        (groups[String(x.bankId)] = groups[String(x.bankId)] || []).push(x);
+      });
+      Object.keys(groups).forEach(function (b) {
+        var g = groups[b]; if (g.length < 2 || g.length > 3) return;
+        // (not ones one of your own payments is already marked as, and not ones this read has used)
+        if (g.some(function (x) { return usedOcc[x.item + "@" + x.date] || db.exceptions.some(function (y) { return !bankTrue_(y.deleted) && y.item === x.item && y.date === x.date && String(y.id).slice(-mineSuf.length) === mineSuf; }); })) return;
+        var sum = g.reduce(function (n, x) { var it = db.byId[x.item], o = D.occurrencesAll(db, it, D.addDays(x.date, -1), D.addDays(x.date, 2)).filter(function (z) { return (z.orig || z.date) === x.date; })[0]; return n + (o ? +o.amount || 0 : D.amountAt(db, it, x.date)); }, 0);
+        var far = g.reduce(function (n, x) { return n + Math.abs(D.diff(String(x.date), date)); }, 0);
+        if (near(sum, amt) && (!best || far < best.far)) best = {parts: g, far: far};
+      });
+      return best;
     };
     // true when it's been dealt with as settling up; false to carry on as a payment (one you'd said what it was for)
     var settleUp = function (t, mine) {
@@ -1500,7 +1547,12 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // (one already logged between you for exactly this, within 2 days ("I've paid" on a phone), is this one: the
       // guesses below about a regular payment paid differently or late don't come into it)
       var f0 = t.amount > 0 ? p : partnerId, t0 = t.amount > 0 ? partnerId : p, a0 = Math.round(Math.abs(t.amount) * 100) / 100;
-      var logged0 = setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && near(+s.amount, a0) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
+      // (taken for regular payments paid together on an earlier read: it still is, whatever it's close to)
+      if (togetherBefore(t)) return true;
+      // (one already on a settlement, from an earlier read of this payment, is that settlement: the guesses below don't come into it)
+      var tag0 = p + ":" + t.id, sid0 = "bk-" + provider + "-" + t.id;
+      var onSet0 = setAll().some(function (s) { return !bankTrue_(s.deleted) && ((s.from === p && s.to === partnerId) || (s.from === partnerId && s.to === p)) && (s.id === sid0 || setTags(s).indexOf(tag0) >= 0); });
+      var logged0 = onSet0 || setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && near(+s.amount, a0) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
       if (!logged0 && nearPlanned(f0, t0, a0, t.date) && !exactPlanned(f0, t0, a0, t.date)) return false;
       // (a late regular payment, unless that much is owed between you for something else: then it's settling that)
       var net0 = D.between(db, p, t.date).net, owes0 = t.amount > 0 ? Math.max(0, -net0) : Math.max(0, net0);
@@ -1540,24 +1592,15 @@ function bankApply_(p, data, windowFrom, payCarry) {
         if (acc && acc !== main) lrow[side] = acc;
         create("settlements", lrow); setTaken[sid] = true; return true;
       }
-      // (already taken as regular payments paid together, on an earlier read)
+        // (already taken as regular payments paid together, on an earlier read)
       if (db.exceptions.some(function (x) { return /-bankpaid-/.test(String(x.id)) && String(x.bankId) === String(t.id) && !bankTrue_(x.deleted); })) return true;
       // An IOU repayment due now and one or two regular payments between you, paid in one go (the bills share and this
       // month's IOU together): the regular payments are marked paid and only the repayment counts against the IOU, so
       // the IOU isn't paid ahead by the bills share and the bills share left looking unpaid. Seen from either side's
       // bank feed, in either order: the second finds the first's settlement and the payments it marked paid.
       var withShares = (function () {
-        var mineTag = function (x) { return x.indexOf(p + ":") === 0; }, theirTag = function (x) { return x.indexOf(partnerId + ":") === 0; };
         // (the other side's feed got there first)
-        var seen = null;
-        setAll().forEach(function (sx) {
-          var d = D.parseDate(sx.date);
-          if (seen || bankTrue_(sx.deleted) || setTaken[sx.id] || sx.from !== from || sx.to !== to || !sx.loan || !d || Math.abs(D.diff(d, t.date)) > 2 || setTags(sx).some(mineTag)) return;
-          var ids = setTags(sx).filter(theirTag).map(function (x) { return x.slice(partnerId.length + 1); }); if (!ids.length) return;
-          var parts = db.exceptions.filter(function (x) { var it = db.byId[x.item]; return /-bankpaid-/.test(String(x.id)) && !bankTrue_(x.deleted) && ids.indexOf(String(x.bankId)) >= 0 && it && db.transfers.indexOf(it) >= 0 && it.from === from && it.to === to; });
-          var sum = parts.reduce(function (n, x) { return n + D.amountAt(db, db.byId[x.item], x.date); }, +sx.amount || 0);
-          if (parts.length && near(sum, amt)) seen = {s: sx, parts: parts};
-        });
+        var seen = theirLoanSplit(from, to, amt, t.date);
         if (seen) {
           setTaken[seen.s.id] = true; update("settlements", seen.s.id, {bankId: setTags(seen.s).concat(tag).join(",")});
           seen.parts.forEach(function (x) { usedOcc[x.item + "@" + x.date] = true; paidMark(x.item, x.date, t.id); });
@@ -1573,7 +1616,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
         create("settlements", lrow); setTaken[sid] = true; return true;
       })();
       if (withShares) return true;
-      var together = loanDueFor(from, to, amt, t.date); together = together && together.tier === 1 ? null : sharesTogether(from, to, amt, t.date);
+      var theirs = theirShares(from, to, amt, t.date);
+      if (theirs) { theirs.parts.forEach(function (x) { usedOcc[x.item + "@" + x.date] = true; paidMark(x.item, x.date, t.id); }); setTaken[sid] = true; return true; }
+      var together =loanDueFor(from, to, amt, t.date); together = together && together.tier === 1 ? null : sharesTogether(from, to, amt, t.date);
       if (together) { together.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); }); setTaken[sid] = true; return true; }
       var loan = loanDueFor(from, to, amt, t.date); if (loan && loan.tier > 1 && owes0 >= amt - 0.0105) loan = null;   // (that much owed for something else: it's settling that)
       var share = loan && loan.tier === 1 ? null : shareFor(from, to, amt, t.date); if (share) loan = null;
