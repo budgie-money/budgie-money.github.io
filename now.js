@@ -273,8 +273,13 @@
         var unfiled = (A.reviewRows ? A.reviewRows() : []).filter(function (x) { return !x.budget && +x.amount > 0 && !x.billId; });
         if (unfiled.length && !hasMoves) items.push(['<b>' + unfiled.length + (unfiled.length === 1 ? " payment" : " payments") + "</b> Budgie couldn't place", "nPay", unfiled[0].id, "Choose"]);
         // (the figures Budgie guessed when it was set up: one quiet line, never a sheet that pops up over Home)
+        // (a Lifetime ISA or cash ISA due its monthly look is its own line, by name: it's no guess from setting up)
         var guessed = []; try { guessed = (B.checks(d, p, today()) || []).filter(function (c) { return c && c.text; }); } catch (e) { guessed = []; }
+        var monthly = guessed.filter(function (c) { return /^(lisa|isa)-month-/.test(String(c.id)); }), worth = [];
+        guessed = guessed.filter(function (c) { return monthly.indexOf(c) < 0; });
+        monthly.forEach(function (c) { var n = B.accName(d, c.value); if (n && worth.indexOf(n) < 0) worth.push(n); });
         if (guessed.length && !S.prefs.demo) items.push(["<b>" + (guessed.length === 1 ? "One figure" : guessed.length + " figures") + "</b> Budgie guessed when it was set up", "go", "checks", "Check"]);
+        if (worth.length && !S.prefs.demo) items.push(["Time to update what's in " + worth.map(function (n, i) { return (i ? (i === worth.length - 1 ? " and " : ", ") : "") + "<b>" + E(n) + "</b>"; }).join(""), "go", "checks", "Update"]);
         var pc = pc0;
         if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
         if (!items.length) return "";
