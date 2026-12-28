@@ -252,5 +252,18 @@ const left = (db, id) => { const per = B.periodAt(db, "ethan", D); return B.budg
   });
 }
 
+// --- what payday leaves for "whatever is left" (the Cash ISA) and nobody has moved is spare, not spoken for: it never
+// makes a spending budget's money look not there (Pots leaves it in Main as spare)
+{
+  const t = fixture(); t.loans = [];
+  t.exceptions.push({id: "x-big", item: "e-pay", date: "2026-11-26", action: "amount", amount: 4000});
+  ["2026-10-29", "2026-11-26"].forEach(d => { const db0 = B.load(t, d), per = B.periodAt(db0, "ethan", d), pd = B.payday(db0, "ethan", per);
+    pd.moves.filter(m => m.to !== "e-isa").forEach((m, i) => t.moves.push({id: "c" + d + i, person: "ethan", date: d, from: m.from, to: m.to, amount: m.amount, key: "check:" + d + ":" + m.from + ":" + m.to})); });
+  t.transactions.push({id: "car-fix", date: "2026-12-01", person: "ethan", amount: 1500, account: "e-main", note: "Car repair"});
+  const db = B.load(t, D), T = B.today(db, "ethan", D), pc = B.potCheck(db, "ethan", D), fun = T.tiles.find(x => x.id === "e-fun");
+  ok("remainder not moved: Pots is all set with money spare", !pc.short && pc.spare > 300, [pc.short, pc.spare]);
+  ok("remainder not moved: all of Fun's £300 is there to spend", near(fun.left, 300) && !(fun.notThere > 0.004), fun);
+}
+
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);

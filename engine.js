@@ -2191,8 +2191,12 @@
       var journey=paydaySteps(db,p,date,per);
       // (what's still to move: ticked in the app, or made in the bank, in one go or in parts, as To do counts it)
       var ptk=dict();
-      if(journey.enabled)journey.steps.forEach(function(m){var left=m.from===main?Math.max(0,round(m.remaining-(m.paid>0.004?0:payMadeFor(db,p,m.from,m.account||m.to,per.start,date,ptk)))):0;if(spendAccs[m.account]){spending+=left;projectedPot[m.account]=(projectedPot[m.account]||0)+left;}else other+=left;});
-      else pd.moves.forEach(function(m){var left=ticked(db,p,"pay:"+per.start+":"+m.to)>0.004?0:Math.max(0,round(m.amount-payMadeFor(db,p,m.from,m.to,per.start,date,ptk)));if(spendAccs[m.to]){spending+=left;projectedPot[m.to]=(projectedPot[m.to]||0)+left;}else if(heldIn[m.to]){var sp=Math.min(left,heldGap[m.to]||0);heldGap[m.to]=(heldGap[m.to]||0)-sp;spending+=sp;other+=left-sp;}else other+=left;});
+      // (what payday leaves for "whatever is left", savings say, is what's left after everything else: still to be moved,
+      // it gives way first and never makes a spending budget's money not there; Pots leaves it in Main as spare)
+      var remB=pd.plan.remainderBudget,remAcc=remB&&remB.account&&remB.account!==main&&savingKind(db,remB.account)?remB.account:"",remLeft=remAcc?Math.max(0,pd.plan.remainder||0):0;
+      var notRem=function(acc,left){if(acc!==remAcc||!(remLeft>0))return left;var r=Math.min(left,remLeft);remLeft-=r;return round(left-r);};
+      if(journey.enabled)journey.steps.forEach(function(m){var left=m.from===main?Math.max(0,round(m.remaining-(m.paid>0.004?0:payMadeFor(db,p,m.from,m.account||m.to,per.start,date,ptk)))):0;if(spendAccs[m.account]){spending+=left;projectedPot[m.account]=(projectedPot[m.account]||0)+left;}else other+=notRem(m.account,left);});
+      else pd.moves.forEach(function(m){var left=ticked(db,p,"pay:"+per.start+":"+m.to)>0.004?0:Math.max(0,round(m.amount-payMadeFor(db,p,m.from,m.to,per.start,date,ptk)));if(!spendAccs[m.to]&&!heldIn[m.to])left=notRem(m.to,left);if(spendAccs[m.to]){spending+=left;projectedPot[m.to]=(projectedPot[m.to]||0)+left;}else if(heldIn[m.to]){var sp=Math.min(left,heldGap[m.to]||0);heldGap[m.to]=(heldGap[m.to]||0)-sp;spending+=sp;other+=left-sp;}else other+=left;});
       flows(db,date,addDays(per.next,-1)).forEach(function(f){if(f.account===main&&f.amount<0)mainDue-=f.amount;});
       unseenBills(db,p,date).forEach(function(r){if(r.account===main)mainDue+=r.amount;});
       fundingInMain=round(Math.min(spending,Math.max(0,(bal[main]||0)-other-mainDue-held)));

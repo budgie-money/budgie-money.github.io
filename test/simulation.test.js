@@ -9,7 +9,7 @@
 //  - Unplanned covers going over elsewhere only as far as it has money
 //  - a move never takes more out of a pot than it has, and after the moves are made no more are asked for
 //  - after the moves every pot covers what it needs, or the shortfall is said
-//  - the Flex pot holds exactly what's owed on Flex
+//  - the Flex pot holds exactly what's owed on Flex, and once the moves are made what's left to spend is really there
 //  - an IOU's paid and left add up to what it's for, and the payments still to come add up to what's left
 //  - what's owed between you is what the split payments, shared bills, bills months and settling up say, on both phones
 //  - the Lifetime ISA's paid in, bonus and allowance left this tax year, and no more than £4,000 asked for
@@ -264,6 +264,8 @@ for (let k = 0; k < DAYS; k++) {
     pc2.accounts.forEach(r => { if (r.needs.some(n => n.kind === "budget") && r.role !== "main") ok("a pot that pays for a budget has what's left of it after the moves, or the shortfall is said", r.has >= B.round(r.needs.filter(n => n.kind === "budget").reduce((x, n) => x + n.amount, 0)) - 1 || pc2.short > 0, {day, p, id: r.id, role: r.role, has: r.has, needs: r.needs}); });
     pc2.accounts.forEach(r => { if (r.role === "spend" || r.role === "bills" || r.payer) ok("after the moves every pot covers what it needs, or the shortfall is said", r.status !== "short" || pc2.short > 0, {day, p, id: r.id, has: r.has, need: r.need, short: pc2.short}); });
     if (pc2.short) report.short++;
+    // with every pot holding what it needs, what Home says is left to spend is all really there
+    if (!pc2.short && !pc2.moves.length) B.today(db2, p, day).tiles.forEach(x => ok("after the moves, what's left to spend is really there", !(x.notThere > 0.01), {day, p, tile: x.name, left: x.left, notThere: x.notThere, planLeft: x.planLeft}));
     if (pc.moves.some(m => m.from === B.fallbackOf(db, p))) report.fallbackMoves++;
     if (p === "ethan" && flexOwed() > 0) report.flexOwed++;
     if (p === "ethan" && !pc2.short) { const fp = pc2.accounts.find(r => r.id === "e-flexpot"); ok("the Flex pot holds what's owed on Flex", near(fp.has, flexOwed(), 1.001), {day, flexPot: fp.has, owed: flexOwed(), needs: fp.needs}); }
