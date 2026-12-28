@@ -211,7 +211,7 @@
     ["good", "bad"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [v.soft, 4.6], [tint(c, 0.16), 4.6], [tint(c, 0.12), 4.6], [v.track, 3]]; }, dk); });
     nudge("warn", function () { return [[v.card, 4.6], [v.soft, 4.6], [v.track, 3]]; }, dk);
     ["k-in", "k-bill", "k-spend", "k-save"].forEach(function (k) { nudge(k, function (c) { return [[v.card, 4.6], [tint(c, 0.16), 3]]; }, dk); });
-    nudge("accent", function () { return [[v.card, 4.6], [v.track, 3]]; }, dk);
+    nudge("accent", function () { return [[v.card, 4.6], [v.bg, 4.6], [v.track, 3]]; }, dk);   // (the dashed Add buttons sit on the page)
     nudge("accent-ink", function () { return [[v.accent, 4.6], [v.good, 3]]; }, away(v.accent));
     nudge("hero-ink", function () { return [[v.hero, 4.6]]; }, away(v.hero));
     // (after the nudges, the status card's words are checked again: the states they're tinted with may have moved)

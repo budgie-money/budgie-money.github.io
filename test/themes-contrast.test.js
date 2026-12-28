@@ -15,7 +15,7 @@ let checks = 0, fails = [];
 const PAIRS = v => [
   // words
   ["text on a card", v.ink, v.card, 4.5], ["text on the page", v.ink, v.bg, 4.5], ["quiet text on a card", v.muted, v.card, 4.5], ["quiet text on the page", v.muted, v.bg, 4.5],
-  ["links and the current tab", v.accent, v.card, 4.5], ["button words", v["accent-ink"], v.accent, 4.5], ["hero words", v["hero-ink"], v.hero, 4.5],
+  ["links and the current tab", v.accent, v.card, 4.5], ["dashed Add buttons on the page", v.accent, v.bg, 4.5], ["button words", v["accent-ink"], v.accent, 4.5], ["hero words", v["hero-ink"], v.hero, 4.5],
   ["enough", v.good, v.card, 4.5], ["getting tight", v.warn, v.card, 4.5], ["short or over", v.bad, v.card, 4.5],
   ["money in", v["k-in"], v.card, 4.5], ["bills", v["k-bill"], v.card, 4.5], ["spending", v["k-spend"], v.card, 4.5], ["saving", v["k-save"], v.card, 4.5],
   ["text on a tint", v.ink, v.soft, 4.5], ["quiet text on a tint", v.muted, v.soft, 4.5], ["a toast", v.bg, v.ink, 4.5],
