@@ -197,7 +197,7 @@
           var why = m.tidy ? "Paid from Main. It can go back when you like." : (m.why || []).map(function (w) { return w.what; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(". ");
           return '<li><span class="ft">' + E(short(d, m.from)) + ' <span>to</span> ' + E(short(d, m.to)) + '</span><span class="am">' + M(m.amount) + "</span>" + (why ? '<span class="wy">' + E(why) + "</span>" : "") + "</li>";
         }).join("");
-        var bank = pc.accounts.some(function (r) { return r.bank; }), first = "";
+        var bank = B.bankSees(pc), first = "";
         var body = '<h2>' + (list.length === 1 ? "The move" : "The moves") + "</h2>" + first + '<ol class="n-moves">' + rows + "</ol>" +
           // (the order only matters for the moves that are needed: tidy ones can be done whenever)
           '<p class="n-quiet">' + (list.filter(function (m) { return !m.tidy; }).length > 1 ? "In this order, so the money's in Main before it goes out again. " : "") + (bank ? "When your bank shows them, they're done. Nothing to tick." : "") + "</p>";
@@ -767,7 +767,7 @@
           return A.card('<h2>' + (pw0 ? "Your pay: " + M(pw0.amount) : "Payday") + '</h2><p class="n-quiet">' + (late <= 0 ? "Due today" : "Due " + E(day(pc.period.start, true))) + ". Nothing to move until it\u2019s in. Then the moves are here and on Home. Budgie checks with your bank as soon as you open it.</p>" +
             '<div class="two fit" style="margin-top:12px">' + (V.bank ? btn("Bank connection", "go", "bank", "ghost") : "") + (pw0 && pw0.occ ? btn("Change pay amount", "payedit", pw0.occ, "ghost") : "") + "</div>");
         }
-        var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay, bank = pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
+        var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay, bank = B.bankSees(pc);
         var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + "." + (bank ? " These moves count anything you've moved already." : "") + "</p>" +
           (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
         var moves = movesCard(pc, d, false, true);
@@ -887,7 +887,7 @@
       };
       ACT.nMovesDone = function (v) {
         A.closeSheet();
-        var pc = check(), d = db(), p = me(), bank = pc.accounts.some(function (r) { return r.bank; });
+        var pc = check(), d = db(), p = me(), bank = B.bankSees(pc);
         var shown = v === "all" || !openMoves(pc).length ? openMoves(pc, true) : openMoves(pc);
         var w = S.ui.nowDone = {at: Date.now()}; shown.forEach(function (m) { w[m.from + ">" + m.to + ">" + m.amount] = true; });
         if (bank && !S.prefs.demo) {

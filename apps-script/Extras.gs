@@ -223,7 +223,9 @@ function exSundayModel_(db, p, today, easy) {
       var more = unplaced ? (unplaced === 1 ? "There's a payment Budgie couldn't place. It's on Home. " : "There are " + unplaced + " payments Budgie couldn't place. They're on Home. ") : "";
       // (a repayment is made in your bank and marked paid on Home, not one of the moves)
       if (!mine.some(function (x) { return x.type === "move"; })) return more + "Open Budgie to see " + (mine.length === 1 ? "it" : "these") + " on Home.";
-      return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
+      // (Home's button says "I've done it" for one move)
+      var one = mine.filter(function (x) { return x.type === "move"; }).length === 1;
+      return more + (banked ? "Open Budgie to see these on Home. Budgie sees each one in your bank when it's done, so there's nothing to tick." : one ? "Open Budgie to see this on Home, and tap \u201cI've done it\u201d once it's done." : "Open Budgie to see these on Home, and tap \u201cI've done these\u201d once they're done.");
     })()});
   // money that will need moving in the week ahead (a pot's money moved across before a bill, say), on the day To do asks
   var ahead = [];
@@ -337,10 +339,12 @@ function exTodoItems_(db, p, today) {
 }
 // the bank reads this person's main account, so a move is done when the bank shows it (nothing to tick in Budgie)
 function exBankedFor_(db, p, today) { var pc = null; try { pc = Budgie.potCheck ? Budgie.potCheck(db, p, today) : null; } catch (e) {} return pc ? exBanked_(pc) : undefined; }
-function exBanked_(pc) { return !!pc && !pc.waiting && pc.accounts.some(function (r) { return r.role === "main" && r.bank; }); }
+// (the same rule as Home: the bank has read the main account in the last few days)
+function exBanked_(pc) { return !!pc && !pc.waiting && Budgie.bankSees(pc); }
 // (a short, steady name for a key in Script Properties: some keys are long)
 function exKeyHash_(k) { var h = 5381; k = String(k); for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + k.length; }
-function exTodoModel_(r, items, banked) {
+// onHome: how many moves Home lists (its button says "I've done it" for one), when only some of them are new
+function exTodoModel_(r, items, banked, onHome) {
   var hold = items.filter(function (x) { return x.hold && x.due; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; })[0];
   var subject = items.length === 1 ? "Budgie: " + items[0].what + (items[0].hold && items[0].due ? " by " + exDate_(items[0].due, r.easy) : "")
     : hold ? "Budgie: " + items.length + " things to do, starting with " + hold.toName + " by " + exDate_(hold.due, r.easy) : "Budgie: " + items.length + " new things to do";
@@ -351,7 +355,7 @@ function exTodoModel_(r, items, banked) {
     intro: items.length === 1 ? "There's something new for you to do." : "There are " + items.length + " new things for you to do.",
     sections: [{title: "Things to do", rows: items.map(function (x) { return {label: x.what, value: x.hold && x.due ? "by " + exDate_(x.due, r.easy) : "", sub: x.why || "", bad: x.type === "warn"}; }),
       // (as Home and the Sunday email say it: without a bank reading the accounts, the moves are ticked in Budgie)
-      note: !items.some(function (x) { return x.type === "move"; }) ? "Open Budgie to see these on Home." : banked === false ? "Make the moves in your bank, then tap \u201cI've done these\u201d on Home." : "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
+      note: !items.some(function (x) { return x.type === "move"; }) ? "Open Budgie to see these on Home." : banked === false ? ((onHome !== undefined ? onHome : items.filter(function (x) { return x.type === "move"; }).length) === 1 ? "Make the move in your bank, then tap \u201cI've done it\u201d on Home." : "Make the moves in your bank, then tap \u201cI've done these\u201d on Home.") : "Make the moves in your bank. Budgie sees them at its next read, so there's nothing to tick."}],
     why: "You get this when Budgie has something new for you to do. Turn these off in Budgie's settings, under Emails."
   };
 }
@@ -374,7 +378,7 @@ function exSendPots_(today) {
       // (a pot heads-up sent before To do emails came in counts as sent)
       var fresh = items.filter(function (x) { return props.getProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey)) !== String(x.amount) && !(x.hold && props.getProperty("POT_SENT_" + r.id + "_" + x.key) === String(x.amount)); });
       if (!fresh.length) return;
-      exSend_(r, exTodoModel_(r, fresh, exBankedFor_(view, r.id, today)));
+      exSend_(r, exTodoModel_(r, fresh, exBankedFor_(view, r.id, today), items.filter(function (x) { return x.type === "move"; }).length));
       fresh.forEach(function (x) { props.setProperty("TODO_SENT_" + r.id + "_" + exKeyHash_(x.sendKey), String(x.amount)); });
       sent.push(r.id); Logger.log("To do email sent to " + r.name + ".");
     } catch (e) { Logger.log("Couldn't send " + r.name + "'s To do email: " + (e && e.message || e)); }

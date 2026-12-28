@@ -149,7 +149,7 @@ const all = (m) => m.htmlBody + "\n" + m.body + "\n" + m.subject;
     ok("Sunday email: an unplaced payment is one more thing, said plainly", m2.preheader.includes(n2 === 1 ? "1 thing to do" : n2 + " things to do") && /payments? Budgie couldn.t place/.test(sec2.note), {pre: m2.preheader, note: sec2.note});
     // the move reminder says how a move is done: ticked in Budgie without a bank, seen by the bank with one
     const mv = [{type: "move", what: "Move £10.00 from Main to Food", amount: 10, sendKey: "pc:a:b", key: "pc:a:b"}];
-    ok("move reminder without a bank: tap I've done these", /I.ve done these/.test(c.exTodoModel_({name: "Ethan"}, mv, false).sections[0].note));
+    ok("move reminder without a bank: tap Home's button (\"I've done it\" for one move)", /I.ve done it/.test(c.exTodoModel_({name: "Ethan"}, mv, false).sections[0].note));
     ok("move reminder with a bank: nothing to tick", /nothing to tick/.test(c.exTodoModel_({name: "Ethan"}, mv, true).sections[0].note));
     ok("reminder with only a repayment: no moves to make", !/moves/i.test(c.exTodoModel_({name: "Sophie"}, [{type: "loan", what: "Pay Ethan back £20.00", amount: 20, sendKey: "l", key: "l"}], false).sections[0].note)); }
   ok("Ethan: LISA value", e.body.includes("LIFETIME ISA") && e.body.includes("Worth about: " + B.money(B.lisa(view, "e-lisa", SUNDAY).balance)), e.body);

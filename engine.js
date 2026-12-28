@@ -2470,6 +2470,15 @@
   // waiting: payday's pay hasn't landed yet (nothing is asked for until it has).
   var PC_MIN = 1;   // pounds: a difference smaller than this isn't worth a move
   function potCheck(db, p, date) { return memo(db, "pc|" + p + "|" + date, function () { return pc0(db, p, date); }); }
+  // the bank reads this person's main account, so a move is done when the bank shows it and there's nothing to tick in
+  // Budgie. One rule for Home, Payday and the emails. Its last reading has to be recent (within the last 3 days): a bank
+  // that has stopped reading (disconnected, or waiting to be approved again) never sees the moves, so they're ticked
+  // in Budgie again rather than asked for over and over
+  function bankSees(pc) {
+    if (!pc || !pc.accounts) return false;
+    var m = pc.accounts.filter(function (r) { return r.role === "main"; })[0];
+    return !!m && !!m.bank && !!m.read && !!pc.date && m.read >= addDays(pc.date, -3);
+  }
   function pc0(db, p, date) {
     var per = periodAt(db, p, date), main = mainOf(db, p), bal = balances(db, date), cfg = spareRules(db, p, date), fb = fallbackOf(db, p);
     var accs = accountsOf(db, p), row = dict(), list = [], read = dict();
@@ -3532,7 +3541,7 @@
     periods: periods, periodAt: periodAt, prevPeriod: prevPeriod, nextPeriod: nextPeriod, planFor: planFor, payday: payday, paydaySteps:paydaySteps, netParts:netParts, partialNetKey:partialNetKey,
     budgetState: budgetState, bankFed: bankFed, balances: balances, flows: flows, todo: todo, between: between, today: today, coming: coming,
     calendar: calendar, pots: pots, monthView: monthView, year: year, kindOf: kindOf, newMoney: newMoney, kinds: kinds,
-    savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
+    bankSees: bankSees, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, savingFlexible: savingFlexible, recordedSaving: recordedSaving, dataAudit: dataAudit, goalForecast: goalForecast, goalFlow: goalFlow, goalProgress: goalProgress, goalDirect: goalDirect, directItems: directItems, spareRules: spareRules, potCheck: potCheck, spentOn: spentOn, spareMoney: spareMoney,
     spendWeek: spendWeek, noSpend: noSpend, savingRates: savingRates, forecast: forecast, goals: goals, lisa: lisa, checks: checks, netWorth: netWorth, loans: loans,
     itemStates: loanItemStates, loanPaid: loanPaid, yearly: yearly, yearReview: yearReview, taxYearStart: taxYearStart,
     summary: summary, shareOf: shareOf, myShare: myShare, owedAt: owedAt, amountAt: amountAt, setting: setting, partnerOf: partnerOf, mainOf: mainOf, fallbackOf: fallbackOf,
