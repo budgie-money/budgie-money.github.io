@@ -285,7 +285,7 @@
         bills.sort(function (a, b) { return a.date < b.date ? -1 : 1; }); bills = collapse(bills);
         var steps = [
           {ok: true, t: "Payments: filed for you", d: "Anything in the wrong place? Tap it on Home to move it.", b: ""},
-          {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every " + pw() + " has what it needs.", b: moves.length ? btn("See the moves", "tab", "today", "") : ""},
+          {ok: !moves.length, t: moves.length ? (moves.length === 1 ? "Make one move" : "Make " + moves.length + " moves") : "Moves: none needed", d: moves.length ? moves.map(function (m) { return short(d, m.from) + " to " + short(d, m.to) + " " + B.money(m.amount); }).join(", ") : "Every " + pw() + " has what it needs.", b: moves.length ? btn("See the moves", "nMoves", "", "") : ""},
           {ok: true, t: "The week ahead", d: bills.length ? bills.map(function (n) { return n.what + " " + B.money(n.amount) + (n.many ? "" : " " + when(n.date)); }).join(". ") + "." : "No bills in the next seven days.", b: ""}
         ];
         var html = '<ol class="n-steps">' + steps.map(function (s, i) { return '<li class="' + (s.ok ? "done" : "") + '"><span class="ck">' + (s.ok ? "✓" : i + 1) + '</span><div><div class="t">' + E(s.t) + '</div><div class="d">' + E(s.d) + "</div>" + s.b + "</div></li>"; }).join("") + "</ol>";
