@@ -1141,6 +1141,12 @@
             var o = occurrences(db, pb, addDays(db.today, 1), from).filter(function (x) { return !x.paid && !x.skipped && x.date > db.today && x.date <= dayBefore; })[0]; if (!o) return;
             var dlt = round((+o.amount || 0) - (c.owed || 0)); bal[pa] = round(bal[pa] + dlt); if (bal[c.id] !== undefined) bal[c.id] = round(bal[c.id] - dlt);
           });
+          // (a bill due by today that hasn't gone yet, a late one say, which Pots still keeps the money for, is paid before
+          // then, as Pots expects: it's taken off the pot that holds it, as a bill still to come is. Before, Plan counted
+          // that money as already in the pot for next month. A pooled bill's month is in the balances already)
+          if (pcN && !pcN.waiting) pcN.accounts.forEach(function (c) {
+            (c.needs || []).forEach(function (n) { if (n.kind === "bill" && !n.pool && n.date && n.date <= db.today && bal[c.id] !== undefined) bal[c.id] = round(bal[c.id] - n.amount); });
+          });
         }
       }
       // (a move ticked from payday on, say last month's on payday morning, isn't in the balance the day before, so it
@@ -2663,7 +2669,7 @@
       // (one due by today is in the balance already, unless the bank read the account since and didn't see it go; a
       // repayment to your partner never is: balances only have it once it's recorded as paid, and then it's "paid" above)
       if (r.date <= date && r.kind !== "loan" && !(read[acc] && r.date <= read[acc])) return;
-      add(at, r.name, amt, {kind: "bill", date: r.date, late: r.status === "late", item: r.item ? r.item.id || r.item : r.id});
+      add(at, r.name, amt, {kind: "bill", date: r.date, late: r.status === "late", item: r.item ? r.item.id || r.item : r.id, pool: r.pool ? true : undefined});
     });
     // yearly costs being saved up for
     var pl = planFor(db, p, per);
