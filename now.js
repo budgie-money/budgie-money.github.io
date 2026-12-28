@@ -224,7 +224,9 @@
         if (guessed.length && !S.prefs.demo) items.push(["<b>" + (guessed.length === 1 ? "One figure" : guessed.length + " figures") + "</b> Budgie guessed when it was set up", "go", "checks", "Check"]);
         if (worth.length && !S.prefs.demo) items.push(["Time to update what's in " + worth.map(function (n, i) { return (i ? (i === worth.length - 1 ? " and " : ", ") : "") + "<b>" + E(n) + "</b>"; }).join(""), "go", "checks", "Update"]);
         var pc = pc0;
-        if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and your bank hasn't shown it. Still to pay?", "go", "payments", "See"]); }); });
+        // (a repayment opens its own IOU, where it can be marked as paid; anything else opens the payments)
+        var loanIds = {}; (d.loans || []).forEach(function (l0) { if (!l0.deleted) loanIds[l0.id] = true; });
+        if (pc && !pc.waiting) pc.accounts.forEach(function (r) { r.needs.forEach(function (n) { if (n.late) items.push(["<b>" + E(n.what) + "</b> (" + M(n.amount) + ") was due " + day(n.date) + " and " + (banked() ? "your bank hasn't shown it" : "it isn't marked as paid") + ". Still to pay?", loanIds[n.item] ? "nIou" : "go", loanIds[n.item] ? n.item : "payments", "See"]); }); });
         // (an account at the bank with money in it that isn't matched to one in Budgie: its money and the moves in and out
         // of it are counted nowhere, so the moves and the Monthly check are out by that much until it's matched)
         // (the bank's first current account stands for Main until it's matched, as the bank feed reads it, so it isn't one)
@@ -463,6 +465,9 @@
         (l.plan || []).forEach(function (r) { if (r.paid) return; if (r.date <= grace) due += +(r.left !== undefined ? r.left : r.amount) || 0; else if (r.date <= date && !soon) soon = r; });
         return {behind: B.round(Math.min(Math.max(0, l.left), due)), soon: soon};
       }
+      // whether a bank reads your accounts: then a repayment is in when the bank shows it; without one, you say so
+      var banked = function () { var pc = null; try { pc = check(); } catch (e) { pc = null; } return !!pc && pc.accounts.some(function (r) { return r.bank; }); };
+      var notIn = function (amount) { return banked() ? "Your bank hasn\u2019t shown the " + amount + " yet. It can take up to three days." : "The " + amount + " isn\u2019t marked as paid yet."; };
       function iouCards(d, p) {
         var ls = B.loans ? B.loans(d, p, today()).filter(function (l) { return l.left > 0.004; }) : [];
         return ls.map(function (l) {
@@ -478,7 +483,8 @@
           return '<button type="button" class="card n-iou" data-a="nIou" data-v="' + E(l.id) + '"><h2>' + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") + '<span class="n-st ' + (behind > 0.5 ? "bad" : "ok") + '">' + E(state) + "</span>" +
             '<div class="row2"><b>' + M(l.left) + "</b><span>" + (easy() ? (lender ? "left to come" : "left to pay") : "left of " + M(l.amount)) + "</span></div>" +
             '<div class="n-bar"><i style="width:' + Math.min(100, l.pct) + '%"></i></div>' +
-            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() && !(dd.soon && dd.soon.date === next.date) ? M(next.left || next.amount) + " was due " + day(next.date) + ". " : "Next: " + M(next.left || next.amount) + (dd.soon && dd.soon.date === next.date ? "" : " " + when(next.date)) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
+            // (a payment due a day or two ago that isn't in yet says so plainly, so "did it go through?" has its answer here)
+            (next ? '<p class="n-quiet" style="margin:2px 0 0">' + (next.date < today() ? (dd.soon && dd.soon.date === next.date ? notIn(M(next.left || next.amount)) + " " : M(next.left || next.amount) + " was due " + day(next.date) + ". ") : "Next: " + M(next.left || next.amount) + (dd.soon && dd.soon.date === next.date ? "" : " " + when(next.date)) + ". ") + plan.length + (plan.length === 1 ? " payment" : " payments") + " left" + (last && plan.length > 1 ? ". The last is on " + day(last.date) : "") + ".</p>" : "") +
             (lastPaid ? '<p class="n-quiet" style="margin:4px 0 0">Last paid: ' + M(lastPaid.amount) + " " + E(when(lastPaid.date)) + ".</p>" : "") + "</button>";
         }).join("");
       }
@@ -499,6 +505,8 @@
           return row(day(r.date), sub, +r.amount);
         }).join("");
         var paidWord = lender ? "Paid back to you" : "Paid so far", comeWord = lender ? "Still to come" : "Still to pay";
+        // (a payment due today or before that isn't in: without a bank to show it, one tap says it's been paid, with Undo)
+        var dueNow = plan.filter(function (r) { return r.date <= today(); })[0], paidBtn = dueNow && !banked() ? btn(lender ? other + " has paid me" : "I\u2019ve paid it", "nIouPaid", l.id + "|" + dueNow.key, "") : "";
         var items = (l.items || []).filter(function (x) { return Math.abs(+x.share || 0) > 0.004; });
         var what = iouWhat(l, !lender, other);
         A.openSheet("<h2>" + E(lender ? other + " pays you back" : "Paying " + other + " back") + "</h2>" + (what ? '<p class="n-sub">' + E(what) + "</p>" : "") +
@@ -507,7 +515,14 @@
           '<h3 class="n-h3">' + paidWord + "</h3>" + (madeRows ? '<table class="n-ledger">' + madeRows + '<tr class="tot"><td>In all</td><td>' + M(l.paid) + "</td></tr></table>" : '<p class="n-quiet">Nothing paid yet.</p>') +
           '<h3 class="n-h3">' + comeWord + "</h3>" + (planRows ? '<table class="n-ledger">' + planRows + '<tr class="tot"><td>In all</td><td>' + M(l.left) + "</td></tr></table>" : '<p class="n-quiet">No dates are set for paying it back.</p>') +
           (items.length > 1 ? '<h3 class="n-h3">What it\u2019s for</h3><table class="n-ledger">' + items.map(function (x) { return row(x.name, "", +x.share); }).join("") + '<tr class="tot"><td>In all</td><td>' + M(l.amount) + "</td></tr></table>" : "") +
+          (dueNow ? '<p class="n-quiet">' + E(M(dueNow.left !== undefined ? dueNow.left : dueNow.amount) + " was due " + (dueNow.date === today() ? "today" : when(dueNow.date).replace(/^on /, "")) + ". " + (banked() ? "Your bank hasn\u2019t shown it yet. It can take up to three days." : "It isn\u2019t marked as paid yet.")) + "</p>" + (paidBtn ? '<div class="two fit" style="margin-top:10px">' + paidBtn + "</div>" : "") : "") +
           '<div class="two fit" style="margin-top:14px">' + btn("Everything with " + other, "go", "partner", "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
+      };
+      ACT.nIouPaid = function (v) {
+        var i = v.indexOf("|"), id = v.slice(0, i), key = v.slice(i + 1), d = db(), p = me(), l = (B.loans ? B.loans(d, p, today()) : []).filter(function (x) { return x.id === id; })[0]; if (!l) return;
+        var r = (l.plan || []).filter(function (x) { return x.key === key && !x.paid; })[0]; if (!r) return;
+        var s0 = A.put("settlements", {id: A.newId("set"), date: today(), from: l.borrower, to: l.lender, amount: B.round(r.left !== undefined ? r.left : r.amount), loan: l.id, key: key, note: l.name}, true);
+        A.closeSheet(); A.toast("Marked as paid", {t: "settlements", ids: [s0.id]}); render();
       };
       // payday jobs: the moves, one line here, the list in a sheet
       function jobsCard(pc, d, said) {
