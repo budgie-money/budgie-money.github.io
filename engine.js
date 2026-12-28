@@ -269,6 +269,11 @@
     });
     db.accounts.sort(function (a, b) { return (+a.order || 99) - (+b.order || 99); });
     ["accounts", "income", "bills", "budgets", "splits", "transfers", "loans", "goals", "people"].forEach(function (t) { db[t].forEach(function (r) { db.byId[r.id] = r; }); });
+    // money in the bank fed in as a payment of its own that is also the planned income it matched (the pay, or your
+    // parents' money: the bank feed marked that income received, naming this same bank payment) is that income's receipt.
+    // The income already carries the money, so the receipt isn't counted again
+    var incomeBank = dict(); db.exceptions.forEach(function (x) { var it = db.byId[x.item]; if (x.bankId && it && db.income.indexOf(it) >= 0) incomeBank[it.person + "|" + x.bankId] = true; });
+    db.transactions.forEach(function (x) { if (+x.amount < 0 && !x.budget && !x.billId && x.bankId && incomeBank[x.person + "|" + x.bankId]) x.incomeReceipt = true; });
     // (no built-in keys either: a setting typed in for a person or key called "__proto__" or "constructor" is just a setting)
     db.set = Object.create(null);
     db.settings.forEach(function (s) { var p = s.person || "all"; (db.set[p] = db.set[p] || Object.create(null))[s.key] = s.value; });
@@ -1260,7 +1265,7 @@
     // come of it is on its day)
     var parts = dict(); db.settlements.forEach(function (s) { if (!s.deleted && shareSettle(db, s)) parts[s.key] = (parts[s.key] || 0) + (+s.amount || 0); });
     db.transfers.forEach(function (t) { occurrences(db, t, from, to).forEach(function (o) { if (o.date >= startOf(db, t.from)) { var amt = round(o.amount - (parts["share:" + t.id + "@" + (o.orig || o.date)] || 0)); if (!(amt > 0.004)) return; push(o.date, t.fromAccount || mainOf(db, t.from), -amt, t.name, o.key); push(o.date, t.toAccount || mainOf(db, t.to), amt, t.name, o.key); } }); });
-    db.transactions.forEach(function (x) { if (!x.isBillPayment) push(x.date, x.account || mainOf(db, x.person), -(+x.amount || 0), x.note || x.budget, x.id, x.updated, !!x.bankId || /^bk-/.test(String(x.id))); });
+    db.transactions.forEach(function (x) { if (!x.isBillPayment && !x.incomeReceipt) push(x.date, x.account || mainOf(db, x.person), -(+x.amount || 0), x.note || x.budget, x.id, x.updated, !!x.bankId || /^bk-/.test(String(x.id))); });
     db.moves.forEach(function (m) { if (m.dup) return; var bk = /^bk-/.test(String(m.id)); if (m.from) push(m.date, m.from, -(+m.amount || 0), "move", m.id, m.updated, bk); if (m.to) push(m.date, m.to, +m.amount || 0, "move", m.id, m.updated, bk); });
     // (each side is the bank's when that person's bank feed saw it: its tag is on the settlement)
     // (part of a regular payment goes between the accounts that payment does, unless a bank says where it really went)
@@ -2540,7 +2545,7 @@
         if ((db.byItem.exceptions[i.id] || []).some(function (x) { return x.date === o.orig && (/paid/i.test(String(x.action || "")) || /-early-/.test(String(x.id))); })) return;
         var acc = i.account || main;
         db.transactions.forEach(function (x) {
-          if (x.person !== p || !(+x.amount < 0) || x.budget || (x.account || main) !== acc || x.date > date || x.date < addDays(o.date, -12)) return;
+          if (x.person !== p || !(+x.amount < 0) || x.budget || x.incomeReceipt || (x.account || main) !== acc || x.date > date || x.date < addDays(o.date, -12)) return;
           if (Math.abs(-x.amount - o.amount) > o.amount * 0.15 || setting(db, p, "earlypay.no." + x.id, "")) return;
           add(acc, "Looks like next month's pay, in early on " + nice(x.date), -x.amount, {kind: "early", item: x.id});
         });
@@ -2814,7 +2819,7 @@
       var pick = function (date) { for (var i = 0; i < gd.length; i++) if (date >= gd[i].since) return gd[i]; return null; };
       var add = function (g, kind, id, from, amount, date, name) { if (from && from !== g.account && amount > 0.004) out.push({key: "goal:" + g.goal.id + ":" + id, goal: g.goal.id, goalName: g.goal.name, kind: kind, from: from, to: g.account, amount: round(amount), date: date, name: name}); };
       db.transactions.forEach(function (x) {
-        if (x.person !== p || !(+x.amount < 0) || x.budget || x.refundOf || x.review || x.date > upTo || x.date < st || spareRules(db, p, x.date)) return;
+        if (x.person !== p || !(+x.amount < 0) || x.budget || x.incomeReceipt || x.refundOf || x.review || x.date > upTo || x.date < st || spareRules(db, p, x.date)) return;
         var g = pick(x.date); if (g) add(g, "oneoff", x.id, x.account || main, -x.amount, x.date, x.note || "");
       });
       db.settlements.forEach(function (s) {
@@ -2844,7 +2849,7 @@
       part("repaid", "Paid back to you", repaid);
       var lo = pl.lines.filter(function (l) { return l.leftover; })[0], loAmt = lo ? lo.amount : 0, prev = prevPeriod(db, p, per), oneoff = 0;
       if (prev && prev.start < per.start) db.transactions.forEach(function (x) {
-        if (x.person !== p || !(+x.amount < 0) || x.budget || x.review || x.date < maxS(prev.start, st) || x.date >= per.start || (x.account || mainOf(db, p)) !== mainOf(db, p)) return;
+        if (x.person !== p || !(+x.amount < 0) || x.budget || x.incomeReceipt || x.review || x.date < maxS(prev.start, st) || x.date >= per.start || (x.account || mainOf(db, p)) !== mainOf(db, p)) return;
         if (goalDirect(db, p).some(function (y) { return x.date >= y.since; })) return;   // (taken straight to a goal: not left over)
         oneoff += -x.amount;
       });

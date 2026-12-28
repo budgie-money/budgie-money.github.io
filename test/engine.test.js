@@ -32,6 +32,16 @@ eq("Sophie before her first pay", B.periodAt(e, "sophie", "2026-11-05").next, "2
   eq("period names: an early pay doesn't give two months the same name", B.periods(early, "ethan", "2026-11-01", "2027-03-01").map(p => [p.start, p.name]), [["2026-10-29", "Nov 2026"], ["2026-11-26", "Dec 2026"], ["2026-12-17", "Jan 2027"], ["2027-01-28", "Feb 2027"], ["2027-02-25", "Mar 2027"]]);
   eq("period names: an ordinary month keeps its name", B.periods(db(), "ethan", "2026-11-01", "2027-03-01").map(p => p.name), ["Nov 2026", "Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027"]); }
 
+// the bank feeds the pay in as a payment of its own and also marks the planned pay received, naming that same bank
+// payment: it's the pay's receipt, so the money counts once (in balances, the monthly check and one-off money in)
+{ const mk = (receipt) => db(t => {
+    t.exceptions.push({id: "x-e-pay-2026-10-29-bank-ethan", item: "e-pay", date: "2026-10-29", action: "amount", amount: 2412.5, bankId: "tx_PAYEX"}, {id: "x-e-pay-2026-10-29-bankpaid-ethan", item: "e-pay", date: "2026-10-29", action: "paid", bankId: "tx_PAYEX"});
+    if (receipt) t.transactions.push({id: "bk-monzo-tx_PAYEX", date: "2026-10-29", person: "ethan", amount: -2412.5, budget: "", account: "e-main", note: "Example employer", source: "monzo", bankId: "tx_PAYEX"});
+  });
+  const without = B.balances(mk(false), "2026-10-30")["e-main"], withReceipt = B.balances(mk(true), "2026-10-30")["e-main"];
+  near("income receipt: the bank's copy of the pay isn't counted on top of the pay", withReceipt, without);
+  const other = db(t => t.transactions.push({id: "bk-monzo-tx_SOLD", date: "2026-10-29", person: "ethan", amount: -40, budget: "", account: "e-main", note: "Sold a lamp", source: "monzo", bankId: "tx_SOLD"}));
+  near("income receipt: other money in still counts", B.balances(other, "2026-10-30")["e-main"], B.balances(db(), "2026-10-30")["e-main"] + 40); }
 // --- splits
 near("2 parts to 1: Sophie's third of £200", B.shareOf(e, "bills", "sophie", 200, "ethan"), 66.67);
 near("fixed rent share", B.shareOf(e, "rent", "sophie", 1200, "ethan"), 500);
