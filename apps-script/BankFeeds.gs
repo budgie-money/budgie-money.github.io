@@ -1751,6 +1751,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
           if (pi) plannedIn = true;
           db.transfers.forEach(function (tr) { if (tr.to === p) inWin(tr).forEach(function (o) { if (near(inAmt, o.amount)) plannedIn = true; }); });
           if (plannedIn || movedIn()) return;
+          // (money in already marked as a planned income's receipt, the pay say, naming this bank payment, is that income:
+          // never brought in again as other money in, even once a later read no longer takes it for the pay)
+          if (db.exceptions.some(function (x) { return x.bankId === t.id && !bankTrue_(x.deleted) && /paid/i.test(String(x.action || "")) && db.income.some(function (i) { return i.id === x.item && i.person === p; }); })) return;
           if (boxIn) { putMove(t, boxIn.id, acc, inAmt, "bank:" + t.id, true, t.name); return; }
           create("transactions", {id: "bk-" + provider + "-" + t.id, date: t.date, person: p, amount: t.amount, budget: "", account: acc, split: "", splitHint: "", note: t.name, source: provider, bankId: t.id, review: t.date >= st});
           return;

@@ -1301,6 +1301,19 @@ const grow = (G, t) => { G.c.CACHE_ = {}; return G.c.readTable_(t).rows; };
   ok("U2: a read that doesn't reach back to the pay leaves its amount as it was", JSON.stringify(payX()) === "[2390]" && !G.call({key: G.kE, action: "bank.status"}).bank.lastError, payX());
 }
 {
+  // U2b: money in the bank already marked as a planned income's receipt (the pay, naming its own bank payment) is never
+  // brought in again as "other money in", even when a later read no longer takes it for the pay (here the pay was
+  // changed to a much smaller amount since)
+  freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z"); monzo.txns = monzoData(planned);
+  const G = bankEnv(); connectMonzo(G, {acc_00009main: "e-main"});
+  const seen = grow(G, "exceptions").filter(r => /^x-e-pay-2026-10-29-bankpaid/.test(r.id) && !r.deleted);
+  ok("U2b: (the pay is marked received, naming its bank payment)", seen.length === 1 && seen[0].bankId === "tx_pay", seen);
+  G.call({key: G.kE, ops: [{op: "put", table: "income", row: {id: "e-pay", amount: 500}}]});
+  NOW = RealDate.parse("2026-11-18T12:00:00Z"); G.c.bankPoll();
+  const again = grow(G, "transactions").filter(r => r.bankId === "tx_pay" && r.deleted !== true && r.deleted !== "TRUE");
+  ok("U2b: a received pay is never brought in again as other money in", again.length === 0, again);
+}
+{
   // U3: one bank login is one person's. A Monzo account or Starling account holder already connected for one of you
   // is turned away for the other (their payments would come in as the other's, for them to see)
   freshMonzo(); NOW = RealDate.parse("2026-11-17T12:00:00Z"); monzo.txns = monzoData(planned);
