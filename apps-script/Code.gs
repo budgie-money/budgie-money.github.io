@@ -399,7 +399,25 @@ function sheetLayout_() {
       out.push({tab: t, kind: "head", text: "The " + q(c) + " column of the " + t + " tab is empty in every row. If it was renamed, put its values back under the " + q(c) + " heading (File > Version history in the sheet shows how it was)."});
     });
   });
+  // Lots of rows gone from a tab since a phone last synced (Budgie itself never removes a row: taking one off marks it):
+  // deleted by hand, a sort or a paste gone wrong, most likely. Each phone would fetch everything and drop them too,
+  // so every figure would quietly leave those payments out. One or two rows tidied by hand still go as before.
+  var was = {}; try { was = JSON.parse(PropertiesService.getScriptProperties().getProperty("ROW_COUNTS") || "{}") || {}; } catch (e) { was = {}; }
+  Object.keys(SCHEMA).forEach(function (t) {
+    var w = was[t], tab = readTable_(t); if (typeof w !== "number" || !tab.sheet) return;
+    var n = tab.rows.length + (tab.dupes || []).length, lost = w - n;
+    if (lost >= SHEET_ROWS_LOST_ && lost >= w * 0.1) out.push({tab: t, kind: "rows", text: lost + " rows have gone from the " + t + " tab since Budgie last looked (it had " + w + ", now " + n + "). If that was a mistake, put them back with File > Version history in the sheet. If you meant it, run acceptSheetRows in the sheet's Apps Script editor (Extensions > Apps Script), and Budgie carries on without them."});
+  });
   return out;
+}
+var SHEET_ROWS_LOST_ = 10;
+/** Run this after deleting lots of rows from the sheet on purpose: Budgie stops syncing when that happens, in case it was
+    a mistake (see sheetLayout_), and carries on once you've said it wasn't. */
+function acceptSheetRows() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { CACHE_ = {}; var now = {}; Object.keys(SCHEMA).forEach(function (t) { var tab = readTable_(t); if (tab.sheet) now[t] = tab.rows.length + (tab.dupes || []).length; }); var props = PropertiesService.getScriptProperties(); props.setProperty("ROW_COUNTS", JSON.stringify(now)); props.setProperty("HIDDEN_ROWS_DROPPED", String(Date.now() - 5000)); }
+  finally { lock.releaseLock(); }
+  Logger.log("Done: Budgie carries on with the rows the sheet has now, and each phone drops the ones that went on its next sync.");
 }
 var SHEET_STOP_ = "Your Google Sheet needs putting right before Budgie can sync, so nothing was saved or changed. Your changes wait on this phone. ";
 function sheetStop_(layout) { var e = new Error(SHEET_STOP_ + layout[0].text); e.sheetLayout = layout; return e; }
@@ -972,7 +990,7 @@ function rowsGone_(snap) {
   var props = PropertiesService.getScriptProperties(), was = {}, now = {}, gone = false, changed = false;
   try { was = JSON.parse(props.getProperty("ROW_COUNTS") || "{}") || {}; } catch (e) { was = {}; }
   Object.keys(snap.tables).forEach(function (t) {
-    now[t] = snap.tables[t].length;
+    now[t] = snap.tables[t].length + ((CACHE_[t] && CACHE_[t].dupes) || []).length;
     if (typeof was[t] === "number" && now[t] < was[t]) gone = true;
     if (was[t] !== now[t]) changed = true;
   });
