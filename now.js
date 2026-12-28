@@ -354,6 +354,8 @@
         var head, sub, cls, short = !pc.waiting && pc.short > 0.004;
         var todo = pc.waiting ? 0 : pc.moves.filter(function (m) { return !done(m); }).length;
         var bills = todo ? "Every bill until payday is covered once you make the " + (todo === 1 ? "move." : todo + " moves.") : "Every bill until payday is covered.";
+        // (pay due and not in yet: nothing's been checked against it, so nothing is promised; the moves come when it lands)
+        if (pc.waiting) bills = "Waiting for your pay to land. Nothing to move until it\u2019s in.";
         var coverLine = covers.length ? (covers.length === 1 ? covers[0].name + " went " + M(covers[0].covered) + " over" : covers.length + " areas went " + M(covers.reduce(function (t0, x) { return t0 + x.covered; }, 0)) + " over") + ", and " + covers[0].coverName + " covered it." : "";
         var fastLine = fast ? "About " + M(Math.max(0, fast.left) / Math.max(1, days)) + " a day on " + fast.name + " from now keeps it on track." : "";
         // (an area with nothing left isn't "a bit fast": it's used up, or Unplanned covered it, and "£0.00 a day" helps no one)
@@ -383,6 +385,8 @@
           head = "You're on track"; cls = "n-ok"; sub = bills;
         }
         var pay = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : easy() ? day(per.next) : "In " + days + " days";
+        // (waiting for today's pay: payday is today, not the one after it)
+        if (pc.waiting) { var late0 = B.diff(per.start, today()); pay = late0 <= 0 ? "Today" : late0 === 1 ? "Yesterday" : day(per.start); }
         var payHtml = E(pay).replace(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (.+)$/, '$1<br><span class="nw">$2</span>');
         // Unplanned is the safety net for surprises, so it isn't counted as money to spend: it's shown beside it
         var unLeft = un ? Math.max(0, un.left) : 0, spend = B.round(ar.left - unLeft);
@@ -531,8 +535,9 @@
           '<div class="two fit" style="margin-top:14px">' + btn("Everything with " + other, "go", "partner", "ghost") + btn("Close", "sheetclose", "", "ghost") + "</div>");
       };
       // payday jobs: the moves, one line here, the list in a sheet
-      function jobsCard(pc, d) {
-        if (pc.waiting) return A.card('<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">Waiting for your pay to land.</b> Nothing to move until it\u2019s in.</p>');
+      function jobsCard(pc, d, said) {
+        // (waiting for the pay: Home's status line says so, once)
+        if (pc.waiting) return said ? "" : A.card('<p class="n-quiet" style="margin:0"><b style="color:var(--ink)">Waiting for your pay to land.</b> Nothing to move until it\u2019s in.</p>');
         var list = pc.moves.filter(function (m) { return !done(m); });
         if (!list.length && !pc.short) return "";
         return '<button type="button" class="card n-jobs' + (pc.short ? " bad" : "") + '" data-a="nMoves"><span class="k">' + (list.length ? (list.length === 1 ? "1 move" : list.length + " moves") + " to make in your bank" : M(pc.short) + " short before payday") + '</span><span class="s">' +
@@ -611,12 +616,12 @@
         var d = db(), p = me(); if (!d || !p) return oldToday();
         var pc, ar;
         try { pc = check(); ar = areas(d, p); } catch (e) { console.error(e); return oldToday(); }
-        var parts = [okStatus(pc, d, p, ar)];
+        var parts = [okStatus(pc, d, p, ar)], said = /Waiting for your pay/.test(parts[0]);
         try { if (window.BudgieHome && window.BudgieHome.earlyPayCard) parts.push(window.BudgieHome.earlyPayCard(d, p, today())); } catch (e) { console.error(e); }
         // an answer from Claude you haven't seen yet
         try { var ask = window.BudgieHome && window.BudgieHome.askCard ? window.BudgieHome.askCard() : ""; if (/hAskSeen/.test(ask)) parts.push(ask); } catch (e) { console.error(e); }
         // just after payday the moves come first; the rest of the month they're one line further down
-        var fresh = B.diff(pc.period.start, today()) <= 3, jobs = jobsCard(pc, d);
+        var fresh = B.diff(pc.period.start, today()) <= 3, jobs = jobsCard(pc, d, said);
         if (fresh) parts.push(jobs);
         parts.push(areasCard(ar), affordCard());
         try { parts.push(latestCard(d, p, ar)); } catch (e) { console.error(e); }
@@ -720,7 +725,13 @@
       var flowPayday = V.payday;
       if (flowPayday) V.payday = function () {
         var d = db(), p = me(), pc = check();
-        if (!pc || pc.waiting || !pc.period || !pc.period.pay || pc.period.opening) return flowPayday();
+        if (!pc || !pc.period || !pc.period.pay || pc.period.opening) return flowPayday();
+        // (waiting for the pay to land: nothing to move yet, so no planned transfers of its own that Home won't ask for)
+        if (pc.waiting) {
+          var pw0 = B.payday(d, p, pc.period).pay, late = B.diff(pc.period.start, today());
+          return A.card('<h2>' + (pw0 ? "Your pay: " + M(pw0.amount) : "Payday") + '</h2><p class="n-quiet">' + (late <= 0 ? "Due today" : "Due " + E(day(pc.period.start, true))) + ". Nothing to move until it\u2019s in. Then the moves are here and on Home. Budgie checks with your bank as soon as you open it.</p>" +
+            '<div class="two fit" style="margin-top:12px">' + (V.bank ? btn("Bank connection", "go", "bank", "ghost") : "") + (pw0 && pw0.occ ? btn("Change pay amount", "payedit", pw0.occ, "ghost") : "") + "</div>");
+        }
         var per = pc.period, pd = B.payday(d, p, per), pay = pd.pay, bank = pc.accounts.some(function (r) { return r.role === "main" && r.bank; });
         var top = A.card('<h2>' + (pay ? "Your pay: " + M(pay.amount) : "Payday") + '</h2><p class="n-quiet">Landed ' + E(day(per.start, true)) + "." + (bank ? " These moves count anything you've moved already." : "") + "</p>" +
           (pay && pay.occ ? '<div class="two fit" style="margin-top:12px">' + btn("Change pay amount", "payedit", pay.occ, "ghost") + btn("What it covers", "tab", "plan", "ghost") + "</div>" : ""));
