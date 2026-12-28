@@ -1473,6 +1473,27 @@ function bankApply_(p, data, windowFrom, payCarry) {
       D.loans(db, p, date).forEach(function (l) { if (l.lender === to && l.borrower === from) (l.plan || []).forEach(function (r) { if (Math.abs(D.diff(r.date, date)) <= 3 && close(r.amount)) hit = true; }); });
       return hit;
     };
+    // an IOU repayment due within 3 days paid together with one or two regular payments between you (the bills share and
+    // this month's IOU in one go): the repayment that leaves the rest as exactly those payments, nearest first
+    var dueWithShares = function (from, to, amt, date) {
+      var best = null;
+      D.loans(db, p, date).forEach(function (l) {
+        if (l.lender !== to || l.borrower !== from) return;
+        (l.plan || []).forEach(function (r) {
+          var far = Math.abs(D.diff(r.date, date)); if (r.paid || !(r.left > 0.004) || far > 3 || !(amt > r.left + 0.0105) || (best && best.far <= far)) return;
+          var sh = sharesTogether(from, to, Math.round((amt - r.left) * 100) / 100, date, true);
+          if (sh && sh.length <= 2) best = {l: l, r: r, sh: sh, far: far};
+        });
+      });
+      return best;
+    };
+    // an amount that is exactly something planned between you: an IOU repayment due, regular payments together, or a
+    // repayment and regular payments together. It's that, however close it is to another planned payment (a £122 IOU
+    // repayment three days before a £140 bills share, or a £500 rent share and a £110 bills share in one go)
+    var exactPlanned = function (from, to, amt, date) {
+      if (D.loans(db, p, date).some(function (l) { return l.lender === to && l.borrower === from && (l.plan || []).some(function (r) { return !r.paid && Math.abs(D.diff(r.date, date)) <= 3 && near(r.left, amt); }); })) return true;
+      return !!sharesTogether(from, to, amt, date) || !!dueWithShares(from, to, amt, date);
+    };
     // true when it's been dealt with as settling up; false to carry on as a payment (one you'd said what it was for)
     var settleUp = function (t, mine) {
       if (!partnerId) return false;
@@ -1480,7 +1501,7 @@ function bankApply_(p, data, windowFrom, payCarry) {
       // guesses below about a regular payment paid differently or late don't come into it)
       var f0 = t.amount > 0 ? p : partnerId, t0 = t.amount > 0 ? partnerId : p, a0 = Math.round(Math.abs(t.amount) * 100) / 100;
       var logged0 = setAll().some(function (s) { var d = D.parseDate(s.date); return !bankTrue_(s.deleted) && !setTaken[s.id] && s.from === f0 && s.to === t0 && near(+s.amount, a0) && d && Math.abs(D.diff(d, t.date)) <= 2 && !setTags(s).some(function (x) { return x.indexOf(p + ":") === 0; }); });
-      if (!logged0 && nearPlanned(f0, t0, a0, t.date)) return false;
+      if (!logged0 && nearPlanned(f0, t0, a0, t.date) && !exactPlanned(f0, t0, a0, t.date)) return false;
       // (a late regular payment, unless that much is owed between you for something else: then it's settling that)
       var net0 = D.between(db, p, t.date).net, owes0 = t.amount > 0 ? Math.max(0, -net0) : Math.max(0, net0);
       if (!logged0 && owes0 < Math.abs(t.amount) - 0.0105 && latePlanned(f0, t0, Math.abs(t.amount), t.date)) return false;
@@ -1542,8 +1563,9 @@ function bankApply_(p, data, windowFrom, payCarry) {
           seen.parts.forEach(function (x) { usedOcc[x.item + "@" + x.date] = true; paidMark(x.item, x.date, t.id); });
           return true;
         }
-        var due = loanDueFor(from, to, amt, t.date); if (!due || due.tier !== 1 || !(amt > due.r.left + 0.0105)) return null;
-        var rest = Math.round((amt - due.r.left) * 100) / 100, sh = sharesTogether(from, to, rest, t.date, true); if (!sh || sh.length > 2) return null;
+        // (the repayment is looked for directly, so the last one, when this is more than all that's still owed, counts too)
+        var due = dueWithShares(from, to, amt, t.date); if (!due) return null;
+        var sh = due.sh;
         sh.forEach(function (h) { usedOcc[h.occ.key] = true; usedOcc["in:" + h.occ.key] = true; paidMark(h.item.id, h.occ.orig, t.id); });
         var lrow = {id: sid, date: t.date, from: from, to: to, amount: Math.round(due.r.left * 100) / 100, fromAccount: "", toAccount: "", loan: due.l.id, key: due.r.key,
           note: (due.l.name || "IOU") + ", paid with " + sh.map(function (h) { return h.item.name || "a regular payment"; }).join(" and ") + " (" + D.money(amt) + " in all)", bankId: tag};

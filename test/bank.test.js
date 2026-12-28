@@ -2670,5 +2670,42 @@ const flexReqs = () => reqs.filter(r => /\/transactions\?/.test(r.url) && new UR
   const after = grow(G, "settlements").find(x => x.id === "bk-monzo-tx_air");
   ok("SET: a phone can't change the amount or the bank payments of one the bank recorded", Math.abs(after.amount - 23.5) < 0.001 && after.bankId === "ethan:tx_air", {r: r.rejected, after});
 }
+// ================= round 2 sweep 2: payments between you that are exactly something planned =================
+// (every name and amount is made up)
+{
+  const readE = (G, txns) => G.c.bankApply_("ethan", {provider: "monzo", accounts: [], txns: txns.map(t => Object.assign({acc: "acc_00009main", pending: false, declined: false, card: false, pot: "", load: false, category: "transfers"}, t))}, "2026-10-01", []);
+  const readS = (G, txns) => G.c.bankApply_("sophie", {provider: "starling", accounts: [], txns: txns.map(t => Object.assign({acc: "sacc-0001", pending: false, declined: false, reversed: false, card: false, pot: "", load: false, category: "general"}, t))}, "2026-10-01", []);
+  const live = r => !r.deleted && r.deleted !== "TRUE";
+  const sets = G => grow(G, "settlements").filter(live), liveTx = G => grow(G, "transactions").filter(live).filter(r => r.bankId);
+  const paidX = G => grow(G, "exceptions").filter(x => /bankpaid/.test(x.id) && live(x)).map(x => x.item + "@" + x.date).sort();
+  // EXACT1: an IOU of £110 a month due on the 13th, paid with the £500 rent share in one £610 payment. £610 is within a
+  // quarter of the £500 share, which used to make it a payment for her to check (and nothing at all on his side)
+  NOW = RealDate.parse("2026-12-14T12:00:00Z");
+  let G = bankEnv(t => { t.loans[0].amount = 1200; t.loans[0].repay = 110; t.loans[0].repayDay = "13"; t.loans[0].repayFrom = "2026-12-13"; });
+  readS(G, [{id: "sfi-both", date: "2026-12-13", amount: 610, name: "Ethan Example"}]);
+  ok("EXACT1: an IOU repayment and the rent share in one payment are both, even when it's close to the rent share alone", sets(G).length === 1 && sets(G)[0].loan === "sofa" && Math.abs(sets(G)[0].amount - 110) < 0.001 && sets(G)[0].key === "loan:sofa:2026-12-13" && JSON.stringify(paidX(G)) === JSON.stringify(["s-to-e-rent@2026-12-13"]) && !liveTx(G).length, {sets: sets(G), paid: paidX(G), tx: liveTx(G)});
+  // EXACT2: the IOU repayment alone (£120 on 28 November), three days before a £130 bills share
+  NOW = RealDate.parse("2026-11-30T12:00:00Z");
+  G = bankEnv(t => { t.loans[0].repay = 120; t.loans[0].repayFrom = "2026-11-28"; t.transfers[1].amount = 130; });
+  readS(G, [{id: "sfi-iou", date: "2026-11-28", amount: 120, name: "Ethan Example"}]); readE(G, [{id: "tx_iou", date: "2026-11-28", amount: -120, name: "SOPHIE EXAMPLE"}]);
+  ok("EXACT2: an IOU repayment to the penny is that repayment, from both sides, though a bills share near its amount is due in 3 days", sets(G).length === 1 && sets(G)[0].key === "loan:sofa:2026-11-28" && String(sets(G)[0].bankId).split(",").sort().join(",") === "ethan:tx_iou,sophie:sfi-iou" && !liveTx(G).length, {sets: sets(G), tx: liveTx(G)});
+  // EXACT3: the rent share and a £110 bills share on the same day, paid together
+  NOW = RealDate.parse("2026-12-14T12:00:00Z");
+  G = bankEnv(t => { t.transfers[1].amount = 110; t.transfers[1].on = "13"; });
+  readS(G, [{id: "sfi-two", date: "2026-12-13", amount: 610, name: "Ethan Example"}]);
+  ok("EXACT3: two regular payments paid together are both, when the smaller is under a quarter of the larger", !sets(G).length && !liveTx(G).length && JSON.stringify(paidX(G)) === JSON.stringify(["s-to-e-bills@2026-12-13", "s-to-e-rent@2026-12-13"]), {sets: sets(G), paid: paidX(G), tx: liveTx(G)});
+  // EXACT4: the last IOU repayment with the rent share: more than all that's still owed on the IOU, so it was taken
+  // for £700 of plain settling up (the IOU still owed, the rent share unpaid, and Ethan owing her £700)
+  NOW = RealDate.parse("2027-02-14T12:00:00Z");
+  G = bankEnv(t => { t.loans[0].repayDay = "13"; t.loans[0].repayFrom = "2026-12-13"; t.settlements.push({id: "p1", date: "2026-12-13", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2026-12-13"}, {id: "p2", date: "2027-01-13", from: "sophie", to: "ethan", amount: 200, loan: "sofa", key: "loan:sofa:2027-01-13"}); });
+  readS(G, [{id: "sfi-last", date: "2027-02-13", amount: 700, name: "Ethan Example"}]);
+  const last = sets(G).find(r => /sfi-last/.test(r.bankId));
+  G.c.CACHE_ = {}; let d = B.load(G.c.allTables_(), "2027-02-14");
+  ok("EXACT4: the last IOU repayment and the rent share together are both: the IOU is paid off and nothing else is owed", last && last.loan === "sofa" && Math.abs(last.amount - 200) < 0.001 && JSON.stringify(paidX(G)) === JSON.stringify(["s-to-e-rent@2027-02-13"]) && B.loans(d, "ethan", "2027-02-14")[0].left === 0 && Math.abs(B.between(d, "ethan", "2027-02-14").net) < 0.001, {sets: sets(G), paid: paidX(G), between: B.between(d, "ethan", "2027-02-14").net});
+  // and £145 the day after a planned £140 share is still left for her to check (nothing planned explains it)
+  NOW = RealDate.parse("2026-11-17T12:00:00Z");
+  G = bankEnv(); readS(G, [{id: "sfi-145", date: "2026-11-02", amount: 145, name: "Ethan Example"}]);
+  ok("EXACT: an amount nothing planned explains, close to a planned share, is still left to check", !sets(G).length && liveTx(G).some(r => r.bankId === "sfi-145"));
+}
 console.log(fails ? fails + " failed, " + passes + " passed" : "All " + passes + " passed");
 process.exit(fails ? 1 : 0);
